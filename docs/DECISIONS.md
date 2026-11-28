@@ -55,3 +55,9 @@ Cada item: **decisão** · por quê · alternativas descartadas. Antes de mudar 
 - **Fechar o canal turbo de propósito sempre avisa `bye`** (transmissor→espectador e espectador→transmissor): não é queda e não dispara recuperação.
 - **`null` = não medido, `0` = medido zero.** Contas em `client/src/voice/limits.ts` (testadas em Node). A causa do limite só é afirmada com medida que a sustente.
 - **Modo desempenho** reduz resolução só com evidência sustentada do codificador; captura lenta e latência isolada não bastam. Não aumentamos bitrate para tratar FPS baixo.
+
+## Capture Lab (fase 2)
+- **Experimentos locais, em memória, desligados por padrão**; no desktop só com `RESENHA_LAB=1`. Voltam ao padrão ao recarregar, fechar a janela, travar o renderizador ou após 20 min. Sem endpoints novos no servidor (nada a autorizar no backend); a restrição à equipe é a do Painel da equipe.
+- **A decisão de prioridade é uma função pura** (`desktop/src/priorityPlan.js`) e sem experimento é idêntica à regra anterior (testada contra uma cópia dela).
+- **A coleta aplica o experimento escolhido só enquanto dura e sempre restaura (terminar ou cancelar).**
+- **Não medimos o FPS do jogo** (sem hooks/DLL/anticheat): o operador pode informá-lo à mão.

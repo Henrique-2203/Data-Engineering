@@ -20,6 +20,11 @@ Atualizado no fim da sessão de 27/11/2026. Regras permanentes: `CLAUDE.md`. Est
 - Falta: **validar em dois PCs Windows** (`docs/VALIDACAO-TURBO.md`). A causa do limite de captura (≈41/37 FPS) segue **aberta**; não declarar os 60 FPS resolvidos sem evidência de hardware real.
 - Testes novos: `e2e/turbo-lifecycle.mjs`, `e2e/limits-unit.ts`; ampliados `e2e/turbo.mjs`, `e2e/health.mjs`, `e2e/diagnostics.mjs`.
 
+## Fase 2 — Capture Lab (em auditoria)
+- Branch isolada `claude/dreamy-albattani-5wws7x` (fora do deploy). Entregue: controles de prioridade CPU/GPU (desktop), prévia local, captura isolada, gravador com JSON; ver `docs/PROJECT_STATUS.md`.
+- **Falta validar no Windows real** (`docs/VALIDACAO-CAPTURE-LAB.md`): rodar os experimentos A/B e só então apontar a causa da perda de FPS do jogo (**ainda não confirmada**). O app de desktop precisa ser reiniciado com esta versão e `RESENHA_LAB=1`.
+- Etapa 2 (pendente): backend de captura WGC/DXGI, GPU/encoder, preferência de encoder, encoder isolado, áudio.
+
 ## Aguardando o dono (não dá para o Claude fazer)
 - **Segurança de contas/infra:** MFA em GitHub/Render/Neon/Cloudflare/registrador/e-mail/Brevo; definir `SECRETS_KEY` e `ADMIN_REQUIRE_2FA=1`; secret scanning + push protection + proteção da `main`; senha nova no Neon; SPF/DKIM/DMARC; rodar Observatory/SSL Labs. (Passo a passo já foi entregue; ver `docs/ROADMAP.md` P0.)
 - **Decisões:** liberar bots "Para todos"; reescrever histórico do git (nome de usuário antigo); convites com validade; "quem pode me chamar"; idade mínima/verificação (advogado); site de teste separado (custo).

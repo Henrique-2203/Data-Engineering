@@ -49,3 +49,9 @@ Ver `docs/ROADMAP.md` (P0 e P1) e `docs/HANDOFF.md` ("Aguardando o dono").
 - `encoderLatencyMs` (antes "tempo por quadro") mede entrada→saída do codificador, **não** o tempo de processamento; não indica software por si só.
 - Testes do Turbo usam tela sintética (canvas): provam encanamento, não FPS de jogo.
 - Relatórios de diagnóstico antigos trazem 0 no lugar de "não medido"; `explain()` trata os dois formatos.
+
+## Perda de FPS do jogo ao transmitir (Fase 2)
+- Sintoma: CS2 ≈180 FPS sem transmitir → ≈50–60 transmitindo, com Turbo **e** com WebRTC (48 x 53 FPS). Sabe-se: afeta os dois transportes; CPU 37% → 49–53%; encoder acompanhando a captura sem fila; `hardware: null` (pedido, não confirmado). Medições preliminares, sem controle rigoroso.
+- Suspeitos (nenhum confirmado): prioridade elevada de CPU/GPU (`desktop/src/main.js` + `gpuPriority.js`), backend/cadência da captura, custo da prévia local, movimentação dos quadros, áudio e processos auxiliares. O Capture Lab permite isolar cada um (`docs/VALIDACAO-CAPTURE-LAB.md`).
+- Flags `WebRtcAllowWgc*Capturer`/`MediaFoundation*` do `main.js`: **nomes e efeito não verificados** no Electron 44/Chromium 152 (verificação aqui foi inconclusiva: binário Linux; relato do Chromium inacessível). Não afirmar que WGC ou DXGI está em uso.
+- Limites do gravador: sem FPS do jogo, sem GPU%, encoder confirmado só quando software; percentis de frame time vêm de intervalos individuais, FPS/seg são médias de 1 s.

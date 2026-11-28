@@ -43,3 +43,9 @@ Ver `docs/HANDOFF.md` ("Aguardando o dono") e `SECURITY_AUDIT.md` seção 6.
 - ✅ **Métricas**: zero medido ≠ não medido (`null`); janela inteira no relatório; recebido/decodificado/apresentado, intervalos, travadas, descartes por motivo, fila do codificador, `bufferedAmount`; limite atribuído só com evidência (captura, codificador, envio, recepção ou "sem medida").
 - ✅ **Modo desempenho**: não reduz por captura lenta nem por latência do codificador isolada; exige 3 janelas seguidas; registra o motivo; só diz "processador" quando software foi confirmado.
 - ⚠️ **Não validado em hardware real**: causa do limite de captura (≈41/37 FPS) e 60 FPS estáveis em jogo. Roteiro em `docs/VALIDACAO-TURBO.md`.
+
+## Fase 2 — Capture Lab (branch experimental `claude/dreamy-albattani-5wws7x`, nada em produção)
+- ✅ Capture Lab no Painel da equipe → Saúde: prioridade de CPU e de GPU independentes (só app, só em memória, exige `RESENHA_LAB=1`), prévia local liga/desliga, captura isolada, gravador de 30/60/120 s com contagem regressiva e exportação JSON local. Testes: `e2e/desktop-lab-unit.mjs`, `e2e/bench-unit.ts`, `e2e/capture-lab.mjs`.
+- ⚠️ **Não validado em Electron/Windows reais**: as prioridades do desktop só foram testadas como lógica pura (Node); o IPC/preload e a CPU/memória por processo nunca rodaram num Electron real.
+- 📋 **Pendente (etapa 2)**: backend de captura (WGC/DXGI) e como identificá-lo, utilização de GPU/encoder, preferência hardware/software e encoder isolado, controle de captura de áudio.
+- Causa da perda de FPS do jogo: **não confirmada**. Roteiro de experimentos: `docs/VALIDACAO-CAPTURE-LAB.md`.

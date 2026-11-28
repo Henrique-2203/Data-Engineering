@@ -9,12 +9,14 @@ Alternativa gratuita ao Discord (chat, voz, vídeo, transmissão de tela, bots).
 
 ## Comandos
 - `npm ci` · `npm run dev` · `npm run typecheck` · `npm run build` (obrigatório antes de testes de tela) · `npm run security:scan`
+- Capture Lab: `npm run test:lab:unit` e `node e2e/capture-lab.mjs`; roteiro em `docs/VALIDACAO-CAPTURE-LAB.md`. O app de desktop só liga o laboratório com `RESENHA_LAB=1`.
 - Um teste: `node e2e/<nome>.mjs` (alguns `.ts`: `node --import tsx e2e/<nome>.ts`). Segurança: `npm run test:security`. Testes sobem o próprio servidor com banco temporário (PGlite); nunca tocam produção.
 - Rode **sequencialmente**: vários em paralelo disputam CPU e geram falhas falsas (ex.: `smoke`).
 
 ## Branch, deploy e commits
 - Trabalhe **só** em `claude/screen-sharing-app-w2m6ft`; `git push -u origin claude/screen-sharing-app-w2m6ft` (tente de novo em erro de rede). O Render faz deploy automático dessa branch: **cada push vai para o ar**, então só dê push com typecheck + testes relevantes verdes.
 - **Não crie Pull Request** nem mexa em `main` sem o dono pedir. Nada de force-push.
+- **Exceção (fases experimentais 1 e 2):** o trabalho do core de transmissão e do Capture Lab fica na branch isolada `claude/dreamy-albattani-5wws7x`, **fora do deploy**; só vai para a branch de produção depois da auditoria e da autorização do dono. Detalhes: `docs/HANDOFF.md`.
 - Termine os commits com as linhas de atribuição que o ambiente indicar. Não escreva identificador de modelo em mensagens de commit, código ou docs.
 - Um commit por assunto, mensagem em português dizendo o quê e por quê.
 
