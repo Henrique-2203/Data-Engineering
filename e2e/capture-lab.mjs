@@ -17,7 +17,7 @@ try {
     const s = await window.__resenhaVoice.benchEngineSample();
     return { source: s.source, transport: s.transport, previewOn: s.previewOn, lab: s.lab, probe: s.probe, turboAt: s.turbo?.at ?? null };
   });
-  const DEFAULT = { cpuPriority: 'elevated', gpuPriority: 'elevated', preview: true };
+  const DEFAULT = { cpuPriority: 'elevated', gpuPriority: 'elevated', preview: true, captureHeight: null, captureFps: null };
 
   // ---- 1) padrão: sem experimento nada muda ----
   let l = await lab(eq.page);
@@ -74,11 +74,11 @@ try {
   await bia.page.getByRole('button', { name: 'Assistir transmissão' }).click();
   await h.waitFor(async () => (await h.viewerState(bia.page)).turboRecv > 0, 15000, 'bia recebe pelo turbo');
   assert((await eng(eq.page)).previewOn === true, 'com o padrão, a prévia local aparece');
-  await eq.page.evaluate(() => window.__resenhaLab.setState({ selected: { cpuPriority: 'elevated', gpuPriority: 'elevated', preview: false }, applied: true }));
+  await eq.page.evaluate(() => window.__resenhaLab.setState({ selected: { cpuPriority: 'elevated', gpuPriority: 'elevated', preview: false, captureHeight: null, captureFps: null }, applied: true }));
   await h.waitFor(async () => (await eng(eq.page)).previewOn === false, 4000, 'prévia desligada na hora');
   const fpsPreviewOff = await h.shownFps(bia.page, 2500);
   assert(fpsPreviewOff >= 30, `quem assiste continua recebendo normalmente com a prévia desligada (${fpsPreviewOff} FPS)`);
-  await eq.page.evaluate(() => window.__resenhaLab.setState({ selected: { cpuPriority: 'elevated', gpuPriority: 'elevated', preview: true }, applied: false }));
+  await eq.page.evaluate(() => window.__resenhaLab.setState({ selected: { cpuPriority: 'elevated', gpuPriority: 'elevated', preview: true, captureHeight: null, captureFps: null }, applied: false }));
   await h.waitFor(async () => (await eng(eq.page)).previewOn === true, 4000, 'prévia volta');
   step('prévia local: desliga e volta na hora, sem afetar quem assiste');
 
