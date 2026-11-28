@@ -63,12 +63,19 @@ export async function startHarness({ port, names = ['ana', 'bia', 'caio', 'duda'
       await ctx.addInitScript(() => {
         // cada chamada de "escolher tela" cria uma nova animação; `displaySurface` imita monitor/janela
         window.__shareCount = 0;
-        navigator.mediaDevices.getDisplayMedia = async () => {
+        navigator.mediaDevices.getDisplayMedia = async (opts) => {
           window.__shareCount++;
+          // guarda as restrições que CHEGARAM à API (para os testes conferirem o que foi de fato pedido)
+          window.__lastConstraints = JSON.parse(JSON.stringify(opts?.video ?? null));
+          const v = opts?.video && typeof opts.video === 'object' ? opts.video : {};
           const surface = window.__nextSurface || 'monitor';
+          const wantH = v.height?.ideal ?? v.height?.max ?? null;
+          const wantW = v.width?.ideal ?? v.width?.max ?? null;
+          const wantFps = v.frameRate?.ideal ?? v.frameRate?.max ?? 60;
           const c = document.createElement('canvas');
-          c.width = surface === 'window' ? 960 : 1280;
-          c.height = surface === 'window' ? 540 : 720;
+          // como o navegador: respeita a resolução pedida; sem pedido, o tamanho da origem (janela menor que o monitor)
+          c.width = wantW ?? (surface === 'window' ? 960 : 1280);
+          c.height = wantH ?? (surface === 'window' ? 540 : 720);
           const g = c.getContext('2d');
           let n = 0;
           const draw = () => {
@@ -82,7 +89,7 @@ export async function startHarness({ port, names = ['ana', 'bia', 'caio', 'duda'
           };
           const timer = setInterval(draw, 1000 / 60);
           draw();
-          const stream = c.captureStream(60);
+          const stream = c.captureStream(Math.min(60, wantFps));
           if (window.__withAudio) {
             // som de verdade na transmissão (para conferir que o áudio não é duplicado)
             const ac = new AudioContext();
@@ -94,7 +101,7 @@ export async function startHarness({ port, names = ['ana', 'bia', 'caio', 'duda'
           }
           const track = stream.getVideoTracks()[0];
           const realGet = track.getSettings.bind(track);
-          track.getSettings = () => ({ ...realGet(), displaySurface: surface });
+          track.getSettings = () => ({ ...realGet(), displaySurface: surface, width: c.width, height: c.height, frameRate: wantFps });
           track.addEventListener('ended', () => clearInterval(timer));
           const origStop = track.stop.bind(track);
           track.stop = () => {
