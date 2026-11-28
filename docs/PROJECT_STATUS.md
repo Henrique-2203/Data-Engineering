@@ -45,7 +45,9 @@ Ver `docs/HANDOFF.md` ("Aguardando o dono") e `SECURITY_AUDIT.md` seção 6.
 - ⚠️ **Não validado em hardware real**: causa do limite de captura (≈41/37 FPS) e 60 FPS estáveis em jogo. Roteiro em `docs/VALIDACAO-TURBO.md`.
 
 ## Fase 2 — Capture Lab (branch experimental `claude/dreamy-albattani-5wws7x`, nada em produção)
-- ✅ Capture Lab no Painel da equipe → Saúde: prioridade de CPU e de GPU independentes (só app, só em memória, exige `RESENHA_LAB=1`), prévia local liga/desliga, captura isolada, gravador de 30/60/120 s com contagem regressiva e exportação JSON local. Testes: `e2e/desktop-lab-unit.mjs`, `e2e/bench-unit.ts`, `e2e/capture-lab.mjs`.
-- ⚠️ **Não validado em Electron/Windows reais**: as prioridades do desktop só foram testadas como lógica pura (Node); o IPC/preload e a CPU/memória por processo nunca rodaram num Electron real.
-- 📋 **Pendente (etapa 2)**: backend de captura (WGC/DXGI) e como identificá-lo, utilização de GPU/encoder, preferência hardware/software e encoder isolado, controle de captura de áudio.
-- Causa da perda de FPS do jogo: **não confirmada**. Roteiro de experimentos: `docs/VALIDACAO-CAPTURE-LAB.md`.
+- ✅ Capture Lab no Painel da equipe → Saúde: prioridades de CPU/GPU independentes (só app, em memória, `RESENHA_LAB=1`), prévia local, captura isolada, resolução/FPS pedidos, 11 presets e gravador de 30/60/120 s com JSON local (`resenha-capture-lab/2`). Testes: `npm run test:lab:unit`, `e2e/capture-lab.mjs`, `e2e/capture-lab-modes.mjs`.
+- ✅ Fase 2.2: captura isolada e transmissão passaram a ser **exclusivas** (a inconsistência que marcava toda coleta como `capture-only` foi reproduzida e corrigida); relatório separa preset, anotação, configuração solicitada/aplicada/verificada e modo observado; relatório que não bate com o preset sai **INVÁLIDO**; BASELINE roda sem captura; instrumentação da faixa (pedido x concedido, tipo da origem, chegada x carimbo, espera x tratamento).
+- ✅ Auditoria do backend com evidência do binário do Electron 44.9.0 para Windows: `docs/AUDITORIA-BACKEND-CAPTURA.md`. Estudo de captura nativa: `docs/ESTUDO-CAPTURA-NATIVA.md`. Procedimento com OBS e roteiro: `docs/VALIDACAO-CAPTURE-LAB.md`.
+- ⚠️ **Não validado em Electron/Windows reais**: IPC/preload, CPU por processo, releitura de prioridade (CPU e GPU), `chrome://histograms` para identificar o capturador, informações do sistema/GPU.
+- 📋 **Pendente**: preferência hardware/software do Turbo, encoder isolado, controle de áudio, GPU%/VRAM, FPS pedido acima de 60; protótipo nativo (só após revisão independente).
+- Causa da perda de FPS do jogo e do limite de ≈45 FPS de captura: **não confirmada** (hipóteses em `docs/AUDITORIA-BACKEND-CAPTURA.md`).

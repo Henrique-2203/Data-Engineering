@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Contador de quadros (tela de teste)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family: system-ui, sans-serif; overflow: hidden; }
+  #n { position: absolute; left: 4vw; top: 6vh; font-size: 22vw; font-variant-numeric: tabular-nums; }
+  #hz { position: absolute; left: 4vw; bottom: 6vh; font-size: 3vw; opacity: .8; }
+  #bar { position: absolute; top: 0; height: 100%; width: 4vw; background: #0f8; }
+</style>
+</head>
+<body>
+<!--
+  Tela de teste SEM rede e sem dependências: desenha um número que muda a CADA atualização do monitor e uma barra que anda.
+  Use como conteúdo controlado (captura de janela ou de monitor) para comparar a cadência de captura do Resenha e do OBS,
+  separando "o jogo" de "o capturador". Abra em janela sem bordas (F11) no monitor de 1080p.
+-->
+<div id="n">0</div><div id="bar"></div><div id="hz"></div>
+<script>
+  let n = 0, last = performance.now(), frames = 0, t0 = last;
+  const el = document.getElementById('n'), bar = document.getElementById('bar'), hz = document.getElementById('hz');
+  function tick(now) {
+    n++; frames++;
+    el.textContent = n;
+    bar.style.left = ((n * 7) % 96) + 'vw';
+    if (now - t0 >= 1000) { hz.textContent = 'atualizações por segundo desta página: ' + Math.round((frames * 1000) / (now - t0)); frames = 0; t0 = now; }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+</script>
+</body>
+</html>

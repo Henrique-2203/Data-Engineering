@@ -9,7 +9,7 @@ Alternativa gratuita ao Discord (chat, voz, vídeo, transmissão de tela, bots).
 
 ## Comandos
 - `npm ci` · `npm run dev` · `npm run typecheck` · `npm run build` (obrigatório antes de testes de tela) · `npm run security:scan`
-- Capture Lab: `npm run test:lab:unit` e `node e2e/capture-lab.mjs`; roteiro em `docs/VALIDACAO-CAPTURE-LAB.md`. O app de desktop só liga o laboratório com `RESENHA_LAB=1`.
+- Capture Lab: `npm run test:lab:unit`, `node e2e/capture-lab.mjs` e `node e2e/capture-lab-modes.mjs`; roteiro em `docs/VALIDACAO-CAPTURE-LAB.md`. O app de desktop só liga o laboratório com `RESENHA_LAB=1`.
 - Um teste: `node e2e/<nome>.mjs` (alguns `.ts`: `node --import tsx e2e/<nome>.ts`). Segurança: `npm run test:security`. Testes sobem o próprio servidor com banco temporário (PGlite); nunca tocam produção.
 - Rode **sequencialmente**: vários em paralelo disputam CPU e geram falhas falsas (ex.: `smoke`).
 

@@ -50,8 +50,10 @@ Ver `docs/ROADMAP.md` (P0 e P1) e `docs/HANDOFF.md` ("Aguardando o dono").
 - Testes do Turbo usam tela sintética (canvas): provam encanamento, não FPS de jogo.
 - Relatórios de diagnóstico antigos trazem 0 no lugar de "não medido"; `explain()` trata os dois formatos.
 
-## Perda de FPS do jogo ao transmitir (Fase 2)
-- Sintoma: CS2 ≈180 FPS sem transmitir → ≈50–60 transmitindo, com Turbo **e** com WebRTC (48 x 53 FPS). Sabe-se: afeta os dois transportes; CPU 37% → 49–53%; encoder acompanhando a captura sem fila; `hardware: null` (pedido, não confirmado). Medições preliminares, sem controle rigoroso.
-- Suspeitos (nenhum confirmado): prioridade elevada de CPU/GPU (`desktop/src/main.js` + `gpuPriority.js`), backend/cadência da captura, custo da prévia local, movimentação dos quadros, áudio e processos auxiliares. O Capture Lab permite isolar cada um (`docs/VALIDACAO-CAPTURE-LAB.md`).
-- Flags `WebRtcAllowWgc*Capturer`/`MediaFoundation*` do `main.js`: **nomes e efeito não verificados** no Electron 44/Chromium 152 (verificação aqui foi inconclusiva: binário Linux; relato do Chromium inacessível). Não afirmar que WGC ou DXGI está em uso.
-- Limites do gravador: sem FPS do jogo, sem GPU%, encoder confirmado só quando software; percentis de frame time vêm de intervalos individuais, FPS/seg são médias de 1 s.
+## Perda de FPS do jogo e limite de captura (Fase 2)
+- Sintomas medidos pelo operador (RX 6600, 1080p/180 Hz, Electron 44.9.0): CS2 ≈100–125 FPS sem captura e ≈50–60 transmitindo (Turbo 53, WebRTC 48); **captura isolada** ≈44–48 FPS (mediana 21–23 ms, p99 28–29 ms), sem encoder/envio/prévia. A limitação existe **antes** da codificação e do transporte. A partida varia muito (dois testes iguais deram 70–75 e 96 FPS): não há causalidade provada para as prioridades.
+- **Causa raiz: não confirmada.** Hipóteses H1–H5 e testes em `docs/AUDITORIA-BACKEND-CAPTURA.md` (H1: o pacing soma o tempo de captura ao período pedido → 16,7 + ≈5 ms ≈ 46 FPS; teste: pedir 30 FPS).
+- **Flags do `main.js`:** `WebRtcAllowWgcScreenCapturer`, `WebRtcAllowWgcWindowCapturer` e `MediaFoundationH264CbpEncoding` **não existem** no binário do Electron 44.9.0 (conferido); são sem efeito e foram mantidas sem mudar. Backend de captura (WGC/DXGI/GDI) **não identificado ainda**: o Lab o mede por histogramas do Chromium (não validado em Electron real).
+- Relato do Chromium 565075148: inacessível a partir do ambiente de desenvolvimento; nada foi concluído a partir dele.
+- Prioridade de GPU: no teste do operador 2 chamadas falharam em processos `Tab` (renderizadores em sandbox); a prioridade de GPU **pode não valer** para a página que captura. O Lab agora relê a prioridade e mostra por tipo de processo.
+- Limites do gravador: sem FPS do jogo (use PresentMon/CapFrameX), sem GPU%/VRAM; hardware do encoder só confirmável como software no Turbo; `timestampCadence` não é medição independente da origem.
