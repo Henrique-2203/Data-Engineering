@@ -123,3 +123,40 @@ export function decidePerf(win: readonly PerfSample[], targetFps: number, lightL
   else if (confirmedSoftware && last.height > (lightLevel ? 540 : 720)) reason = 'software-too-big';
   return { reason, confirmedSoftware, captureLimited: capture < targetFps * 0.85 };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Histograma de intervalos entre quadros (ms). Cada intervalo INDIVIDUAL entre quadros entregues pela
+// captura cai num balde de 1 ms (0..100 ms; o último balde é "mais de 100 ms"). Somando os histogramas de
+// vários segundos dá para calcular percentis REAIS de frame time (resolução de 1 ms), coisa que médias
+// de 1 s por amostra não permitem.
+// ---------------------------------------------------------------------------------------------
+export const HIST_BUCKETS = 102;
+export const newHist = (): number[] => new Array(HIST_BUCKETS).fill(0);
+
+export function histAdd(h: number[], ms: number) {
+  if (!Number.isFinite(ms) || ms < 0) return;
+  h[Math.min(HIST_BUCKETS - 1, Math.floor(ms))]++;
+}
+export const histCount = (h: readonly number[]) => h.reduce((a, b) => a + b, 0);
+export function histMerge(into: number[], from: readonly number[]) {
+  for (let i = 0; i < HIST_BUCKETS; i++) into[i] += from[i] ?? 0;
+}
+/** Percentil `p` (0–100) em ms: limite superior do balde onde o percentil cai. null = sem intervalos. */
+export function histPercentile(h: readonly number[], p: number): number | null {
+  const total = histCount(h);
+  if (!total) return null;
+  const target = Math.ceil((p / 100) * total);
+  let acc = 0;
+  for (let i = 0; i < HIST_BUCKETS; i++) {
+    acc += h[i];
+    if (acc >= target) return i + 1;
+  }
+  return HIST_BUCKETS;
+}
+/** Forma compacta para o JSON exportado: [[ms, quantidade], ...] só dos baldes usados. */
+export const histToSparse = (h: readonly number[]): [number, number][] => h.flatMap((c, i) => (c ? [[i, c] as [number, number]] : []));
+export function histFromSparse(sp: readonly (readonly [number, number])[] | null | undefined): number[] {
+  const h = newHist();
+  for (const [i, c] of sp ?? []) if (i >= 0 && i < HIST_BUCKETS && Number.isFinite(c)) h[i] += c;
+  return h;
+}

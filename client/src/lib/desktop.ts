@@ -35,6 +35,19 @@ export interface DesktopSettings {
   update: DesktopUpdate;
 }
 
+/** Amostra de desempenho do app (só tipos dos processos do próprio Resenha; nulls = não medido). */
+export interface DesktopLabSample {
+  resenhaCpuPct: number | null;
+  resenhaCpuPctOfTotal: number | null;
+  totalCpuPct: number | null;
+  resenhaMemMb: number | null;
+  processCount: number;
+  processTypes: string[];
+  window: { focused: boolean; minimized: boolean; visible: boolean } | null;
+  priority: { at: number; mode: string; lab: unknown; cpuApplied: number; cpuFailed: number; gpuApplied: number; gpuFailed: number; processes: { type: string; cpu: string; cpuOk: boolean; gpu: string; gpuOk: boolean | null }[] } | null;
+  gpuUtilPct: number | null;
+}
+
 export type GlobalKeyEvent = { type: 'ptt-down' | 'ptt-up' | 'toggle-mute' | 'toggle-deafen' };
 
 interface DesktopBridge {
@@ -61,6 +74,13 @@ interface DesktopBridge {
   /** existem a partir do app 0.3.0 (overlay no jogo) */
   setOverlayState?(state: OverlayState): void;
   overlayEvent?(event: { type: 'sound'; id: string; name: string; sound: string; emoji: string | null }): void;
+  /** Capture Lab: experimentos locais de prioridade e medição. Só no app aberto em modo laboratório (RESENHA_LAB=1). */
+  captureLab?: {
+    status(): Promise<{ enabled: boolean; cpuPriority?: string; gpuPriority?: string; active?: boolean; versions?: { electron?: string; chrome?: string }; logicalCores?: number; totalMemMb?: number; priority?: unknown; streaming?: boolean }>;
+    set(patch: { cpuPriority?: 'elevated' | 'normal'; gpuPriority?: 'elevated' | 'normal' }): Promise<{ ok: boolean; error?: string }>;
+    reset(): Promise<{ ok: boolean; error?: string }>;
+    sample(): Promise<DesktopLabSample | null>;
+  };
   /** som do PC na transmissão sem o próprio Resenha (app 0.3.9+) */
   sysAudio?: {
     status(): Promise<{ active: boolean; lastError: string | null }>;

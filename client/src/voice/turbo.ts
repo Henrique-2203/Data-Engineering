@@ -35,6 +35,8 @@ function simulatedKbps(n: number): number {
 type Log = (msg: string) => void;
 
 /** Motivos pelos quais o turbo não pôde ser usado para alguém (vão para o diagnóstico; nunca contêm dados pessoais). */
+import { histAdd, histToSparse, newHist } from './limits';
+
 export type TurboFailReason = 'stopped' | 'no-common-codec' | 'encoder-unsupported' | 'codec-mismatch';
 export type AddViewerResult = { ok: true; codec: string; hardware: boolean | null } | { ok: false; reason: TurboFailReason };
 /** Por que um canal turbo foi fechado de propósito (o espectador não conta isso como queda). */
@@ -156,6 +158,8 @@ export interface TurboSendStats {
   encoderDrops: number;
   /** quando a amostra foi tirada (ms desde a época) */
   at: number;
+  /** intervalos individuais entre os quadros que a captura entregou neste intervalo, em baldes de 1 ms ([[ms, quantidade], ...]) */
+  captureIntervalHist: [number, number][];
   /** tamanho e origem da captura (resolução da faixa, antes de qualquer redução) */
   srcWidth: number;
   srcHeight: number;
@@ -207,8 +211,10 @@ export class TurboSender {
   /** alvo atual (muda com o modo leve) */
   private target: { fps: number; bitrate: number; maxHeight: number };
   // contadores para as estatísticas (zerados a cada leitura)
-  private counters = { captured: 0, encoded: 0, encoderDrops: 0, layerDrops: 0, encodeMsSum: 0, queueMax: 0, at: performance.now() };
+  private counters = { captured: 0, encoded: 0, encoderDrops: 0, layerDrops: 0, encodeMsSum: 0, queueMax: 0, hist: newHist(), at: performance.now() };
   private lastStats: TurboSendStats | null = null;
+  /** carimbo (µs) do último quadro entregue pela captura, para medir o intervalo entre quadros */
+  private lastRawTs: number | null = null;
   /** quando cada quadro entrou no codificador (para medir o tempo de codificação) */
   private inFlight = new Map<number, number>();
   /** versões menores (720p/480p), só enquanto alguém assiste nelas */
@@ -614,6 +620,8 @@ export class TurboSender {
         break;
       }
       this.counters.captured++;
+      if (this.lastRawTs !== null) histAdd(this.counters.hist, (frame.timestamp - this.lastRawTs) / 1000);
+      this.lastRawTs = frame.timestamp;
       try {
         if (!this.encoder || !this.config || !this.viewers.size) continue;
         // ritmo: no máximo o FPS alvo (a captura pode mandar mais)
@@ -839,6 +847,7 @@ export class TurboSender {
     const encoded = this.counters.encoded;
     this.lastStats = {
       at: Date.now(),
+      captureIntervalHist: histToSparse(this.counters.hist),
       srcWidth: this.srcW,
       srcHeight: this.srcH,
       configuredFps: this.target.fps,
@@ -858,7 +867,7 @@ export class TurboSender {
       layers: [...this.layers.keys()],
       temporal: this.temporal,
     };
-    this.counters = { captured: 0, encoded: 0, encoderDrops: 0, layerDrops: 0, encodeMsSum: 0, queueMax: 0, at: now };
+    this.counters = { captured: 0, encoded: 0, encoderDrops: 0, layerDrops: 0, encodeMsSum: 0, queueMax: 0, hist: newHist(), at: now };
     return this.lastStats;
   }
 

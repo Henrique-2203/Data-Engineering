@@ -21,6 +21,8 @@ import { healthPeerClosed, healthPeerCreated, healthPeerState, healthResume, sta
 import { type ByeReason, TURBO_LABEL, TurboReceiver, TurboSender, type TurboEventDetail, type TurboSendStats, decodableCodecs, turboCanReceive, turboCanSend } from './turbo';
 import type { TransportEvent, TransportInfo, TransportMode, TransportState } from './transport';
 import { type Limit, classifyLimit, decidePerf, isNum, minMeasured } from './limits';
+import { CaptureProbe } from './captureProbe';
+import { effectiveLab, useCaptureLab } from './captureLab';
 import type { ScreenAudience, StreamQuality } from '../../../shared/types';
 import { askConfirm } from '../lib/ask';
 
@@ -127,6 +129,8 @@ class VoiceEngine {
   }
 
   constructor() {
+    // experimento do Capture Lab mudou: a prévia local acompanha (sem recarregar nada)
+    this.labUnsub = useCaptureLab.subscribe(() => this.syncPreview());
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => this.onVisibility());
     onSocketReady((socket) => {
       this.dbg(`ready socket=${socket.id} status=${getV().status} channel=${getV().channelId} joining=${this.joining}`);
@@ -353,6 +357,7 @@ class VoiceEngine {
     this.camTrack?.stop();
     this.closePhoneLink(false);
     if (this.screenStream) desktop?.setStreaming?.(false);
+    this.stopCaptureOnly();
     this.screenGen++;
     this.stopTurbo('stopped');
     for (const id of [...this.turboRecv.keys()]) this.closeTurboView(id);
@@ -1015,11 +1020,133 @@ class VoiceEngine {
     }
     void this.startSfu(stream);
     this.sendAudience();
-    setV({ screen: true, localScreen: stream, screenLight: false });
+    // Capture Lab: a prévia local da própria transmissão pode estar desligada (experimento); padrão = ligada
+    setV({ screen: true, localScreen: effectiveLab().preview ? stream : null, screenLight: false });
     getSocket()?.emit('voice:update', { screen: true, screenAudioMode: this.screenAudioMode });
     desktop?.setStreaming?.(true);
     this.startPerfGuard();
     return true;
+  }
+
+  // ---------------- Capture Lab (experimentos locais) ----------------
+
+  private probe: CaptureProbe | null = null;
+  private probeStream: MediaStream | null = null;
+  private labUnsub: (() => void) | null = null;
+
+  /** A prévia local liga/desliga na hora quando o experimento muda (o <video> sai da tela: nada é decodificado nem desenhado). */
+  private syncPreview() {
+    if (!this.screenStream) return;
+    const want = effectiveLab().preview;
+    const showing = !!getV().localScreen;
+    if (want === showing) return;
+    this.tev('lab-preview', null, { on: want });
+    setV({ localScreen: want ? this.screenStream : null });
+  }
+
+  /**
+   * Captura isolada: adquire a tela e só LÊ e DESCARTA os quadros. Não codifica, não envia, não mostra prévia,
+   * não avisa ninguém e não usa a call. Deve ser chamado de um clique (exigência do navegador).
+   * Aplica a mesma prioridade da transmissão (setStreaming) para comparar nas mesmas condições.
+   */
+  async startCaptureOnly(): Promise<boolean> {
+    if (this.probe || this.screenStream) return false;
+    if (!turboCanSend()) {
+      toast('Este navegador não consegue ler os quadros da captura (precisa do Chrome/Edge/app).');
+      return false;
+    }
+    const { settings } = getV();
+    const preset = screenPresetFor(settings);
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: {
+          frameRate: { ideal: preset.fps, max: preset.fps },
+          ...(preset.width ? { width: { ideal: preset.width, max: preset.width } } : {}),
+          ...(preset.height ? { height: { ideal: preset.height, max: preset.height } } : {}),
+        },
+        audio: false,
+        selfBrowserSurface: 'exclude',
+        surfaceSwitching: 'include',
+      } as DisplayMediaStreamOptions);
+    } catch (err) {
+      if ((err as DOMException)?.name !== 'NotAllowedError') toast('Não foi possível capturar a tela.');
+      return false;
+    }
+    // o seletor do app pode ter ligado o som do PC: aqui ninguém o usa, então desliga (sem custo à toa)
+    desktop?.sysAudio?.stop();
+    const track = stream.getVideoTracks()[0];
+    track.contentHint = settings.contentType === 'motion' ? 'motion' : 'detail';
+    track.onended = () => this.stopCaptureOnly();
+    this.probeStream = stream;
+    this.probe = new CaptureProbe(track);
+    desktop?.setStreaming?.(true);
+    useCaptureLab.setState({ probeActive: true });
+    this.tev('lab-capture-only-start', null, { fps: preset.fps, source: this.captureSource?.kind ?? null });
+    return true;
+  }
+
+  /** Para a captura isolada e libera tudo (faixas, leitor, cronômetro, prioridade). */
+  stopCaptureOnly() {
+    if (!this.probe && !this.probeStream) return;
+    this.probe?.stop();
+    this.probe = null;
+    this.probeStream?.getTracks().forEach((t) => {
+      t.onended = null;
+      t.stop();
+    });
+    this.probeStream = null;
+    if (!this.screenStream) desktop?.setStreaming?.(false);
+    useCaptureLab.setState({ probeActive: false });
+    this.tev('lab-capture-only-stop', null);
+  }
+
+  /** Há captura isolada rodando agora? */
+  get captureOnlyActive() {
+    return !!this.probe;
+  }
+
+  /**
+   * Amostra do que o motor mede, para o gravador do Capture Lab. Tudo `null` quando não medido; zero só quando
+   * medido. `*At` permitem ao gravador saber se a amostra é nova (o motor mede 1x por segundo, com cronômetro próprio).
+   */
+  async benchEngineSample() {
+    const probe = this.probe?.last() ?? null;
+    const t = this.turboSendStats;
+    const lab = effectiveLab();
+    if (probe) {
+      return {
+        source: 'capture-only' as const,
+        transport: 'capture-only' as const,
+        probe: { at: probe.at, readFps: probe.readFps, sourceFps: probe.sourceFps, width: probe.width, height: probe.height, intervalHist: probe.intervalHist, intervalMs: probe.intervalMs, totalFrames: this.probe?.total ?? null },
+        turbo: null,
+        webrtc: null,
+        captureSource: this.captureSource,
+        light: null,
+        previewOn: false,
+        lab,
+      };
+    }
+    if (!this.screenStream) return { source: 'none' as const, transport: 'none' as const, probe: null, turbo: null, webrtc: null, captureSource: null, light: null, previewOn: false, lab };
+    const snap = this.transportSnapshot();
+    const modes = new Set(snap.map((x) => x.mode));
+    const transport = t ? (modes.size > 1 ? ('mixed' as const) : ('turbo' as const)) : snap.length ? (modes.size > 1 ? ('mixed' as const) : modes.has('sfu') ? ('sfu' as const) : ('webrtc' as const)) : ('none' as const);
+    let webrtc: { captureFps: number | null; fps: number | null; width: number | null; height: number | null; bytesSent: number; codec: string; limitedBy: string; hardware: boolean | null } | null = null;
+    if (!t && snap.length) {
+      const st = await this.screenSendStats();
+      if (st) webrtc = { captureFps: st.captureFps, fps: st.fps, width: st.width, height: st.height, bytesSent: st.bytes, codec: st.codec, limitedBy: st.limitedBy, hardware: st.hardware };
+    }
+    return {
+      source: 'stream' as const,
+      transport,
+      probe: null,
+      turbo: t,
+      webrtc,
+      captureSource: this.captureSource,
+      light: { level: this.lightLevel, reason: this.lightReason },
+      previewOn: !!getV().localScreen,
+      lab,
+    };
   }
 
   // ---------------- transmissão turbo ----------------

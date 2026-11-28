@@ -136,7 +136,7 @@ function browserInfo() {
 }
 
 /** Nome da placa de vídeo (o navegador já entrega simplificado). */
-function gpuName(): string | null {
+export function gpuName(): string | null {
   try {
     const gl = document.createElement('canvas').getContext('webgl');
     if (!gl) return null;
