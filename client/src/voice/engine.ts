@@ -22,6 +22,7 @@ import { type ByeReason, TURBO_LABEL, TurboReceiver, TurboSender, type TurboEven
 import type { TransportEvent, TransportInfo, TransportMode, TransportState } from './transport';
 import { type Limit, classifyLimit, decidePerf, isNum, minMeasured } from './limits';
 import { CaptureProbe } from './captureProbe';
+import { type CaptureRequest, describeTrack, surfaceKind } from './captureInfo';
 import { effectiveLab, useCaptureLab } from './captureLab';
 import type { ScreenAudience, StreamQuality } from '../../../shared/types';
 import { askConfirm } from '../lib/ask';
@@ -63,6 +64,9 @@ export interface SendStats {
   limit: Limit;
   /** amostra completa do turbo (quando a transmissão é turbo) */
   raw?: TurboSendStats;
+  /** WebRTC: implementação do encoder informada pelo navegador (texto curto) e powerEfficientEncoder; null = não informado */
+  encoderImpl?: string | null;
+  powerEfficient?: boolean | null;
 }
 
 const setV = useVoice.setState;
@@ -949,11 +953,7 @@ class VoiceEngine {
     if (getV().focus === 'me:screen') setV({ focus: null });
     const { settings } = getV();
     const preset = screenPresetFor(settings);
-    const video: MediaTrackConstraints = {
-      frameRate: { ideal: preset.fps, max: preset.fps },
-      ...(preset.width ? { width: { ideal: preset.width, max: preset.width } } : {}),
-      ...(preset.height ? { height: { ideal: preset.height, max: preset.height } } : {}),
-    };
+    const { video, request } = this.captureConstraints('stream');
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getDisplayMedia({
@@ -1000,9 +1000,14 @@ class VoiceEngine {
     this.screenAudioMode = !audioTrack ? 'none' : sysAudio || restricted ? 'clean' : surface === 'browser' ? 'tab' : 'system';
     this.dbg(`som da transmissão: ${this.screenAudioMode}${sysAudio ? ' (programa nativo do app)' : restricted ? ' (o navegador separou)' : ''}`);
 
+    // exclusividade: a captura isolada NUNCA coexiste com a transmissão real (antes ficava ligada por baixo e as
+    // métricas da coleta saíam todas como "capture-only"). Mantém a prioridade: a transmissão vai ligá-la de novo.
+    this.stopCaptureOnly('stream-start', true);
+    this.captureRequest = request;
     this.stopScreenTracks();
     this.screenStream = stream;
     this.sysAudio = sysAudio;
+    void this.refreshDesktopCapture();
     const videoTrack = stream.getVideoTracks()[0];
     videoTrack.contentHint = settings.contentType === 'motion' ? 'motion' : 'detail';
     videoTrack.onended = () => this.stopScreen();
@@ -1032,6 +1037,53 @@ class VoiceEngine {
 
   private probe: CaptureProbe | null = null;
   private probeStream: MediaStream | null = null;
+  /** o que foi PEDIDO ao navegador na captura atual (para comparar com o que a faixa informa) */
+  private captureRequest: CaptureRequest | null = null;
+  /** o que o app de desktop sabe da origem escolhida no seletor (tipo, taxa de atualização); null fora do app */
+  private captureDesktop: { type: 'monitor' | 'window' | null; refreshHz: number | null } | null = null;
+
+  /**
+   * Restrições da captura. Sem experimento são EXATAMENTE as de sempre (preset de tela); o Capture Lab pode
+   * pedir outra altura/FPS no próximo início de captura. Devolve também o pedido para o relatório.
+   */
+  private captureConstraints(mode: 'stream' | 'capture-only'): { video: MediaTrackConstraints; request: CaptureRequest } {
+    const lab = effectiveLab();
+    const preset = screenPresetFor(getV().settings);
+    const fps = lab.captureFps ?? preset.fps;
+    const height = lab.captureHeight ?? preset.height ?? null;
+    const width = lab.captureHeight ? Math.round((lab.captureHeight * 16) / 9) : (preset.width ?? null);
+    const constraints: CaptureRequest['constraints'] = {
+      frameRate: { ideal: fps, max: fps },
+      ...(width ? { width: { ideal: width, max: width } } : {}),
+      ...(height ? { height: { ideal: height, max: height } } : {}),
+    };
+    return { video: constraints as MediaTrackConstraints, request: { width, height, fps, constraints, mode, at: Date.now() } };
+  }
+
+  /** Pergunta ao app (só em modo laboratório) o tipo da origem escolhida e a taxa de atualização do monitor. */
+  private async refreshDesktopCapture() {
+    this.captureDesktop = null;
+    try {
+      const i = await desktop?.captureLab?.captureInfo();
+      this.captureDesktop = i && 'type' in i ? { type: (i.type as 'monitor' | 'window' | null) ?? null, refreshHz: typeof i.refreshHz === 'number' ? i.refreshHz : null } : null;
+    } catch {
+      this.captureDesktop = null;
+    }
+  }
+
+  /** A faixa de vídeo da captura ativa (transmissão real OU captura isolada; nunca as duas). */
+  private get captureTrack(): MediaStreamTrack | null {
+    return (this.screenStream ?? this.probeStream)?.getVideoTracks()[0] ?? null;
+  }
+
+  /** Descrição segura da captura atual: o que foi pedido, o que a faixa informa e de onde vem a origem. */
+  get captureDescribe() {
+    const track = this.captureTrack;
+    if (!track) return null;
+    const info = describeTrack(track);
+    const kind = surfaceKind(info, this.captureDesktop?.type ?? null);
+    return { request: this.captureRequest, track: info, kind: kind.kind, kindFrom: kind.from, refreshHz: this.captureDesktop?.refreshHz ?? null };
+  }
   private labUnsub: (() => void) | null = null;
 
   /** A prévia local liga/desliga na hora quando o experimento muda (o <video> sai da tela: nada é decodificado nem desenhado). */
@@ -1056,15 +1108,12 @@ class VoiceEngine {
       return false;
     }
     const { settings } = getV();
+    const { video, request } = this.captureConstraints('capture-only');
     const preset = screenPresetFor(settings);
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getDisplayMedia({
-        video: {
-          frameRate: { ideal: preset.fps, max: preset.fps },
-          ...(preset.width ? { width: { ideal: preset.width, max: preset.width } } : {}),
-          ...(preset.height ? { height: { ideal: preset.height, max: preset.height } } : {}),
-        },
+        video,
         audio: false,
         selfBrowserSurface: 'exclude',
         surfaceSwitching: 'include',
@@ -1079,26 +1128,35 @@ class VoiceEngine {
     track.contentHint = settings.contentType === 'motion' ? 'motion' : 'detail';
     track.onended = () => this.stopCaptureOnly();
     this.probeStream = stream;
+    this.captureRequest = request;
     this.probe = new CaptureProbe(track);
+    void this.refreshDesktopCapture();
     desktop?.setStreaming?.(true);
     useCaptureLab.setState({ probeActive: true });
     this.tev('lab-capture-only-start', null, { fps: preset.fps, source: this.captureSource?.kind ?? null });
     return true;
   }
 
-  /** Para a captura isolada e libera tudo (faixas, leitor, cronômetro, prioridade). */
-  stopCaptureOnly() {
-    if (!this.probe && !this.probeStream) return;
+  /**
+   * Para a captura isolada e libera tudo (faixas, leitor, cronômetro, prioridade) e DEVOLVE o que foi liberado
+   * (também vai para o registro de eventos). `keepPriority`: a transmissão que vai começar já liga a prioridade.
+   */
+  stopCaptureOnly(reason = 'user', keepPriority = false) {
+    if (!this.probe && !this.probeStream) return null;
+    const tracks = this.probeStream?.getTracks() ?? [];
     this.probe?.stop();
     this.probe = null;
-    this.probeStream?.getTracks().forEach((t) => {
+    tracks.forEach((t) => {
       t.onended = null;
       t.stop();
     });
     this.probeStream = null;
-    if (!this.screenStream) desktop?.setStreaming?.(false);
+    if (!this.screenStream && !keepPriority) desktop?.setStreaming?.(false);
     useCaptureLab.setState({ probeActive: false });
-    this.tev('lab-capture-only-stop', null);
+    if (!this.screenStream) this.captureRequest = null;
+    const released = { reason, tracksStopped: tracks.length, tracksEnded: tracks.every((t) => t.readyState === 'ended'), readerCancelled: true, timerCleared: true, priorityReleased: !this.screenStream && !keepPriority };
+    this.tev('lab-capture-only-stop', null, released);
+    return released;
   }
 
   /** Há captura isolada rodando agora? */
@@ -1114,27 +1172,31 @@ class VoiceEngine {
     const probe = this.probe?.last() ?? null;
     const t = this.turboSendStats;
     const lab = effectiveLab();
-    if (probe) {
+    const desc = this.captureDescribe;
+    const base = { captureSource: this.captureSource, capture: desc, lab };
+    // Não pode haver captura isolada E transmissão real ao mesmo tempo (startScreen/startCaptureOnly garantem). Se
+    // aparecer, a amostra é marcada como CONFLITO com todas as métricas nulas, em vez de escolher uma fonte no escuro.
+    if (this.probe && this.screenStream) return { source: 'conflict' as const, transport: 'conflict' as const, probe: null, turbo: null, webrtc: null, light: null, previewOn: !!getV().localScreen, ...base };
+    if (this.probe) {
       return {
         source: 'capture-only' as const,
         transport: 'capture-only' as const,
-        probe: { at: probe.at, readFps: probe.readFps, sourceFps: probe.sourceFps, width: probe.width, height: probe.height, intervalHist: probe.intervalHist, intervalMs: probe.intervalMs, totalFrames: this.probe?.total ?? null },
+        probe: probe ? { ...probe, totalFrames: this.probe.total } : null,
         turbo: null,
         webrtc: null,
-        captureSource: this.captureSource,
         light: null,
         previewOn: false,
-        lab,
+        ...base,
       };
     }
-    if (!this.screenStream) return { source: 'none' as const, transport: 'none' as const, probe: null, turbo: null, webrtc: null, captureSource: null, light: null, previewOn: false, lab };
+    if (!this.screenStream) return { source: 'none' as const, transport: 'none' as const, probe: null, turbo: null, webrtc: null, light: null, previewOn: false, ...base };
     const snap = this.transportSnapshot();
     const modes = new Set(snap.map((x) => x.mode));
     const transport = t ? (modes.size > 1 ? ('mixed' as const) : ('turbo' as const)) : snap.length ? (modes.size > 1 ? ('mixed' as const) : modes.has('sfu') ? ('sfu' as const) : ('webrtc' as const)) : ('none' as const);
-    let webrtc: { captureFps: number | null; fps: number | null; width: number | null; height: number | null; bytesSent: number; codec: string; limitedBy: string; hardware: boolean | null } | null = null;
+    let webrtc: { captureFps: number | null; fps: number | null; width: number | null; height: number | null; bytesSent: number; codec: string; limitedBy: string; hardware: boolean | null; encoderImpl: string | null; powerEfficient: boolean | null } | null = null;
     if (!t && snap.length) {
       const st = await this.screenSendStats();
-      if (st) webrtc = { captureFps: st.captureFps, fps: st.fps, width: st.width, height: st.height, bytesSent: st.bytes, codec: st.codec, limitedBy: st.limitedBy, hardware: st.hardware };
+      if (st) webrtc = { captureFps: st.captureFps, fps: st.fps, width: st.width, height: st.height, bytesSent: st.bytes, codec: st.codec, limitedBy: st.limitedBy, hardware: st.hardware, encoderImpl: st.encoderImpl ?? null, powerEfficient: st.powerEfficient ?? null };
     }
     return {
       source: 'stream' as const,
@@ -1142,10 +1204,9 @@ class VoiceEngine {
       probe: null,
       turbo: t,
       webrtc,
-      captureSource: this.captureSource,
       light: { level: this.lightLevel, reason: this.lightReason },
       previewOn: !!getV().localScreen,
-      lab,
+      ...base,
     };
   }
 
@@ -1529,12 +1590,12 @@ class VoiceEngine {
     return this.turboHistory.filter((s) => s.at >= from);
   }
 
-  /** Origem e tamanho da captura (monitor, janela ou aba); null onde o navegador não informa. */
+  /** Origem e tamanho da captura (monitor, janela ou aba); null onde nada informa. Vale para a transmissão e para a captura isolada. */
   get captureSource() {
-    const st = this.screenStream?.getVideoTracks()[0]?.getSettings() as { displaySurface?: string; width?: number; height?: number; frameRate?: number } | undefined;
-    if (!st) return null;
-    const kind = st.displaySurface === 'monitor' || st.displaySurface === 'window' || st.displaySurface === 'browser' ? st.displaySurface : null;
-    return { kind, width: st.width ?? null, height: st.height ?? null, frameRate: st.frameRate ?? null };
+    const d = this.captureDescribe;
+    if (!d) return null;
+    const st = d.track?.settings;
+    return { kind: d.kind, width: st?.width ?? null, height: st?.height ?? null, frameRate: st?.frameRate ?? null };
   }
 
   // ---------------- modo desempenho ----------------
@@ -1785,7 +1846,11 @@ class VoiceEngine {
           if (isNum(r.frameWidth)) s.width = Math.max(s.width ?? 0, r.frameWidth);
           if (isNum(r.frameHeight)) s.height = Math.max(s.height ?? 0, r.frameHeight);
           s.codec = r.codecId ? (report.get(r.codecId)?.mimeType ?? '').replace('video/', '') : s.codec;
-          if (typeof r.powerEfficientEncoder === 'boolean') s.hardware = r.powerEfficientEncoder;
+          if (typeof r.powerEfficientEncoder === 'boolean') {
+            s.hardware = r.powerEfficientEncoder;
+            s.powerEfficient = r.powerEfficientEncoder;
+          }
+          if (typeof r.encoderImplementation === 'string' && /^[A-Za-z0-9_ ./()-]{1,80}$/.test(r.encoderImplementation)) s.encoderImpl = r.encoderImplementation;
           if (r.qualityLimitationReason) s.limitedBy = r.qualityLimitationReason;
           s.bytes += r.bytesSent ?? 0;
           s.ts = r.timestamp;

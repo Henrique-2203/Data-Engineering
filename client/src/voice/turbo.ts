@@ -160,6 +160,11 @@ export interface TurboSendStats {
   at: number;
   /** intervalos individuais entre os quadros que a captura entregou neste intervalo, em baldes de 1 ms ([[ms, quantidade], ...]) */
   captureIntervalHist: [number, number][];
+  /** intervalos entre a CHEGADA dos quadros ao JavaScript (relógio local), em baldes de 1 ms */
+  captureArrivalHist: [number, number][];
+  /** tempo esperando o próximo quadro da captura e tempo tratando cada quadro (inclui entregar ao codificador) antes de voltar a ler; null = nenhum quadro */
+  readWaitMs: { avg: number; max: number } | null;
+  loopProcMs: { avg: number; max: number } | null;
   /** tamanho e origem da captura (resolução da faixa, antes de qualquer redução) */
   srcWidth: number;
   srcHeight: number;
@@ -211,10 +216,12 @@ export class TurboSender {
   /** alvo atual (muda com o modo leve) */
   private target: { fps: number; bitrate: number; maxHeight: number };
   // contadores para as estatísticas (zerados a cada leitura)
-  private counters = { captured: 0, encoded: 0, encoderDrops: 0, layerDrops: 0, encodeMsSum: 0, queueMax: 0, hist: newHist(), at: performance.now() };
+  private counters = { captured: 0, encoded: 0, encoderDrops: 0, layerDrops: 0, encodeMsSum: 0, queueMax: 0, hist: newHist(), arrival: newHist(), waitSum: 0, waitMax: 0, procSum: 0, procMax: 0, at: performance.now() };
   private lastStats: TurboSendStats | null = null;
   /** carimbo (µs) do último quadro entregue pela captura, para medir o intervalo entre quadros */
   private lastRawTs: number | null = null;
+  /** chegada (relógio local) do último quadro ao JavaScript */
+  private lastArrival: number | null = null;
   /** quando cada quadro entrou no codificador (para medir o tempo de codificação) */
   private inFlight = new Map<number, number>();
   /** versões menores (720p/480p), só enquanto alguém assiste nelas */
@@ -612,6 +619,7 @@ export class TurboSender {
     this.reader = processor.readable.getReader();
     while (!this.stopped) {
       let frame: VideoFrame | undefined;
+      const tAsk = performance.now();
       try {
         const r = await this.reader.read();
         if (r.done) break;
@@ -619,6 +627,11 @@ export class TurboSender {
       } catch {
         break;
       }
+      const tGot = performance.now();
+      this.counters.waitSum += tGot - tAsk;
+      this.counters.waitMax = Math.max(this.counters.waitMax, tGot - tAsk);
+      if (this.lastArrival !== null) histAdd(this.counters.arrival, tGot - this.lastArrival);
+      this.lastArrival = tGot;
       this.counters.captured++;
       if (this.lastRawTs !== null) histAdd(this.counters.hist, (frame.timestamp - this.lastRawTs) / 1000);
       this.lastRawTs = frame.timestamp;
@@ -657,6 +670,9 @@ export class TurboSender {
         this.log(`turbo: falha ao codificar: ${e}`);
       } finally {
         frame?.close();
+        const proc = performance.now() - tGot;
+        this.counters.procSum += proc;
+        this.counters.procMax = Math.max(this.counters.procMax, proc);
       }
     }
   }
@@ -848,6 +864,9 @@ export class TurboSender {
     this.lastStats = {
       at: Date.now(),
       captureIntervalHist: histToSparse(this.counters.hist),
+      captureArrivalHist: histToSparse(this.counters.arrival),
+      readWaitMs: this.counters.captured ? { avg: Math.round((this.counters.waitSum / this.counters.captured) * 100) / 100, max: Math.round(this.counters.waitMax * 10) / 10 } : null,
+      loopProcMs: this.counters.captured ? { avg: Math.round((this.counters.procSum / this.counters.captured) * 1000) / 1000, max: Math.round(this.counters.procMax * 100) / 100 } : null,
       srcWidth: this.srcW,
       srcHeight: this.srcH,
       configuredFps: this.target.fps,
@@ -867,7 +886,7 @@ export class TurboSender {
       layers: [...this.layers.keys()],
       temporal: this.temporal,
     };
-    this.counters = { captured: 0, encoded: 0, encoderDrops: 0, layerDrops: 0, encodeMsSum: 0, queueMax: 0, hist: newHist(), at: now };
+    this.counters = { captured: 0, encoded: 0, encoderDrops: 0, layerDrops: 0, encodeMsSum: 0, queueMax: 0, hist: newHist(), arrival: newHist(), waitSum: 0, waitMax: 0, procSum: 0, procMax: 0, at: now };
     return this.lastStats;
   }
 

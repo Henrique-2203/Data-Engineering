@@ -6,7 +6,7 @@
  * `LAB_DEFAULT` é exatamente o comportamento de produção.
  */
 import { create } from 'zustand';
-import { desktop } from '../lib/desktop';
+import { desktop, type DesktopLabStatus } from '../lib/desktop';
 
 export type LabPriority = 'elevated' | 'normal';
 export interface LabConfig {
@@ -16,18 +16,16 @@ export interface LabConfig {
   gpuPriority: LabPriority;
   /** mostrar a prévia local da própria transmissão */
   preview: boolean;
+  /** comparação de captura: altura/FPS PEDIDOS no próximo início de captura (null = o que o preset de tela escolhe, como sempre) */
+  captureHeight: 720 | 1080 | null;
+  captureFps: 30 | 60 | null;
 }
-export const LAB_DEFAULT: LabConfig = { cpuPriority: 'elevated', gpuPriority: 'elevated', preview: true };
+export const LAB_DEFAULT: LabConfig = { cpuPriority: 'elevated', gpuPriority: 'elevated', preview: true, captureHeight: null, captureFps: null };
 
 /** O que o app de desktop respondeu ao aplicar as prioridades. */
 export type DesktopLabResult = 'applied' | 'not-desktop' | 'lab-disabled' | 'refused' | 'error';
 
-export interface DesktopLabInfo {
-  enabled: boolean;
-  versions?: { electron?: string; chrome?: string };
-  logicalCores?: number;
-  totalMemMb?: number;
-}
+export type DesktopLabInfo = DesktopLabStatus;
 
 interface LabState {
   /** o que está escolhido nos controles */
@@ -58,7 +56,7 @@ export async function refreshDesktopInfo(): Promise<DesktopLabInfo | null> {
     return null;
   }
   try {
-    const info = (await desktop.captureLab.status()) as DesktopLabInfo;
+    const info = await desktop.captureLab.status();
     useCaptureLab.setState({ desktopInfo: info });
     return info;
   } catch {
@@ -82,13 +80,21 @@ export async function applyLab(cfg: LabConfig = useCaptureLab.getState().selecte
   return result;
 }
 
-/** Volta ao comportamento de sempre (prioridades e prévia). Seguro chamar a qualquer hora. */
-export async function restoreLab(): Promise<void> {
+/** Resultado do pedido de reset ao app de desktop. */
+export type DesktopResetResult = 'ok' | 'not-desktop' | 'refused' | 'error';
+
+/** Volta ao comportamento de sempre (prioridades e prévia). Seguro chamar a qualquer hora. Devolve o que o app respondeu. */
+export async function restoreLab(): Promise<DesktopResetResult> {
   useCaptureLab.setState({ selected: { ...LAB_DEFAULT }, applied: false });
-  try {
-    await desktop?.captureLab?.reset();
-  } catch {
-    /* app antigo ou fechando */
+  let result: DesktopResetResult = 'not-desktop';
+  if (desktop?.captureLab) {
+    try {
+      const r = await desktop.captureLab.reset();
+      result = r.ok ? 'ok' : 'refused';
+    } catch {
+      result = 'error'; // app antigo ou fechando
+    }
   }
   useCaptureLab.setState({ desktopResult: null });
+  return result;
 }

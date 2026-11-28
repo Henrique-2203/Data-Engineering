@@ -35,6 +35,24 @@ export interface DesktopSettings {
   update: DesktopUpdate;
 }
 
+/** O que o app informa sobre si e o sistema (modo laboratório). Sem nomes de máquina, usuário, monitor ou janela. */
+export interface DesktopLabStatus {
+  enabled: boolean;
+  cpuPriority?: string;
+  gpuPriority?: string;
+  active?: boolean;
+  versions?: { electron?: string; chrome?: string };
+  logicalCores?: number;
+  totalMemMb?: number;
+  system?: { platform: string; release: string; version: string | null; arch: string };
+  displays?: { width: number | null; height: number | null; scaleFactor: number | null; refreshHz: number | null; primary: boolean }[];
+  gpu?: { active: { vendorId: number | null; deviceId: number | null; driverVersion: string | null; driverVendor: string | null; deviceCount: number } | null; features: Record<string, string> };
+  priority?: unknown;
+  streaming?: boolean;
+  logging?: boolean;
+  enableFeatures?: string[];
+}
+
 /** Amostra de desempenho do app (só tipos dos processos do próprio Resenha; nulls = não medido). */
 export interface DesktopLabSample {
   resenhaCpuPct: number | null;
@@ -44,7 +62,7 @@ export interface DesktopLabSample {
   processCount: number;
   processTypes: string[];
   window: { focused: boolean; minimized: boolean; visible: boolean } | null;
-  priority: { at: number; mode: string; lab: unknown; cpuApplied: number; cpuFailed: number; gpuApplied: number; gpuFailed: number; processes: { type: string; cpu: string; cpuOk: boolean; gpu: string; gpuOk: boolean | null }[] } | null;
+  priority: { at: number; mode: string; lab: unknown; cpuApplied: number; cpuFailed: number; gpuApplied: number; gpuFailed: number; cpuMismatch: number | null; gpuMismatch: number | null; processes: { type: string; cpu: string; cpuOk: boolean; cpuActual: string | null; cpuMatch: boolean | null; gpu: string; gpuOk: boolean | null; gpuActual: string | null; gpuMatch: boolean | null }[] } | null;
   gpuUtilPct: number | null;
 }
 
@@ -76,10 +94,14 @@ interface DesktopBridge {
   overlayEvent?(event: { type: 'sound'; id: string; name: string; sound: string; emoji: string | null }): void;
   /** Capture Lab: experimentos locais de prioridade e medição. Só no app aberto em modo laboratório (RESENHA_LAB=1). */
   captureLab?: {
-    status(): Promise<{ enabled: boolean; cpuPriority?: string; gpuPriority?: string; active?: boolean; versions?: { electron?: string; chrome?: string }; logicalCores?: number; totalMemMb?: number; priority?: unknown; streaming?: boolean }>;
+    status(): Promise<DesktopLabStatus>;
     set(patch: { cpuPriority?: 'elevated' | 'normal'; gpuPriority?: 'elevated' | 'normal' }): Promise<{ ok: boolean; error?: string }>;
     reset(): Promise<{ ok: boolean; error?: string }>;
     sample(): Promise<DesktopLabSample | null>;
+    /** tipo (monitor/janela) e taxa de atualização da origem escolhida no seletor (sem título nem ids) */
+    captureInfo(): Promise<{ type: string | null; refreshHz: number | null } | null>;
+    /** indícios do backend no log do Chromium (só contagens; exige RESENHA_LAB_LOG=1) */
+    logEvidence(): Promise<{ logging: boolean; bytes?: number; lines: number; counts: Record<string, number> | null } | null>;
   };
   /** som do PC na transmissão sem o próprio Resenha (app 0.3.9+) */
   sysAudio?: {
