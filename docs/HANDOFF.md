@@ -22,6 +22,7 @@ Atualizado no fim da sessão de 27/11/2026. Regras permanentes: `CLAUDE.md`. Est
 
 ## Fase 2 — Capture Lab e investigação do backend de captura (em auditoria)
 - Branch isolada `claude/dreamy-albattani-5wws7x` (fora do deploy). Estado e testes: `docs/PROJECT_STATUS.md`. Como validar no Windows: `docs/VALIDACAO-CAPTURE-LAB.md`. Hipóteses e evidência do backend: `docs/AUDITORIA-BACKEND-CAPTURA.md`. Captura nativa (só estudo): `docs/ESTUDO-CAPTURA-NATIVA.md`.
+- **Fase 2.2.1:** os parâmetros de captura pedidos no painel agora chegam à API (a captura isolada do painel usa exatamente o que ele mostra); coleta com captura divergente é recusada e relatório com falha interna de captura é INVÁLIDO. **Os 4 benchmarks anteriores da página contadora devem ser refeitos** (procedimento em `docs/VALIDACAO-CAPTURE-LAB.md` §3.1).
 - **Próximo passo (hardware real):** rodar o roteiro (controle com a página `docs/ferramentas/contador-de-quadros.html`, FPS pedido 30 x 60, 720p x 1080p, monitor x janela, presets, comparação com OBS) e enviar os JSONs. Só então apontar a causa. O desktop precisa ser reiniciado com esta versão e `RESENHA_LAB=1`.
 - Pendente de validação em Electron real: `chrome://histograms`, releitura de prioridade GPU, informações de sistema/GPU. Pendente de implementar: preferência de encoder, encoder isolado, áudio, GPU%/VRAM.
 - O relato do Chromium 565075148 não pôde ser lido aqui: se o dono colar o conteúdo, avaliar.

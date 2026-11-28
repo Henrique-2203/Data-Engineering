@@ -37,6 +37,21 @@ Conta da equipe → Denúncias → aba **Saúde** → **🔬 Capture Lab**. O te
 
 Aplicar/Restaurar: o experimento volta ao padrão sozinho ao recarregar, fechar a janela ou após 20 min.
 
+## 3.1. Como garantir que resolução e FPS foram aplicados (procedimento exato)
+**Regra:** a resolução e o FPS pedidos valem **só quando a captura COMEÇA**. Mudar o seletor depois não muda uma captura que já está rodando. (Foi exatamente o que invalidou os primeiros benchmarks: o painel dizia 1080p30 e a captura já estava em 1080p60.)
+
+1. Escolha **Resolução pedida** e **FPS pedido** no painel **antes** de capturar.
+2. Para **captura isolada**: clique **Iniciar captura isolada** (ela usa exatamente o que o painel mostra). Para **transmissão**: clique **Aplicar experimento** e só então comece a transmitir.
+3. Confira a linha **"Captura atual"** do painel: ela mostra o **pedido** e o que a **faixa concedeu** (ex.: `pedido 1080p30 · concedido pela faixa 1080p30 · parâmetros do laboratório`). Se disser "padrão" quando você escolheu outra coisa, pare e reinicie a captura.
+4. Se você mudar um controle com a captura já ligada, aparece um **alerta** (`resolução: o experimento declara 720p, mas a captura foi iniciada com 1080p…`) e o botão **Iniciar coleta fica bloqueado**. Pare a captura e inicie de novo.
+5. A coleta **se recusa a começar** com captura divergente e, se a captura for reiniciada **durante** a coleta, o relatório sai **INVÁLIDO**.
+6. Depois de exportar, confira no JSON: `config.applied.captureHeight/captureFps` (declarado), `capture.start.request` (o que foi enviado à API), `capture.start.track.settings` (o que a faixa concedeu) e `capture.check`. `capture.check.internal` não vazio = falha do Resenha (relatório inválido); `capture.check.browser` = o navegador entregou outra coisa (aviso, não invalida).
+
+O nome do arquivo identifica a coleta: `resenha-capture-lab-CUSTOM-MONITOR-1080P30-<data-hora>.json` (preset, origem MONITOR/JANELA/ABA, resolução e FPS que a captura **realmente** pediu; `-INVALIDO` quando o relatório não vale como aquele preset).
+
+### Cuidado com a página de teste (contador de quadros)
+A página mostra "atualizações por segundo desta página". Ela precisa estar **visível, na frente e atualizando no ritmo do monitor** durante os 60 s (com a contagem de 5 s, troque para ela). Se mostrar bem menos que a taxa do monitor (ex.: ≈30 em um monitor de 180 Hz), é a **própria página** que está limitada (janela coberta ou em segundo plano) e o teste **não mede a captura**. Em captura de **monitor**, o que aparece é o desktop inteiro: se a página não estiver em tela cheia na frente, a captura mostra outra coisa.
+
 ## 4. Presets e coleta
 Escolher um **preset** configura os controles; mexer num controle depois vira **CUSTOM**. A **anotação** é livre e **não** define o experimento.
 
