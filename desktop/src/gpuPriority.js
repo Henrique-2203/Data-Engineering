@@ -20,6 +20,12 @@ function load() {
       open: kernel32.func('void * __stdcall OpenProcess(uint32_t access, int inherit, uint32_t pid)'),
       close: kernel32.func('int __stdcall CloseHandle(void *h)'),
     };
+    try {
+      // leitura da prioridade de GPU (para CONFERIR depois de aplicar). Pode não existir em todo Windows: opcional.
+      api.getGpu = gdi32.func('int __stdcall D3DKMTGetProcessSchedulingPriorityClass(void *hProcess, _Out_ int *priority)');
+    } catch {
+      api.getGpu = null;
+    }
   } catch (err) {
     console.warn('[gpu] prioridade de placa de vídeo indisponível', err);
     api = false;
@@ -49,4 +55,27 @@ function setGpuPriority(pid, level) {
   }
 }
 
-module.exports = { setGpuPriority, gpuPrioritySupported: () => !!load() };
+/**
+ * Lê a prioridade de GPU de um processo: 'normal' | 'high' | 'other', ou null se não deu para ler (sem permissão,
+ * função indisponível). Só precisa do direito de consulta, então pode funcionar onde aplicar falhou (ex.: renderizadores).
+ * NÃO TESTADO em Windows real nesta etapa: qualquer erro vira null.
+ */
+function getGpuPriority(pid) {
+  const a = load();
+  if (!a || !a.getGpu) return null;
+  try {
+    const h = a.open(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+    if (!h) return null;
+    try {
+      const out = [0];
+      if (a.getGpu(h, out) !== 0) return null;
+      return out[0] === LEVEL.normal ? 'normal' : out[0] === LEVEL.high ? 'high' : 'other';
+    } finally {
+      a.close(h);
+    }
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { setGpuPriority, getGpuPriority, gpuPrioritySupported: () => !!load() };

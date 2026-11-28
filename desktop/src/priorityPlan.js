@@ -23,4 +23,13 @@ function planPriority({ mode, lab = LAB_DEFAULT, processes }) {
   });
 }
 
-module.exports = { planPriority, LAB_DEFAULT, CRITICAL_TYPES };
+/** Converte o valor numérico de os.getPriority() no nome usado pelo plano ('above_normal' | 'normal' | 'below_normal' | 'other'). */
+function cpuPriorityName(value, constants) {
+  if (typeof value !== 'number') return null;
+  if (value === constants.PRIORITY_ABOVE_NORMAL) return 'above_normal';
+  if (value === constants.PRIORITY_NORMAL) return 'normal';
+  if (value === constants.PRIORITY_BELOW_NORMAL) return 'below_normal';
+  return 'other';
+}
+
+module.exports = { planPriority, LAB_DEFAULT, CRITICAL_TYPES, cpuPriorityName };

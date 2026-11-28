@@ -11,15 +11,17 @@
  */
 const path = require('node:path');
 const os = require('node:os');
-const { app, BrowserWindow, Menu, Tray, desktopCapturer, globalShortcut, ipcMain, nativeImage, Notification, session, shell } = require('electron');
+const fs = require('node:fs');
+const { app, BrowserWindow, Menu, Tray, desktopCapturer, globalShortcut, ipcMain, nativeImage, Notification, screen, session, shell } = require('electron');
 const settings = require('./settings');
 const { buildKeymap, MOUSE } = require('./keymap');
 const { watchGames } = require('./games');
 const { watchMusic } = require('./music');
 const appIcon = require('./appIcon');
 const overlay = require('./overlay');
-const { setGpuPriority } = require('./gpuPriority');
-const { planPriority } = require('./priorityPlan');
+const { setGpuPriority, getGpuPriority } = require('./gpuPriority');
+const { planPriority, cpuPriorityName } = require('./priorityPlan');
+const capSrc = require('./captureSource');
 const { createCaptureLab } = require('./captureLab');
 const { createSampler } = require('./labSample');
 const sysaudio = require('./sysaudio');
@@ -47,6 +49,18 @@ app.commandLine.appendSwitch(
   'enable-features',
   'WebRtcAllowWgcScreenCapturer,WebRtcAllowWgcWindowCapturer,MediaFoundationH264CbpEncoding,MediaFoundationVideoEncodeAccelerator',
 );
+
+// Capture Lab, diagnóstico OPCIONAL (RESENHA_LAB=1 e RESENHA_LAB_LOG=1): grava o log do Chromium num arquivo local para
+// procurar INDÍCIOS do backend de captura (WGC/DXGI/GDI) e do encoder. Os padrões de arquivo do --vmodule vêm dos nomes
+// dos fontes do Chromium/WebRTC e NÃO foram verificados nesta versão; sem indício, o backend fica "não identificado".
+// Não use em benchmark: log extra pode alterar a medição. O arquivo fica só neste aparelho.
+const LAB_LOG = process.env.RESENHA_LAB === '1' && process.env.RESENHA_LAB_LOG === '1';
+const LAB_LOG_FILE = path.join(app.getPath('userData'), 'lab-chromium.log');
+if (LAB_LOG) {
+  app.commandLine.appendSwitch('enable-logging', 'file');
+  app.commandLine.appendSwitch('log-file', LAB_LOG_FILE);
+  app.commandLine.appendSwitch('vmodule', '*wgc*=1,*dxgi_duplicator*=1,*screen_capturer_win*=1,*window_capturer_win*=1,*desktop_capture_device*=1');
+}
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -203,6 +217,8 @@ function setupSession() {
       const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
       const source = sources.find((s) => s.id === choice.id);
       if (!source) return callback({});
+      // só tipo e taxa de atualização (nunca o título da janela): para o Capture Lab saber se foi monitor ou janela
+      lastCaptureSource = { type: capSrc.sourceKind(source.id), refreshHz: capSrc.refreshForSource(source, screen.getAllDisplays()), at: Date.now() };
       if (choice.audio && (process.platform === 'win32' || process.env.RESENHA_SYSAUDIO_HELPER)) {
         // som do PC SEM o Resenha (a voz da call não volta para quem assiste): a página monta a faixa
         // com o que o programa nativo manda. Num Windows antigo, cai no som do sistema inteiro.
@@ -589,6 +605,8 @@ ipcMain.handle('resenha:get-music', () => musicWatcher?.current() ?? null);
 // atendidas na hora; senão o jogo ocupa tudo e o FPS da transmissão despenca.
 let streaming = false;
 let priorityMode = 'normal';
+/** tipo (monitor/janela) e taxa de atualização da última origem escolhida no seletor; sem título, sem ids */
+let lastCaptureSource = null;
 /** resultado da última aplicação (só tipos de processo do Resenha; vai no relatório do Capture Lab) */
 let lastPriority = null;
 const PRIORITY_CPU = { above_normal: os.constants.priority.PRIORITY_ABOVE_NORMAL, normal: os.constants.priority.PRIORITY_NORMAL, below_normal: os.constants.priority.PRIORITY_BELOW_NORMAL };
@@ -607,7 +625,16 @@ function applyPriority() {
       cpuOk = false; // processo já fechou
     }
     const gpuOk = process.platform === 'win32' ? setGpuPriority(p.pid, p.gpu) : null;
-    rows.push({ type: p.type, cpu: p.cpu, cpuOk, gpu: p.gpu, gpuOk });
+    // CONFERE o que foi aplicado (reler): "a chamada deu certo" não prova a prioridade efetiva do processo
+    let cpuActual = null;
+    try {
+      cpuActual = cpuPriorityName(os.getPriority(p.pid), os.constants.priority);
+    } catch {
+      /* processo já fechou */
+    }
+    const gpuActual = process.platform === 'win32' ? getGpuPriority(p.pid) : null;
+    const gpuWant = p.gpu === 'high' ? 'high' : 'normal';
+    rows.push({ type: p.type, cpu: p.cpu, cpuOk, cpuActual, cpuMatch: cpuActual === null ? null : cpuActual === p.cpu, gpu: p.gpu, gpuOk, gpuActual, gpuMatch: gpuActual === null ? null : gpuActual === gpuWant });
   }
   priorityMode = mode;
   lastPriority = {
@@ -619,6 +646,9 @@ function applyPriority() {
     cpuFailed: rows.filter((r) => !r.cpuOk).length,
     gpuApplied: rows.filter((r) => r.gpuOk === true).length,
     gpuFailed: rows.filter((r) => r.gpuOk === false).length,
+    // processos cuja prioridade RELIDA não bate com a pedida (null no total = nada pôde ser relido)
+    cpuMismatch: rows.some((r) => r.cpuMatch !== null) ? rows.filter((r) => r.cpuMatch === false).length : null,
+    gpuMismatch: rows.some((r) => r.gpuMatch !== null) ? rows.filter((r) => r.gpuMatch === false).length : null,
   };
 }
 
@@ -639,11 +669,56 @@ const labSampler = createSampler({
   },
   cores: os.cpus().length,
 });
-ipcMain.handle('resenha:lab-get', (e) =>
-  !fromMainWindow(e) || !LAB_ENABLED
-    ? { enabled: false }
-    : { ...lab.get(), versions: { electron: process.versions.electron, chrome: process.versions.chrome }, logicalCores: os.cpus().length, totalMemMb: Math.round(os.totalmem() / 1048576), priority: lastPriority, streaming },
-);
+let gpuInfoCache = null;
+async function labGpuInfo() {
+  if (gpuInfoCache) return gpuInfoCache;
+  let info = null;
+  try {
+    // timeout curto: nunca travar o painel por causa disso
+    info = capSrc.activeGpu(await Promise.race([app.getGPUInfo('basic'), new Promise((_r, rej) => setTimeout(() => rej(new Error('timeout')), 3000))]));
+  } catch {
+    info = null;
+  }
+  gpuInfoCache = { active: info, features: capSrc.featureStatus(app.getGPUFeatureStatus()) };
+  return gpuInfoCache;
+}
+ipcMain.handle('resenha:lab-get', async (e) => {
+  if (!fromMainWindow(e) || !LAB_ENABLED) return { enabled: false };
+  const gpu = await labGpuInfo();
+  return {
+    ...lab.get(),
+    versions: { electron: process.versions.electron, chrome: process.versions.chrome },
+    logicalCores: os.cpus().length,
+    totalMemMb: Math.round(os.totalmem() / 1048576),
+    // Windows: versão e build reais (os.release() = "10.0.<build>"); sem nome de máquina nem de usuário
+    system: { platform: process.platform, release: os.release(), version: typeof os.version === 'function' ? os.version() : null, arch: process.arch },
+    displays: capSrc.describeDisplays(screen.getAllDisplays()),
+    gpu,
+    priority: lastPriority,
+    streaming,
+    logging: LAB_LOG,
+    // flags PEDIDAS (não provam o backend em uso)
+    enableFeatures: app.commandLine.getSwitchValue('enable-features').split(',').filter(Boolean),
+  };
+});
+// tipo (monitor/janela) e taxa de atualização da origem escolhida no seletor
+ipcMain.handle('resenha:lab-capture-info', (e) => (!fromMainWindow(e) || !LAB_ENABLED ? null : lastCaptureSource ? { type: lastCaptureSource.type, refreshHz: lastCaptureSource.refreshHz } : { type: null, refreshHz: null }));
+// INDÍCIOS do backend no log do Chromium (só contagens por palavra; nunca o conteúdo). Só com RESENHA_LAB_LOG=1.
+ipcMain.handle('resenha:lab-log-evidence', (e) => {
+  if (!fromMainWindow(e) || !LAB_ENABLED) return null;
+  if (!LAB_LOG) return { logging: false, lines: 0, counts: null };
+  try {
+    const st = fs.statSync(LAB_LOG_FILE);
+    const fd = fs.openSync(LAB_LOG_FILE, 'r');
+    const len = Math.min(st.size, 8 * 1024 * 1024); // só o final do arquivo
+    const buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, st.size - len);
+    fs.closeSync(fd);
+    return { logging: true, bytes: st.size, ...capSrc.logEvidence(buf.toString('utf8')) };
+  } catch {
+    return { logging: true, bytes: 0, lines: 0, counts: null };
+  }
+});
 ipcMain.handle('resenha:lab-set', (e, patch) => (fromMainWindow(e) ? lab.set(patch) : { ok: false, error: 'forbidden' }));
 ipcMain.handle('resenha:lab-reset', (e) => (fromMainWindow(e) && LAB_ENABLED ? lab.reset('reset') : { ok: false, error: 'forbidden' }));
 ipcMain.handle('resenha:lab-sample', (e) => {

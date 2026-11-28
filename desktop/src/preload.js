@@ -53,6 +53,10 @@ contextBridge.exposeInMainWorld('resenhaDesktop', {
     set: (patch) => ipcRenderer.invoke('resenha:lab-set', patch),
     reset: () => ipcRenderer.invoke('resenha:lab-reset'),
     sample: () => ipcRenderer.invoke('resenha:lab-sample'),
+    /** tipo (monitor/janela) e taxa de atualização da origem escolhida no seletor (sem título nem ids) */
+    captureInfo: () => ipcRenderer.invoke('resenha:lab-capture-info'),
+    /** indícios do backend no log do Chromium (só contagens; exige RESENHA_LAB_LOG=1) */
+    logEvidence: () => ipcRenderer.invoke('resenha:lab-log-evidence'),
   },
   sysAudio: {
     status: () => ipcRenderer.invoke('resenha:sysaudio-status'),

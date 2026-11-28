@@ -5,6 +5,9 @@ const require = createRequire(import.meta.url);
 const { planPriority, LAB_DEFAULT } = require('../desktop/src/priorityPlan.js');
 const { createCaptureLab } = require('../desktop/src/captureLab.js');
 const { createSampler } = require('../desktop/src/labSample.js');
+const { cpuPriorityName } = require('../desktop/src/priorityPlan.js');
+const capSrc = require('../desktop/src/captureSource.js');
+const os = require('node:os');
 
 let n = 0;
 const eq = (a, b, m) => {
@@ -107,5 +110,38 @@ eq([s2.resenhaCpuPct, s2.resenhaMemMb], [null, null], 'processo novo / métrica 
 ok(!JSON.stringify(s2).match(/title|name|exe/i), 'a amostra não carrega nomes de janelas nem de programas');
 clock = 2050;
 eq(sampler().resenhaCpuPct, null, 'intervalo curto demais não vira percentual enganoso');
+
+// ---- 5) leitura de prioridade (verificação do que foi aplicado) ----
+const K = os.constants.priority;
+eq([cpuPriorityName(K.PRIORITY_ABOVE_NORMAL, K), cpuPriorityName(K.PRIORITY_NORMAL, K), cpuPriorityName(K.PRIORITY_BELOW_NORMAL, K)], ['above_normal', 'normal', 'below_normal'], 'valor numérico -> nome da prioridade');
+eq(cpuPriorityName(K.PRIORITY_HIGH, K), 'other', 'prioridade fora do plano vira "other"');
+eq(cpuPriorityName(undefined, K), null, 'não deu para ler: null');
+// o plano é conferível: o processo atual (Node) aceita mudar a própria prioridade e reler o valor
+const prio0 = os.getPriority(process.pid);
+try {
+  os.setPriority(process.pid, K.PRIORITY_BELOW_NORMAL);
+  eq(cpuPriorityName(os.getPriority(process.pid), K), 'below_normal', 'aplicar e reler a prioridade de CPU confirma o valor (no sistema de testes)');
+} finally {
+  os.setPriority(process.pid, prio0); // restaura
+}
+eq(os.getPriority(process.pid), prio0, 'a prioridade do teste foi restaurada');
+
+// ---- 6) origem da captura e sistema (sem títulos, nomes nem ids) ----
+eq([capSrc.sourceKind('screen:0:0'), capSrc.sourceKind('window:42:0'), capSrc.sourceKind('abc'), capSrc.sourceKind(undefined)], ['monitor', 'window', null, null], 'tipo da origem pelo id do seletor');
+const displays = [{ id: 11, displayFrequency: 60, size: { width: 1280, height: 720 }, scaleFactor: 1, primary: false, label: 'Monitor Secreto' }, { id: 22, displayFrequency: 180, size: { width: 1920, height: 1080 }, scaleFactor: 1.25, primary: true, label: 'Outro Monitor' }];
+eq(capSrc.refreshForSource({ id: 'screen:1:0', display_id: '22' }, displays), 180, 'taxa de atualização do monitor escolhido');
+eq(capSrc.refreshForSource({ id: 'window:9:0', display_id: '' }, displays), null, 'janela: taxa desconhecida (null), não chute');
+eq(capSrc.refreshForSource({ id: 'screen:1:0', display_id: '999' }, displays), null, 'monitor não encontrado entre vários: null');
+eq(capSrc.refreshForSource({ id: 'screen:1:0', display_id: '999' }, [displays[1]]), 180, 'um único monitor: ele mesmo');
+const dd = capSrc.describeDisplays(displays);
+eq(dd[1], { width: 1920, height: 1080, scaleFactor: 1.25, refreshHz: 180, primary: true }, 'monitor descrito só com números');
+ok(!/Secreto|Outro Monitor|label/i.test(JSON.stringify(dd)), 'sem nomes de monitor');
+eq(capSrc.activeGpu({ gpuDevice: [{ vendorId: 4098, deviceId: 5000, driverVersion: '31.0.1', driverVendor: 'X', active: false }, { vendorId: 4098, deviceId: 6000, driverVersion: '32.0.2', driverVendor: 'Y', active: true }] }), { vendorId: 4098, deviceId: 6000, driverVersion: '32.0.2', driverVendor: 'Y', deviceCount: 2 }, 'GPU ativa com versão do driver');
+eq(capSrc.activeGpu({}), null, 'sem informação de GPU: null');
+eq(capSrc.featureStatus({ video_encode: 'enabled', webgl: 'enabled_on', 'bad key!': 'x', obj: { a: 1 } }), { video_encode: 'enabled', webgl: 'enabled_on' }, 'status das funções de GPU: só textos curtos de chaves conhecidas');
+const ev = capSrc.logEvidence('[1:2] WgcCapturerWin: started\n[1:2] nada\nD3D11 device ok\nMediaFoundation encoder MFT ready\n');
+eq([ev.lines, ev.counts.wgc, ev.counts.dxgi, ev.counts.d3d11, ev.counts.mediaFoundation], [4, 1, 0, 1, 1], 'indício no log só por contagem');
+ok(!('text' in ev) && !JSON.stringify(ev).includes('started'), 'a evidência nunca devolve o conteúdo das linhas');
+eq(capSrc.logEvidence('').lines, 0, 'log vazio');
 
 console.log(`OK: ${n} verificações do Capture Lab no desktop`);
