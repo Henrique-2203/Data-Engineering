@@ -35,9 +35,10 @@ try {
   await eq.page.getByRole('button', { name: /^Denúncias/ }).click();
   await eq.page.getByRole('tab', { name: 'Saúde' }).click();
   await eq.page.getByText('Capture Lab (só neste aparelho)').waitFor();
+  await eq.page.getByLabel('Preset da coleta').selectOption('TURBO_DEFAULT');
   await eq.page.getByRole('button', { name: /Iniciar coleta/ }).click();
   await eq.page.getByText(/Comece a transmitir/).waitFor({ timeout: 5000 });
-  step('coleta sem transmissão nem captura isolada: recusa com aviso claro');
+  step('preset de transmissão sem transmitir: recusa com aviso claro (o BASELINE, sim, roda sem captura)');
 
   // ---- 4) captura isolada: lê e descarta; ninguém recebe nada ----
   const callBtn = eq.page.getByRole('button', { name: 'Iniciar captura isolada' });
@@ -46,7 +47,7 @@ try {
   await sleep(3500);
   const co = await eng(eq.page);
   assert(co.transport === 'capture-only' && co.probe && co.probe.readFps >= 20, `captura isolada lê quadros (${JSON.stringify(co.probe)})`);
-  assert(co.probe.intervalHist.length > 0 && co.probe.intervalMs && co.probe.sourceFps > 20, 'e mede o intervalo entre quadros');
+  assert(co.probe.intervalHist.length > 0 && co.probe.intervalMs && co.probe.timestampCadenceFps > 20, 'e mede o intervalo entre quadros');
   assert(!co.previewOn, 'captura isolada não tem prévia');
   const iso = await eq.page.evaluate(() => {
     const v = window.__resenhaVoice;
@@ -85,8 +86,9 @@ try {
   const select = (label, value) => eq.page.getByLabel(label).selectOption(value);
   await eq.page.getByRole('button', { name: /^Denúncias/ }).click().catch(() => {});
   await eq.page.getByRole('tab', { name: 'Saúde' }).click().catch(() => {});
-  await select('Nome da coleta', 'PREVIEW_OFF');
-  await eq.page.getByLabel('Mostrar a prévia local da minha transmissão').uncheck();
+  await select('Preset da coleta', 'TURBO_PREVIEW_OFF'); // o preset configura a prévia sozinho
+  assert(!(await eq.page.getByLabel('Mostrar a prévia local da minha transmissão').isChecked()), 'escolher o preset desmarcou a prévia');
+  await eq.page.getByLabel('Anotação da coleta').fill('teste local');
   await eq.page.getByRole('button', { name: /Iniciar coleta/ }).click();
   await h.waitFor(async () => (await lab(eq.page)).applied === true && (await eng(eq.page)).previewOn === false, 5000, 'o experimento escolhido vale durante a coleta');
   assert(await eq.page.getByRole('button', { name: 'Cancelar coleta' }).isVisible(), 'durante a coleta o botão vira "Cancelar"');
@@ -102,10 +104,11 @@ try {
     await eq.page.getByRole('button', { name: 'Exportar JSON' }).click();
   })()]);
   const file = download.suggestedFilename();
-  assert(/^resenha-capture-lab-PREVIEW_OFF-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.json$/.test(file), `nome do arquivo identifica a coleta (${file})`);
+  assert(/^resenha-capture-lab-TURBO_PREVIEW_OFF-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.json$/.test(file), `nome do arquivo identifica a coleta (${file})`);
   const rep = JSON.parse(readFileSync(await download.path(), 'utf8'));
-  assert(rep.schema === 'resenha-capture-lab/1' && rep.name === 'PREVIEW_OFF' && rep.samples.length === 6, `relatório com 6 amostras (${rep.samples.length})`);
-  assert(rep.config.preview === false && rep.config.cpuPriority === 'elevated', 'registra a configuração do experimento');
+  assert(rep.schema === 'resenha-capture-lab/2' && rep.preset === 'TURBO_PREVIEW_OFF' && rep.label === 'teste local' && rep.samples.length === 6, `relatório v2 com preset, anotação e 6 amostras (${rep.preset}/${rep.label}/${rep.samples.length})`);
+  assert(rep.presetCheck.valid && rep.mode.observed === 'turbo', `o relatório confere com o preset e o modo observado é turbo (${JSON.stringify(rep.presetCheck)})`);
+  assert(rep.config.requested.preview === false && rep.config.applied.preview === false && rep.config.applied.cpuPriority === 'elevated', 'separa configuração solicitada e aplicada');
   assert(rep.manual.gameFps === 144, `FPS do jogo informado à mão (${JSON.stringify(rep.manual)})`);
   const s0 = rep.samples[2];
   assert(s0.capture.readFps >= 30 && s0.capture.width === 1280 && s0.encode.fps >= 30 && s0.encode.codec, `amostra com captura, resolução e codificação (${JSON.stringify(s0.capture).slice(0, 160)})`);
@@ -123,7 +126,7 @@ try {
 
   // ---- 7) cancelar restaura e descarta ----
   await eq.page.getByRole('button', { name: 'Descartar' }).click();
-  await select('Nome da coleta', 'CPU_NORMAL');
+  await select('Preset da coleta', 'CUSTOM');
   await eq.page.getByLabel('Mostrar a prévia local da minha transmissão').uncheck();
   await eq.page.getByRole('button', { name: /Iniciar coleta/ }).click();
   await h.waitFor(async () => (await lab(eq.page)).applied === true, 5000, 'experimento aplicado');

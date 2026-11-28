@@ -6,6 +6,7 @@
  *  - FPS por segundo são MÉDIAS de 1 s. Por isso "% de amostras ≥ 58 FPS" é "% de segundos", e NÃO é percentil de
  *    frame time. Percentis de frame time vêm do histograma de intervalos individuais entre quadros (baldes de 1 ms).
  */
+import type { DesktopLabSample } from '../lib/desktop';
 import { type Stat, histCount, histFromSparse, histMerge, histPercentile, isNum, newHist, stat } from './limits';
 
 export interface BenchSample {
@@ -20,12 +21,23 @@ export interface BenchSample {
   capture: {
     /** quadros lidos pelo pipeline no segundo */
     readFps: number | null;
-    /** cadência da fonte pelos carimbos dos quadros */
-    sourceFps: number | null;
+    /**
+     * Cadência derivada dos CARIMBOS dos MESMOS quadros lidos (1000 / intervalo médio). NÃO é uma medição independente da origem:
+     * é outra leitura dos mesmos quadros. Concordar com readFps não prova nada a mais; discordar indica quadros perdidos antes da leitura.
+     */
+    timestampCadenceFps: number | null;
     configuredFps: number | null;
     width: number | null;
     height: number | null;
+    /** intervalos entre os carimbos de origem dos quadros (baldes de 1 ms) */
     intervalHist: [number, number][] | null;
+    /** intervalos entre a CHEGADA dos quadros ao JavaScript (relógio local); irregularidade maior que a dos carimbos = atraso no pipeline */
+    arrivalHist: [number, number][] | null;
+    /** tempo esperando o próximo quadro (alto = origem lenta) e tempo tratando cada quadro antes de voltar a ler (alto = loop gargalo) */
+    readWaitMs: { avg: number; max: number } | null;
+    procMs: { avg: number; max: number } | null;
+    /** estado da faixa (readyState/muted) neste instante */
+    track: { readyState: string | null; muted: boolean | null } | null;
     /** a amostra do motor é nova (não repetida da anterior)? Só as novas entram nas médias do motor. */
     fresh: boolean;
     kind: string | null;
@@ -90,9 +102,12 @@ export interface FrameIntervalSummary {
   onePercentLowFps: number | null;
 }
 
-export function frameIntervals(samples: readonly BenchSample[]): FrameIntervalSummary {
+export function frameIntervals(samples: readonly BenchSample[], which: 'timestamp' | 'arrival' = 'timestamp'): FrameIntervalSummary {
   const h = newHist();
-  for (const s of samples) if (s.capture.fresh && s.capture.intervalHist) histMerge(h, histFromSparse(s.capture.intervalHist));
+  for (const s of samples) {
+    const sp = which === 'timestamp' ? s.capture.intervalHist : s.capture.arrivalHist;
+    if (s.capture.fresh && sp) histMerge(h, histFromSparse(sp));
+  }
   const frames = histCount(h);
   let max: number | string | null = null;
   for (let i = h.length - 1; i >= 0; i--) {
@@ -117,8 +132,15 @@ export interface BenchSummary {
   lateTicks: number;
   /** amostras com a janela do Resenha em primeiro plano / minimizada / em segundo plano (null = o app não informou) */
   windowStates: { focused: number; minimized: number; background: number; unknown: number };
-  fps: { captureRead: Series | null; sourceCadence: Series | null; encoded: Series | null; sent: Series | null; viewerShown: Series | null };
+  fps: { captureRead: Series | null; timestampCadence: Series | null; encoded: Series | null; sent: Series | null; viewerShown: Series | null };
+  /** intervalos entre carimbos de origem (momento em que a origem produziu o quadro) */
   frameInterval: FrameIntervalSummary;
+  /** intervalos entre a chegada ao JavaScript: comparar com frameInterval separa "a origem entrega devagar" de "o pipeline atrasa" */
+  arrivalInterval: FrameIntervalSummary;
+  /** espera pelo quadro e tratamento por quadro (médias das amostras) */
+  loop: { readWaitAvgMs: number | null; readWaitMaxMs: number | null; procAvgMs: number | null; procMaxMs: number | null };
+  /** modo/transporte observado: quantas amostras em cada um */
+  modes: Record<string, number>;
   cpu: { total: { n: number; avg: number; max: number } | null; resenha: { n: number; avg: number; max: number } | null; resenhaOfTotal: { n: number; avg: number; max: number } | null };
   memoryMb: { n: number; avg: number; max: number } | null;
   encoderLatencyMs: { n: number; avg: number; max: number } | null;
@@ -154,12 +176,21 @@ export function summarize(samples: readonly BenchSample[]): BenchSummary {
     windowStates: states,
     fps: {
       captureRead: fpsSeries(fresh.map((s) => s.capture.readFps)),
-      sourceCadence: fpsSeries(fresh.map((s) => s.capture.sourceFps)),
+      timestampCadence: fpsSeries(fresh.map((s) => s.capture.timestampCadenceFps)),
       encoded: fpsSeries(fresh.map((s) => s.encode.fps)),
       sent: fpsSeries(fresh.map((s) => s.send.fps)),
       viewerShown: fpsSeries(samples.map((s) => s.viewer.shownFps)),
     },
-    frameInterval: frameIntervals(samples),
+    frameInterval: frameIntervals(samples, 'timestamp'),
+    arrivalInterval: frameIntervals(samples, 'arrival'),
+    loop: (() => {
+      const wa = avgMax(fresh.map((s) => s.capture.readWaitMs?.avg));
+      const wm = max(fresh.map((s) => s.capture.readWaitMs?.max ?? null));
+      const pa = avgMax(fresh.map((s) => s.capture.procMs?.avg));
+      const pm = max(fresh.map((s) => s.capture.procMs?.max ?? null));
+      return { readWaitAvgMs: wa ? wa.avg : null, readWaitMaxMs: wm, procAvgMs: pa ? pa.avg : null, procMaxMs: pm };
+    })(),
+    modes: samples.reduce<Record<string, number>>((m, s) => ((m[s.transport] = (m[s.transport] ?? 0) + 1), m), {}),
     cpu: { total: avgMax(samples.map((s) => s.process.totalCpuPct)), resenha: avgMax(samples.map((s) => s.process.resenhaCpuPct)), resenhaOfTotal: avgMax(samples.map((s) => s.process.resenhaCpuPctOfTotal)) },
     memoryMb: avgMax(samples.map((s) => s.process.resenhaMemMb)),
     encoderLatencyMs: avgMax(fresh.map((s) => s.encode.latencyMs)),
@@ -171,9 +202,41 @@ export function summarize(samples: readonly BenchSample[]): BenchSummary {
       'FPS por amostra são médias de 1 segundo: "% ≥ 58" e "% < 30" são percentuais de SEGUNDOS, não de quadros.',
       'Percentis de intervalo entre quadros vêm de intervalos individuais (histograma de 1 ms), não de médias de 1 s.',
       'null = não medido; zero só quando medido. Amostras do motor repetidas (não novas) ficam fora das médias.',
+      'timestampCadence vem dos carimbos dos MESMOS quadros que captureRead conta: não é uma segunda medição independente da origem.',
       'Este resumo mede o Resenha. O FPS do jogo não é medido pelo Resenha (informe o valor observado à mão, se quiser).',
     ],
   };
 }
 
 export type { Stat };
+
+export interface PriorityByType {
+  type: string;
+  processes: number;
+  cpuAppliedOk: number;
+  cpuFailed: number;
+  cpuMatchesRead: number | null;
+  gpuAppliedOk: number;
+  gpuFailed: number;
+  gpuMatchesRead: number | null;
+}
+
+
+/** Resultado nativo das prioridades agrupado por TIPO de processo (sem nomes de janelas/programas). */
+export function priorityByType(p: DesktopLabSample['priority']): PriorityByType[] | null {
+  if (!p) return null;
+  const by = new Map<string, PriorityByType>();
+  for (const r of p.processes) {
+    const e = by.get(r.type) ?? { type: r.type, processes: 0, cpuAppliedOk: 0, cpuFailed: 0, cpuMatchesRead: null, gpuAppliedOk: 0, gpuFailed: 0, gpuMatchesRead: null };
+    e.processes++;
+    if (r.cpuOk) e.cpuAppliedOk++;
+    else e.cpuFailed++;
+    if (r.gpuOk === true) e.gpuAppliedOk++;
+    else if (r.gpuOk === false) e.gpuFailed++;
+    if (r.cpuMatch !== null) e.cpuMatchesRead = (e.cpuMatchesRead ?? 0) + (r.cpuMatch ? 1 : 0);
+    if (r.gpuMatch !== null) e.gpuMatchesRead = (e.gpuMatchesRead ?? 0) + (r.gpuMatch ? 1 : 0);
+    by.set(r.type, e);
+  }
+  return [...by.values()].sort((a, b) => a.type.localeCompare(b.type));
+}
+

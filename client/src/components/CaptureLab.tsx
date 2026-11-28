@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { toast } from '../store/app';
 import { voice } from '../voice/engine';
 import { type LabPriority, applyLab, refreshDesktopInfo, restoreLab, selectLab, useCaptureLab } from '../voice/captureLab';
-import { BENCH_DURATIONS, BENCH_NAMES, cancelBench, dismissBench, exportBench, setManual, startBench, useBench } from '../voice/benchmark';
+import { BENCH_DURATIONS, cancelBench, dismissBench, exportBench, setManual, startBench, useBench } from '../voice/benchmark';
+import { PRESETS, presetById } from '../voice/benchPresets';
 import type { Series } from '../voice/benchSummary';
 
 const PRIORITY_LABEL: Record<LabPriority, string> = { elevated: 'Elevada (comportamento atual)', normal: 'Normal' };
@@ -16,7 +17,8 @@ const seriesText = (s: Series | null) => (s ? `média ${f(s.avg)} · mín ${f(s.
 export function CaptureLab() {
   const lab = useCaptureLab();
   const bench = useBench();
-  const [name, setName] = useState<string>('BASELINE');
+  const [preset, setPreset] = useState<string>('BASELINE');
+  const [label, setLabel] = useState('');
   const [duration, setDuration] = useState<number>(60);
   const [gameFps, setGameFps] = useState('');
   const [note, setNote] = useState('');
@@ -24,6 +26,17 @@ export function CaptureLab() {
     void refreshDesktopInfo();
   }, []);
   const running = bench.phase === 'countdown' || bench.phase === 'recording';
+  // escolher um preset configura os controles; mexer num controle depois vira CUSTOM (nunca um preset "meio mudado")
+  const choosePreset = (id: string) => {
+    setPreset(id);
+    const p = presetById(id);
+    if (p && id !== 'CUSTOM') selectLab({ cpuPriority: p.cpu, gpuPriority: p.gpu, preview: p.preview, captureHeight: null, captureFps: null });
+  };
+  const edit = (patch: Parameters<typeof selectLab>[0]) => {
+    setPreset('CUSTOM');
+    selectLab(patch);
+  };
+  const chosen = presetById(preset);
   const d = lab.desktopInfo;
   const desktopText = d === null ? 'Fora do app de desktop: as prioridades de CPU e GPU não se aplicam (prévia, captura isolada e coleta funcionam).' : !d.enabled ? 'App aberto sem o modo laboratório: abra com RESENHA_LAB=1 para liberar as prioridades.' : `Modo laboratório do app ativo (Electron ${d.versions?.electron ?? '?'} · Chromium ${d.versions?.chrome ?? '?'}).`;
   const prioDisabled = running || !d?.enabled;
@@ -41,7 +54,7 @@ export function CaptureLab() {
       <div className="beta-row">
         <label>
           <span>Prioridade de CPU</span>
-          <select aria-label="Prioridade de CPU" value={lab.selected.cpuPriority} disabled={prioDisabled} onChange={(e) => selectLab({ cpuPriority: e.target.value as LabPriority })}>
+          <select aria-label="Prioridade de CPU" value={lab.selected.cpuPriority} disabled={prioDisabled} onChange={(e) => edit({ cpuPriority: e.target.value as LabPriority })}>
             {(['elevated', 'normal'] as const).map((v) => (
               <option key={v} value={v}>
                 {PRIORITY_LABEL[v]}
@@ -51,7 +64,7 @@ export function CaptureLab() {
         </label>
         <label>
           <span>Prioridade de GPU</span>
-          <select aria-label="Prioridade de GPU" value={lab.selected.gpuPriority} disabled={prioDisabled} onChange={(e) => selectLab({ gpuPriority: e.target.value as LabPriority })}>
+          <select aria-label="Prioridade de GPU" value={lab.selected.gpuPriority} disabled={prioDisabled} onChange={(e) => edit({ gpuPriority: e.target.value as LabPriority })}>
             {(['elevated', 'normal'] as const).map((v) => (
               <option key={v} value={v}>
                 {PRIORITY_LABEL[v]}
@@ -61,8 +74,27 @@ export function CaptureLab() {
         </label>
       </div>
       <label className="check">
-        <input type="checkbox" checked={lab.selected.preview} disabled={running} onChange={(e) => selectLab({ preview: e.target.checked })} /> Mostrar a prévia local da minha transmissão
+        <input type="checkbox" checked={lab.selected.preview} disabled={running} onChange={(e) => edit({ preview: e.target.checked })} /> Mostrar a prévia local da minha transmissão
       </label>
+      <div className="beta-row">
+        <label>
+          <span>Resolução pedida à captura (próxima vez que capturar)</span>
+          <select aria-label="Resolução pedida à captura" value={lab.selected.captureHeight ?? ''} disabled={running} onChange={(e) => edit({ captureHeight: e.target.value ? (Number(e.target.value) as 720 | 1080) : null })}>
+            <option value="">Padrão (como sempre)</option>
+            <option value="720">720p</option>
+            <option value="1080">1080p</option>
+          </select>
+        </label>
+        <label>
+          <span>FPS pedido à captura (próxima vez que capturar)</span>
+          <select aria-label="FPS pedido à captura" value={lab.selected.captureFps ?? ''} disabled={running} onChange={(e) => edit({ captureFps: e.target.value ? (Number(e.target.value) as 30 | 60) : null })}>
+            <option value="">Padrão (como sempre)</option>
+            <option value="30">30</option>
+            <option value="60">60</option>
+          </select>
+        </label>
+      </div>
+      <span className="muted small">Monitor ou janela: escolha no seletor ao iniciar a captura. O relatório registra qual foi, e o que o navegador de fato concedeu.</span>
       <div className="beta-row">
         <span className="muted small">
           {lab.applied ? '🧪 Experimento APLICADO agora.' : 'Nenhum experimento aplicado: o Resenha está como sempre.'}
@@ -93,14 +125,18 @@ export function CaptureLab() {
 
       <div className="beta-row">
         <label>
-          <span>Nome da coleta</span>
-          <select aria-label="Nome da coleta" value={name} disabled={running} onChange={(e) => setName(e.target.value)}>
-            {BENCH_NAMES.map((n) => (
-              <option key={n} value={n}>
-                {n}
+          <span>Preset da coleta</span>
+          <select aria-label="Preset da coleta" value={preset} disabled={running} onChange={(e) => choosePreset(e.target.value)}>
+            {PRESETS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.id}
               </option>
             ))}
           </select>
+        </label>
+        <label>
+          <span>Anotação (opcional; não define o experimento)</span>
+          <input aria-label="Anotação da coleta" type="text" maxLength={60} value={label} disabled={running} onChange={(e) => setLabel(e.target.value)} />
         </label>
         <label>
           <span>Duração</span>
@@ -117,23 +153,43 @@ export function CaptureLab() {
             Cancelar coleta
           </button>
         ) : (
-          <button className="btn small primary" type="button" onClick={() => void startBench({ name, durationSec: duration })}>
+          <button className="btn small primary" type="button" onClick={() => void startBench({ preset, label, durationSec: duration })}>
             Iniciar coleta (5 s para voltar ao jogo)
           </button>
         )}
       </div>
+      {chosen && !running && <span className="muted small">{chosen.help}</span>}
       <span className="muted small" role="status" aria-live="polite">
         {bench.phase === 'countdown' && `Começa em ${bench.remainingSec} s: volte ao jogo. A coleta continua com o Resenha minimizado.`}
         {bench.phase === 'recording' && `Gravando… ${bench.samples} amostras, faltam ${bench.remainingSec} s. O experimento escolhido vale só até o fim.`}
         {bench.phase === 'error' && `⚠️ ${bench.error}`}
         {bench.phase === 'done' && '✅ Coleta concluída; o padrão foi restaurado.'}
       </span>
+      {bench.lastRelease && !running && (
+        <span className="muted small">
+          Liberado ({bench.lastRelease.how === 'cancelled' ? 'coleta cancelada' : bench.lastRelease.how === 'failed' ? 'coleta com erro' : 'coleta concluída'}): experimento {bench.lastRelease.labRestored ? 'restaurado' : 'AINDA APLICADO'} · app: {bench.lastRelease.desktopReset} · cronômetros {bench.lastRelease.timersCleared ? 'limpos' : 'PENDENTES'} · captura isolada {bench.lastRelease.captureOnlyStillActive ? 'ainda ligada' : 'desligada'} · transmissão {bench.lastRelease.streamStillActive ? 'ainda ligada' : 'desligada'}.
+        </span>
+      )}
 
       {rep && s && bench.phase === 'done' && (
         <div className="capture-result">
           <strong>
-            {rep.name} · {s.samples} amostras · {Math.round(s.durationMs / 1000)} s
+            {rep.preset}
+            {rep.label ? ` (${rep.label})` : ''} · {s.samples} amostras · {Math.round(s.durationMs / 1000)} s
           </strong>
+          {!rep.presetCheck.valid && (
+            <span className="small" role="alert">
+              ⚠️ Esta coleta NÃO corresponde ao preset {rep.preset} e será exportada como INVÁLIDA: {rep.presetCheck.reasons.join('; ')}.
+            </span>
+          )}
+          {rep.presetCheck.warnings.map((w) => (
+            <span key={w} className="muted small">
+              Aviso: {w}.
+            </span>
+          ))}
+          <span className="small">
+            Modo observado: {rep.mode.observed ?? '—'} · captura: {String((rep.capture.end as { kind?: string } | null)?.kind ?? '—')} · hardware do encoder: pedido {rep.hardware.requested ?? '—'}, uso {rep.hardware.used} ({rep.hardware.evidence})
+          </span>
           <span className="small">Captura (lida pelo pipeline): {seriesText(s.fps.captureRead)}</span>
           <span className="small">Codificado: {seriesText(s.fps.encoded)}</span>
           <span className="small">Enviado: {seriesText(s.fps.sent)}</span>
