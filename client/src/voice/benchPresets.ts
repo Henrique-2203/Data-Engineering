@@ -3,6 +3,7 @@
  * apresentado como aquele preset se o que foi APLICADO e o que foi OBSERVADO corresponderem. Funções puras.
  */
 import type { LabConfig } from './captureLab';
+import type { CaptureParamCheck } from './captureInfo';
 
 export type ExpectedMode = 'none' | 'capture-only' | 'turbo' | 'webrtc' | 'any';
 export interface BenchPreset {
@@ -70,7 +71,7 @@ export function dominantMode(o: ObservedMode): string | null {
  * O relatório é do preset escolhido? Confere (1) o modo observado, (2) a configuração APLICADA e (3) se o app aplicou as
  * prioridades pedidas. Um preset de prioridade só é válido no app de desktop em modo laboratório.
  */
-export function checkPreset(preset: BenchPreset | null, applied: LabConfig, observed: ObservedMode, prio: PriorityApplication): PresetCheck {
+export function checkPreset(preset: BenchPreset | null, applied: LabConfig, observed: ObservedMode, prio: PriorityApplication, capture?: CaptureParamCheck): PresetCheck {
   const reasons: string[] = [];
   const warnings: string[] = [];
   const mode = dominantMode(observed);
@@ -88,6 +89,10 @@ export function checkPreset(preset: BenchPreset | null, applied: LabConfig, obse
     const changesPriority = preset.cpu === 'normal' || preset.gpu === 'normal';
     if (changesPriority && prio.desktopLab !== 'applied') reasons.push(`as prioridades não foram aplicadas pelo app (resultado: ${prio.desktopLab ?? 'sem resposta'})`);
   }
+  // parâmetros de captura: o que o experimento declara tem que ser o que foi ENVIADO à API (vale também para o CUSTOM).
+  // Falha interna invalida; limitação do navegador (concedeu outra coisa) é aviso.
+  for (const r of capture?.internal ?? []) reasons.push(`captura: ${r}`);
+  for (const w of capture?.browser ?? []) warnings.push(`limitação do navegador: ${w}`);
   if ((prio.cpuFailed ?? 0) > 0) warnings.push(`${prio.cpuFailed} chamada(s) de prioridade de CPU falharam`);
   if ((prio.gpuFailed ?? 0) > 0) warnings.push(`${prio.gpuFailed} chamada(s) de prioridade de GPU falharam (a prioridade não vale para esses processos)`);
   if ((prio.mismatches ?? 0) > 0) warnings.push(`${prio.mismatches} processo(s) com prioridade lida diferente da pedida`);

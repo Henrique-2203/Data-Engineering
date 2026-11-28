@@ -4,6 +4,7 @@ import { voice } from '../voice/engine';
 import { type LabPriority, applyLab, refreshDesktopInfo, restoreLab, selectLab, useCaptureLab } from '../voice/captureLab';
 import { BENCH_DURATIONS, cancelBench, dismissBench, exportBench, setManual, startBench, useBench } from '../voice/benchmark';
 import { PRESETS, presetById } from '../voice/benchPresets';
+import { captureMismatch } from '../voice/captureInfo';
 import type { Series } from '../voice/benchSummary';
 
 const PRIORITY_LABEL: Record<LabPriority, string> = { elevated: 'Elevada (comportamento atual)', normal: 'Normal' };
@@ -37,6 +38,10 @@ export function CaptureLab() {
     selectLab(patch);
   };
   const chosen = presetById(preset);
+  // a captura em andamento foi iniciada com os parâmetros que o experimento declara? (as restrições só valem quando a captura COMEÇA)
+  const active = lab.activeCapture;
+  const declared = preset === 'CUSTOM' ? { height: lab.selected.captureHeight, fps: lab.selected.captureFps } : { height: null, fps: null };
+  const mismatch = chosen && chosen.mode !== 'none' ? captureMismatch(declared, active) : null;
   const d = lab.desktopInfo;
   const desktopText = d === null ? 'Fora do app de desktop: as prioridades de CPU e GPU não se aplicam (prévia, captura isolada e coleta funcionam).' : !d.enabled ? 'App aberto sem o modo laboratório: abra com RESENHA_LAB=1 para liberar as prioridades.' : `Modo laboratório do app ativo (Electron ${d.versions?.electron ?? '?'} · Chromium ${d.versions?.chrome ?? '?'}).`;
   const prioDisabled = running || !d?.enabled;
@@ -117,11 +122,22 @@ export function CaptureLab() {
             Parar captura isolada
           </button>
         ) : (
-          <button className="btn small" type="button" disabled={running} onClick={() => void voice.startCaptureOnly()}>
+          // usa EXATAMENTE a resolução e o FPS que o painel mostra (antes usava o padrão se o experimento ainda não estivesse "aplicado")
+          <button className="btn small" type="button" disabled={running} onClick={() => void voice.startCaptureOnly({ captureHeight: lab.selected.captureHeight, captureFps: lab.selected.captureFps })}>
             Iniciar captura isolada
           </button>
         )}
       </div>
+      <span className="muted small" role="status" aria-label="Captura atual">
+        {active
+          ? `Captura atual (${active.mode === 'capture-only' ? 'isolada' : 'transmissão'}${active.kind ? `, ${{ monitor: 'monitor', window: 'janela', browser: 'aba' }[active.kind] ?? active.kind}` : ''}): pedido ${active.requestHeight ?? '?'}p${active.requestFps} · concedido pela faixa ${active.grantedHeight ?? '?'}p${active.grantedFps ?? '?'}${active.overrides.height || active.overrides.fps ? ' · parâmetros do laboratório' : ' · padrão'}.`
+          : 'Nenhuma captura em andamento. A resolução e o FPS pedidos valem quando a captura COMEÇA.'}
+      </span>
+      {mismatch && (
+        <span className="small" role="alert">
+          ⚠️ {mismatch}
+        </span>
+      )}
 
       <div className="beta-row">
         <label>
@@ -153,7 +169,7 @@ export function CaptureLab() {
             Cancelar coleta
           </button>
         ) : (
-          <button className="btn small primary" type="button" onClick={() => void startBench({ preset, label, durationSec: duration })}>
+          <button className="btn small primary" type="button" disabled={!!mismatch} title={mismatch ?? undefined} onClick={() => void startBench({ preset, label, durationSec: duration })}>
             Iniciar coleta (5 s para voltar ao jogo)
           </button>
         )}

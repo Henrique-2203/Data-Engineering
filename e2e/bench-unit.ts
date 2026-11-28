@@ -165,4 +165,39 @@ const HW = 'WebRTC.DesktopCapture.Win.';
 eq(backendFromHistograms({}, { [`${HW}WgcCapturerFrameTime`]: { samples: 900, mean: 3 }, [`${HW}DirectXCapturerFrameTime`]: { samples: 20, mean: 2 } }).backend, 'wgc', 'cliente: WGC domina (≥95%)');
 eq(backendFromHistograms({}, { [`${HW}WgcCapturerFrameTime`]: { samples: 50, mean: 3 }, [`${HW}DirectXCapturerFrameTime`]: { samples: 50, mean: 2 } }).backend, 'mixed', 'cliente: sem dominante = misto');
 eq(backendFromHistograms(null, undefined), { backend: null, delta: { wgc: 0, dxgi: 0, gdi: 0 }, readable: false }, 'cliente: sem leitura = não identificado');
-console.log(`OK: ${n} verificações (resumo, presets, faixa, hardware, prioridades)`);
+// ---------------------------------------------------------------------------------------------
+// Fase 2.2.1: parâmetros declarados x enviados à API x concedidos x quadros
+// ---------------------------------------------------------------------------------------------
+import { type ActiveCapture, type CaptureRequest, captureMismatch, checkCaptureParams } from '../client/src/voice/captureInfo';
+const req = (o: Partial<CaptureRequest> = {}): CaptureRequest => ({ width: 1920, height: 1080, fps: 60, constraints: {}, mode: 'capture-only', at: 1000, overrides: { height: false, fps: false }, ...o });
+const act = (o: Partial<ActiveCapture> = {}): ActiveCapture => ({ mode: 'capture-only', requestHeight: 1080, requestFps: 60, overrides: { height: false, fps: false }, grantedHeight: 1080, grantedFps: 60, kind: 'monitor', at: 1000, ...o });
+// o caso do operador: painel em 1080p30 (ou 720p), captura iniciada com o padrão 1080p60
+eq(captureMismatch({ height: 1080, fps: 30 }, act())?.includes('FPS: o experimento declara 30, mas a captura foi iniciada com 60'), true, 'FPS declarado 30 x captura em 60: divergência apontada');
+eq(captureMismatch({ height: 720, fps: 60 }, act())?.includes('resolução: o experimento declara 720p, mas a captura foi iniciada com 1080p'), true, '720p declarado x captura em 1080p: divergência apontada');
+eq(captureMismatch({ height: 720, fps: 60 }, act())?.includes('FPS'), false, 'só o campo que diverge é citado');
+eq(captureMismatch({ height: 720, fps: 60 }, act())?.endsWith('pare e inicie a captura de novo.'), true, 'a mensagem diz o que fazer');
+eq(captureMismatch({ height: 1080, fps: 60 }, act({ overrides: { height: true, fps: true } })), null, 'declarado igual ao pedido: ok');
+eq(captureMismatch({ height: null, fps: null }, act()), null, 'declara o padrão e a captura usa o padrão: ok');
+eq(captureMismatch({ height: null, fps: null }, act({ requestHeight: 720, overrides: { height: true, fps: false } }))?.includes('declara o padrão'), true, 'declara o padrão mas a captura usou 720p do laboratório: divergência');
+eq(captureMismatch({ height: 720, fps: 30 }, null), null, 'sem captura em andamento não há divergência');
+// declarado -> API -> faixa -> quadros
+const okStart = { request: req({ height: 1080, fps: 30, overrides: { height: true, fps: true } }), grantedHeight: 1080, grantedFps: 30 };
+eq(checkCaptureParams({ height: 1080, fps: 30 }, okStart, { request: okStart.request }, { height: 1080, width: 1920 }), { internal: [], browser: [] }, 'tudo coerente: sem falhas nem avisos');
+eq(checkCaptureParams({ height: 1080, fps: 30 }, { request: req(), grantedHeight: 1080, grantedFps: 60 }, null, { height: 1080, width: 1920 }).internal, ['FPS declarado 30, mas a API recebeu 60'], 'FPS declarado 30 mas a API recebeu 60: FALHA INTERNA');
+eq(checkCaptureParams({ height: 720, fps: 60 }, { request: req(), grantedHeight: 1080, grantedFps: 60 }, null, { height: 1080, width: 1920 }).internal[0], 'resolução declarada 720p, mas a API recebeu 1080p', '720p declarado mas a API recebeu 1080p: FALHA INTERNA');
+eq(checkCaptureParams({ height: null, fps: null }, { request: req({ height: 720, overrides: { height: true, fps: false } }), grantedHeight: 720, grantedFps: 60 }, null, { height: 720, width: 1280 }).internal.length, 1, 'declara o padrão mas a captura pediu 720p do laboratório: falha interna');
+// limitações do navegador: enviou o declarado, o navegador entregou outra coisa
+const lim = checkCaptureParams({ height: 1080, fps: 30 }, { request: okStart.request, grantedHeight: 720, grantedFps: 30 }, null, { height: 720, width: 1280 });
+eq([lim.internal.length, lim.browser.length], [0, 1], 'navegador concedeu 720p ao pedido de 1080p: aviso, NÃO falha interna');
+eq(checkCaptureParams({ height: 1080, fps: 30 }, { request: okStart.request, grantedHeight: 1080, grantedFps: 25 }, null, { height: 1080, width: 1920 }).browser[0], 'o navegador concedeu 25 FPS (a API recebeu 30)', 'FPS concedido diferente do enviado: limitação do navegador');
+eq(checkCaptureParams({ height: 1080, fps: 30 }, { request: okStart.request, grantedHeight: 1080, grantedFps: 30 }, null, { height: 900, width: 1600 }).browser[0], 'os quadros têm 900p, diferente do que a faixa informou (1080p)', 'quadros diferentes da faixa: limitação do navegador');
+eq(checkCaptureParams({ height: 1080, fps: 30 }, okStart, { request: { ...okStart.request, at: 2000 } }, { height: 1080, width: 1920 }).internal[0], 'a captura foi reiniciada durante a coleta (parâmetros podem ter mudado no meio)', 'captura reiniciada no meio: falha interna');
+eq(checkCaptureParams({ height: 1080, fps: 30 }, null, null, { height: null, width: null }), { internal: [], browser: [] }, 'sem captura: nada a comparar');
+eq(checkCaptureParams({ height: null, fps: null }, { request: req(), grantedHeight: null, grantedFps: null }, null, { height: null, width: null }), { internal: [], browser: [] }, 'faixa sem getSettings: nunca vira acusação (null)');
+// presets: falha interna invalida mesmo com tudo mais certo; navegador só avisa; CUSTOM também é validado
+const capBad = checkCaptureParams({ height: 1080, fps: 30 }, { request: req(), grantedHeight: 1080, grantedFps: 60 }, null, { height: 1080, width: 1920 });
+eq(checkPreset(presetById('CUSTOM'), A({ captureFps: 30, captureHeight: 1080 }), obs({ 'capture-only': 60 }), okApp, capBad).valid, false, 'CUSTOM com falha interna de captura é INVÁLIDO (antes ficava válido)');
+eq(checkPreset(presetById('CUSTOM'), A({ captureFps: 30, captureHeight: 1080 }), obs({ 'capture-only': 60 }), okApp, lim).valid, true, 'CUSTOM com só limitação do navegador segue válido');
+eq(checkPreset(presetById('CUSTOM'), A({ captureFps: 30, captureHeight: 1080 }), obs({ 'capture-only': 60 }), okApp, lim).warnings.some((w) => w.startsWith('limitação do navegador')), true, '...com aviso de limitação');
+eq(checkPreset(presetById('CAPTURE_ONLY'), A(), obs({ 'capture-only': 60 }), okApp, capBad).reasons.some((r) => r.startsWith('captura:')), true, 'presets comuns também invalidam por falha interna de captura');
+console.log(`OK: ${n} verificações (resumo, presets, faixa, hardware, prioridades, parâmetros de captura)`);

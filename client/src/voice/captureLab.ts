@@ -7,6 +7,7 @@
  */
 import { create } from 'zustand';
 import { desktop, type DesktopLabStatus } from '../lib/desktop';
+import type { ActiveCapture } from './captureInfo';
 
 export type LabPriority = 'elevated' | 'normal';
 export interface LabConfig {
@@ -36,9 +37,11 @@ interface LabState {
   desktopInfo: DesktopLabInfo | null;
   /** captura isolada em andamento (nada é codificado nem enviado) */
   probeActive: boolean;
+  /** a captura em andamento (transmissão OU captura isolada): o que foi pedido e o que a faixa concedeu; null = nenhuma */
+  activeCapture: ActiveCapture | null;
 }
 
-export const useCaptureLab = create<LabState>(() => ({ selected: { ...LAB_DEFAULT }, applied: false, desktopResult: null, desktopInfo: null, probeActive: false }));
+export const useCaptureLab = create<LabState>(() => ({ selected: { ...LAB_DEFAULT }, applied: false, desktopResult: null, desktopInfo: null, probeActive: false, activeCapture: null }));
 // leitura para o console e para os testes automáticos (mesmo padrão de __resenhaVoice)
 (globalThis as { __resenhaLab?: typeof useCaptureLab }).__resenhaLab = useCaptureLab;
 

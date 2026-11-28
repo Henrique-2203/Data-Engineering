@@ -19,6 +19,7 @@ import { gpuName } from './diagnostics';
 import { isNum } from './limits';
 import { type PresetCheck, PRESETS, checkPreset, presetById } from './benchPresets';
 import { backendFromHistograms } from './backendEvidence';
+import { type CaptureRequest, captureMismatch, checkCaptureParams } from './captureInfo';
 import { type HwEvidence, hardwareEvidence } from './hardware';
 
 export type BenchPhase = 'idle' | 'countdown' | 'recording' | 'done' | 'error';
@@ -62,8 +63,8 @@ export interface BenchReport {
   mode: { expected: string; observed: string | null; samplesPerMode: Record<string, number> };
   /** a coleta corresponde ao preset? Se não, NÃO deve ser lida como esse preset */
   presetCheck: PresetCheck;
-  /** o que foi pedido à captura e o que a faixa informou, no início e no fim */
-  capture: { start: unknown; end: unknown };
+  /** o que foi pedido à captura e o que a faixa informou, no início e no fim; `check` compara declarado → API → faixa → quadros */
+  capture: { start: unknown; end: unknown; check: { internal: string[]; browser: string[] } };
   /** hardware: pedido x suportado x confirmado (null/unknown quando não há evidência) */
   hardware: HwEvidence;
   /** backend de captura: o que foi SOLICITADO (flags) e o que foi IDENTIFICADO (só com indício no log) */
@@ -250,6 +251,12 @@ export async function startBench(opts: BenchOptions): Promise<void> {
   if (need === 'capture-only' && now0.source !== 'capture-only') return fail(now0.source === 'stream' ? 'Este preset é de captura isolada: pare a transmissão e inicie a captura isolada.' : 'Inicie a captura isolada antes de começar este preset.');
   if (need === 'stream' && now0.source !== 'stream') return fail(now0.source === 'capture-only' ? 'Este preset é de transmissão: pare a captura isolada e transmita com alguém assistindo.' : 'Comece a transmitir (com alguém assistindo) antes de iniciar este preset.');
   if (preset.mode === 'any' && now0.source === 'conflict') return fail('Captura isolada e transmissão estão ativas ao mesmo tempo (inconsistente): pare uma delas.');
+  // As restrições de resolução/FPS só valem quando a captura COMEÇA. Se a captura em andamento foi iniciada com outros parâmetros que
+  // os declarados, a coleta NÃO começa (antes: 60 s "em 720p" capturando 1080p, sem aviso).
+  const declaredCfg = preset.id === 'CUSTOM' ? useCaptureLab.getState().selected : { captureHeight: null, captureFps: null };
+  const active = useCaptureLab.getState().activeCapture;
+  const mismatch = need !== 'none' ? captureMismatch({ height: declaredCfg.captureHeight, fps: declaredCfg.captureFps }, active) : null;
+  if (mismatch) return fail(`A captura em andamento não tem os parâmetros declarados: ${mismatch}`);
 
   const mine = { cancelled: false, timer: null as ReturnType<typeof setTimeout> | null, wake: null as (() => void) | null };
   run = mine;
@@ -326,7 +333,15 @@ export async function startBench(opts: BenchOptions): Promise<void> {
       gpuFailed: lastPriority ? lastPriority.gpuFailed : null,
       mismatches: lastPriority && (lastPriority.cpuMismatch !== null || lastPriority.gpuMismatch !== null) ? (lastPriority.cpuMismatch ?? 0) + (lastPriority.gpuMismatch ?? 0) : null,
     };
-    const presetCheck = checkPreset(preset, applied, { transports: summary.modes, samples: samples.length }, prioCheck);
+    const capEnd = voice.captureDescribe;
+    const lastFrame = [...samples].reverse().find((s) => s.capture.height !== null);
+    const capCheck = checkCaptureParams(
+      { height: applied.captureHeight, fps: applied.captureFps },
+      captureStart ? { request: captureStart.request, grantedHeight: captureStart.track?.settings?.height ?? null, grantedFps: captureStart.track?.settings?.frameRate ?? null } : null,
+      capEnd ? { request: capEnd.request } : null,
+      { height: lastFrame?.capture.height ?? null, width: lastFrame?.capture.width ?? null },
+    );
+    const presetCheck = checkPreset(preset, applied, { transports: summary.modes, samples: samples.length }, prioCheck, preset.mode === 'none' ? undefined : capCheck);
     const info = await desktop?.captureLab?.status().catch(() => null);
     const lastTb = [...samples].reverse().find((s) => s.transport !== 'none');
     const lastEng = lastTb ?? samples[samples.length - 1];
@@ -359,7 +374,7 @@ export async function startBench(opts: BenchOptions): Promise<void> {
       config: { requested, applied, desktopLab, nativePriority: byType },
       mode: { expected: preset.mode, observed: presetCheck.observedMode, samplesPerMode: summary.modes },
       presetCheck,
-      capture: { start: captureStart, end: voice.captureDescribe },
+      capture: { start: captureStart, end: capEnd, check: capCheck },
       hardware,
       backend: {
         requestedFeatures: flags,
@@ -411,9 +426,18 @@ export function setManual(gameFps: number | null, note: string) {
   set({ report: { ...rep, manual: { gameFps: v, note: note.slice(0, 300) } } });
 }
 
+/**
+ * Nome do arquivo: preset, origem (MONITOR/JANELA/ABA), resolução e FPS que a captura REALMENTE pediu, e data/hora.
+ * Ex.: resenha-capture-lab-CUSTOM-MONITOR-1080P30-2026-11-28T16-00-00.json. Sem títulos de janela nem dados pessoais.
+ */
 export function reportFilename(rep: BenchReport) {
+  const start = rep.capture.start as { request?: CaptureRequest | null; kind?: string | null } | null;
+  const kind = { monitor: 'MONITOR', window: 'JANELA', browser: 'ABA' }[start?.kind ?? ''];
+  const req = start?.request;
+  const res = req ? `${req.height ? `${req.height}P` : ''}${req.fps}` : '';
   const bad = rep.presetCheck.valid ? '' : '-INVALIDO';
-  return `resenha-capture-lab-${rep.preset}${bad}-${rep.startedAt.replace(/[:.]/g, '-').slice(0, 19)}.json`;
+  const parts = [rep.preset, kind, res].filter(Boolean).join('-');
+  return `resenha-capture-lab-${parts}${bad}-${rep.startedAt.replace(/[:.]/g, '-').slice(0, 19)}.json`;
 }
 
 /** Baixa o relatório como arquivo LOCAL (nada é enviado). */
@@ -430,6 +454,9 @@ export function exportBench(): boolean {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
   return true;
 }
+
+// leitura para o console e para os testes automáticos (mesmo padrão de __resenhaVoice)
+(globalThis as { __resenhaBench?: unknown }).__resenhaBench = { start: (o: BenchOptions) => startBench(o), store: useBench };
 
 export function dismissBench() {
   if (!run) set({ ...IDLE, ...keep() });

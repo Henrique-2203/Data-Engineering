@@ -104,7 +104,7 @@ try {
     await eq.page.getByRole('button', { name: 'Exportar JSON' }).click();
   })()]);
   const file = download.suggestedFilename();
-  assert(/^resenha-capture-lab-TURBO_PREVIEW_OFF-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.json$/.test(file), `nome do arquivo identifica a coleta (${file})`);
+  assert(/^resenha-capture-lab-TURBO_PREVIEW_OFF-MONITOR-720P60-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.json$/.test(file), `nome do arquivo identifica preset, origem, resolução e FPS (${file})`);
   const rep = JSON.parse(readFileSync(await download.path(), 'utf8'));
   assert(rep.schema === 'resenha-capture-lab/2' && rep.preset === 'TURBO_PREVIEW_OFF' && rep.label === 'teste local' && rep.samples.length === 6, `relatório v2 com preset, anotação e 6 amostras (${rep.preset}/${rep.label}/${rep.samples.length})`);
   assert(rep.presetCheck.valid && rep.mode.observed === 'turbo', `o relatório confere com o preset e o modo observado é turbo (${JSON.stringify(rep.presetCheck)})`);

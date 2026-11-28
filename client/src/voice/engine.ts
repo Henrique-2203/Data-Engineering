@@ -362,6 +362,7 @@ class VoiceEngine {
     this.closePhoneLink(false);
     if (this.screenStream) desktop?.setStreaming?.(false);
     this.stopCaptureOnly();
+    useCaptureLab.setState({ activeCapture: null });
     this.screenGen++;
     this.stopTurbo('stopped');
     for (const id of [...this.turboRecv.keys()]) this.closeTurboView(id);
@@ -1007,7 +1008,8 @@ class VoiceEngine {
     this.stopScreenTracks();
     this.screenStream = stream;
     this.sysAudio = sysAudio;
-    void this.refreshDesktopCapture();
+    this.publishCapture();
+    void this.refreshDesktopCapture().then(() => this.publishCapture());
     const videoTrack = stream.getVideoTracks()[0];
     videoTrack.contentHint = settings.contentType === 'motion' ? 'motion' : 'detail';
     videoTrack.onended = () => this.stopScreen();
@@ -1046,8 +1048,9 @@ class VoiceEngine {
    * Restrições da captura. Sem experimento são EXATAMENTE as de sempre (preset de tela); o Capture Lab pode
    * pedir outra altura/FPS no próximo início de captura. Devolve também o pedido para o relatório.
    */
-  private captureConstraints(mode: 'stream' | 'capture-only'): { video: MediaTrackConstraints; request: CaptureRequest } {
-    const lab = effectiveLab();
+  private captureConstraints(mode: 'stream' | 'capture-only', params?: { captureHeight: number | null; captureFps: number | null }): { video: MediaTrackConstraints; request: CaptureRequest } {
+    // `params` explícitos (captura isolada iniciada pelo painel, que usa EXATAMENTE o que o painel mostra); sem eles, o experimento aplicado
+    const lab = params ?? effectiveLab();
     const preset = screenPresetFor(getV().settings);
     const fps = lab.captureFps ?? preset.fps;
     const height = lab.captureHeight ?? preset.height ?? null;
@@ -1057,7 +1060,28 @@ class VoiceEngine {
       ...(width ? { width: { ideal: width, max: width } } : {}),
       ...(height ? { height: { ideal: height, max: height } } : {}),
     };
-    return { video: constraints as MediaTrackConstraints, request: { width, height, fps, constraints, mode, at: Date.now() } };
+    return { video: constraints as MediaTrackConstraints, request: { width, height, fps, constraints, mode, at: Date.now(), overrides: { height: lab.captureHeight !== null, fps: lab.captureFps !== null } } };
+  }
+
+  /**
+   * Publica para a interface a captura em andamento (pedido x concedido), para ela avisar quando os controles divergem dela.
+   * As restrições só valem quando a captura COMEÇA; mudar um controle depois não muda a captura que já existe.
+   */
+  private publishCapture() {
+    const d = this.captureDescribe;
+    if (!d || !d.request) return void useCaptureLab.setState({ activeCapture: null });
+    useCaptureLab.setState({
+      activeCapture: {
+        mode: d.request.mode,
+        requestHeight: d.request.height,
+        requestFps: d.request.fps,
+        overrides: d.request.overrides,
+        grantedHeight: d.track?.settings?.height ?? null,
+        grantedFps: d.track?.settings?.frameRate ?? null,
+        kind: d.kind,
+        at: d.request.at,
+      },
+    });
   }
 
   /** Pergunta ao app (só em modo laboratório) o tipo da origem escolhida e a taxa de atualização do monitor. */
@@ -1101,14 +1125,14 @@ class VoiceEngine {
    * não avisa ninguém e não usa a call. Deve ser chamado de um clique (exigência do navegador).
    * Aplica a mesma prioridade da transmissão (setStreaming) para comparar nas mesmas condições.
    */
-  async startCaptureOnly(): Promise<boolean> {
+  async startCaptureOnly(params?: { captureHeight: number | null; captureFps: number | null }): Promise<boolean> {
     if (this.probe || this.screenStream) return false;
     if (!turboCanSend()) {
       toast('Este navegador não consegue ler os quadros da captura (precisa do Chrome/Edge/app).');
       return false;
     }
     const { settings } = getV();
-    const { video, request } = this.captureConstraints('capture-only');
+    const { video, request } = this.captureConstraints('capture-only', params);
     const preset = screenPresetFor(settings);
     let stream: MediaStream;
     try {
@@ -1130,7 +1154,8 @@ class VoiceEngine {
     this.probeStream = stream;
     this.captureRequest = request;
     this.probe = new CaptureProbe(track);
-    void this.refreshDesktopCapture();
+    this.publishCapture();
+    void this.refreshDesktopCapture().then(() => this.publishCapture());
     desktop?.setStreaming?.(true);
     useCaptureLab.setState({ probeActive: true });
     this.tev('lab-capture-only-start', null, { fps: preset.fps, source: this.captureSource?.kind ?? null });
@@ -1153,7 +1178,10 @@ class VoiceEngine {
     this.probeStream = null;
     if (!this.screenStream && !keepPriority) desktop?.setStreaming?.(false);
     useCaptureLab.setState({ probeActive: false });
-    if (!this.screenStream) this.captureRequest = null;
+    if (!this.screenStream) {
+      this.captureRequest = null;
+      useCaptureLab.setState({ activeCapture: null });
+    }
     const released = { reason, tracksStopped: tracks.length, tracksEnded: tracks.every((t) => t.readyState === 'ended'), readerCancelled: true, timerCleared: true, priorityReleased: !this.screenStream && !keepPriority };
     this.tev('lab-capture-only-stop', null, released);
     return released;
@@ -1694,6 +1722,8 @@ class VoiceEngine {
     desktop?.setStreaming?.(false);
     this.screenGen++;
     this.tev('stream-stopped', null, { watchers: this.screenWatchers.size });
+    this.captureRequest = null;
+    useCaptureLab.setState({ activeCapture: null });
     this.stopTurbo('stopped');
     this.transport.clear();
     this.stopSfu();

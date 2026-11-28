@@ -101,7 +101,7 @@ export async function startHarness({ port, names = ['ana', 'bia', 'caio', 'duda'
           }
           const track = stream.getVideoTracks()[0];
           const realGet = track.getSettings.bind(track);
-          track.getSettings = () => ({ ...realGet(), displaySurface: surface, width: c.width, height: c.height, frameRate: wantFps });
+          track.getSettings = () => ({ ...realGet(), displaySurface: surface, width: c.width, height: window.__grantOverride?.height ?? c.height, frameRate: window.__grantOverride?.frameRate ?? wantFps });
           track.addEventListener('ended', () => clearInterval(timer));
           const origStop = track.stop.bind(track);
           track.stop = () => {

@@ -15,6 +15,8 @@ export interface CaptureRequest {
   mode: 'stream' | 'capture-only';
   /** relógio de parede (ms) de quando a captura foi pedida */
   at: number;
+  /** alguma restrição veio do Capture Lab (true) ou é o padrão do preset de tela (false), por campo */
+  overrides: { height: boolean; fps: boolean };
 }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -96,4 +98,80 @@ export function requestVsActual(req: CaptureRequest | null, info: TrackInfo | nu
     widthGranted: s.width,
     heightGranted: s.height,
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Os parâmetros declarados chegaram à captura? (funções PURAS)
+// ---------------------------------------------------------------------------------------------
+
+/** O que o experimento DECLARA usar na captura (null = padrão do preset de tela). */
+export interface DeclaredCapture {
+  height: number | null;
+  fps: number | null;
+}
+
+/** Resumo da captura em andamento, o que a interface compara com os controles. */
+export interface ActiveCapture {
+  mode: 'stream' | 'capture-only';
+  requestHeight: number | null;
+  requestFps: number;
+  overrides: { height: boolean; fps: boolean };
+  grantedHeight: number | null;
+  grantedFps: number | null;
+  /** monitor | window | browser | null */
+  kind: string | null;
+  at: number;
+}
+
+const rounded = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * Divergência entre o que os controles declaram e a captura JÁ em andamento (que foi iniciada com outros parâmetros).
+ * É a causa de "60 s de um experimento em 720p enquanto a captura continua em 1080p": as restrições só valem quando a
+ * captura COMEÇA. Devolve a mensagem (para a interface) ou null se estiver coerente / não houver captura.
+ */
+export function captureMismatch(declared: DeclaredCapture, active: ActiveCapture | null): string | null {
+  if (!active) return null;
+  const parts: string[] = [];
+  if (declared.height !== null ? declared.height !== active.requestHeight : active.overrides.height)
+    parts.push(`resolução: o experimento declara ${declared.height !== null ? `${declared.height}p` : 'o padrão'}, mas a captura foi iniciada com ${active.requestHeight ?? '?'}p${active.overrides.height ? ' (do laboratório)' : ' (padrão)'}`);
+  if (declared.fps !== null ? declared.fps !== active.requestFps : active.overrides.fps)
+    parts.push(`FPS: o experimento declara ${declared.fps !== null ? declared.fps : 'o padrão'}, mas a captura foi iniciada com ${active.requestFps}${active.overrides.fps ? ' (do laboratório)' : ' (padrão)'}`);
+  return parts.length ? `${parts.join('; ')}. As restrições só valem quando a captura COMEÇA: pare e inicie a captura de novo.` : null;
+}
+
+export interface CaptureParamCheck {
+  /** falhas INTERNAS do Resenha: o declarado não é o que foi enviado à API (invalidam o relatório) */
+  internal: string[];
+  /** limitações do navegador: o que a API recebeu não é o que a faixa concedeu ou o que os quadros mostram (avisos) */
+  browser: string[];
+}
+
+/**
+ * Compara, na ordem do caminho: declarado → pedido enviado à API → concedido pela faixa (getSettings) → quadros reais.
+ * Falha interna = o Resenha não enviou o que declarou. Limitação do navegador = enviou, mas o navegador entregou outra coisa.
+ */
+export function checkCaptureParams(
+  declared: DeclaredCapture,
+  start: { request: CaptureRequest | null; grantedHeight: number | null; grantedFps: number | null } | null,
+  end: { request: CaptureRequest | null } | null,
+  frames: { height: number | null; width: number | null },
+): CaptureParamCheck {
+  const internal: string[] = [];
+  const browser: string[] = [];
+  const req = start?.request ?? null;
+  if (!req) return { internal, browser };
+  if (end?.request && end.request.at !== req.at) internal.push('a captura foi reiniciada durante a coleta (parâmetros podem ter mudado no meio)');
+  const wantH = declared.height;
+  const wantF = declared.fps;
+  if (wantH !== null && req.height !== wantH) internal.push(`resolução declarada ${wantH}p, mas a API recebeu ${req.height ?? 'o padrão'}p`);
+  if (wantF !== null && req.fps !== wantF) internal.push(`FPS declarado ${wantF}, mas a API recebeu ${req.fps}`);
+  if (wantH === null && req.overrides.height) internal.push(`o preset declara a resolução padrão, mas a captura pediu ${req.height}p do laboratório`);
+  if (wantF === null && req.overrides.fps) internal.push(`o preset declara o FPS padrão, mas a captura pediu ${req.fps} do laboratório`);
+  // do que a API recebeu para o que o navegador concedeu
+  if (start && start.grantedFps !== null && Math.abs(start.grantedFps - req.fps) > 0.5) browser.push(`o navegador concedeu ${rounded(start.grantedFps)} FPS (a API recebeu ${req.fps})`);
+  if (start && start.grantedHeight !== null && req.height !== null && start.grantedHeight !== req.height) browser.push(`o navegador concedeu ${start.grantedHeight}p (a API recebeu ${req.height}p)`);
+  // do que a faixa concedeu para o que os quadros realmente têm
+  if (frames.height !== null && start?.grantedHeight != null && frames.height !== start.grantedHeight) browser.push(`os quadros têm ${frames.height}p, diferente do que a faixa informou (${start.grantedHeight}p)`);
+  return { internal, browser };
 }
