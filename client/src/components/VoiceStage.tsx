@@ -42,6 +42,7 @@ import { TogetherButton, TogetherHiddenChip, TogetherTile } from './Together';
 import { Perm, has, myPermissions } from '../lib/perms';
 import type { SendStats } from '../voice/engine';
 import { isNum } from '../voice/limits';
+import { useCaptureLab } from '../voice/captureLab';
 import { Avatar } from './Avatar';
 import { MobileHeader } from './MobileHeader';
 import { loadMessages } from './ChatView';
@@ -315,6 +316,8 @@ function TileView({ tile, big }: { tile: Tile; big?: boolean }) {
   const remote = useVoice((s) => (tile.isMe ? undefined : s.remotes[sid]));
   const localCamera = useVoice((s) => (tile.isMe ? s.localCamera : null));
   const localScreen = useVoice((s) => (tile.isMe ? s.localScreen : null));
+  // experimento do Capture Lab: prévia local desligada (a transmissão segue normal para quem assiste)
+  const previewOff = useCaptureLab((s) => s.applied && !s.selected.preview);
   const speaking = useVoice((s) => (tile.isMe ? s.speaking.me : s.speaking[sid]));
   const watching = useVoice((s) => !!s.watching[sid]);
   // quem transmite escolheu outras pessoas para assistir
@@ -344,6 +347,8 @@ function TileView({ tile, big }: { tile: Tile; big?: boolean }) {
         {tile.isMe || watching ? (
           stream && stream.getVideoTracks().length > 0 ? (
             <VideoEl stream={stream} version={remote?.v} contain pauseWhenAway={tile.isMe} />
+          ) : tile.isMe && previewOff ? (
+            <div className="tile-center muted">Prévia local desligada (experimento do laboratório). Quem assiste continua recebendo.</div>
           ) : (
             <div className="tile-center muted">Carregando transmissão…</div>
           )

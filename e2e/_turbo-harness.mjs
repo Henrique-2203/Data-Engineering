@@ -13,10 +13,10 @@ export const assert = (c, m) => {
   if (!c) throw new Error(`FALHOU: ${m}`);
 };
 
-export async function startHarness({ port, names = ['ana', 'bia', 'caio', 'duda'], tag = 'turbo-life-' }) {
+export async function startHarness({ port, names = ['ana', 'bia', 'caio', 'duda'], tag = 'turbo-life-', env = {} }) {
   const BASE = `http://localhost:${port}`;
   const server = spawn(process.execPath, ['--import', 'tsx', 'server/src/index.ts'], {
-    env: { ...process.env, PORT: String(port), DATA_DIR: tempDir(`resenha-${tag}`) },
+    env: { ...process.env, PORT: String(port), DATA_DIR: tempDir(`resenha-${tag}`), ...env },
     stdio: ['ignore', 'ignore', 'pipe'],
   });
   server.stderr.on('data', (d) => /\[ice\]|BACKUP_KEY/.test(d) || process.stderr.write(`[server] ${d}`));
@@ -41,7 +41,7 @@ export async function startHarness({ port, names = ['ana', 'bia', 'caio', 'duda'
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 
   /** abre um navegador logado e já dentro da sala de voz. `settings`: ajustes de voz; `streamer`: tela sintética. */
-  async function open(token, { settings = {}, streamer = false, noTurboApis = false } = {}) {
+  async function open(token, { settings = {}, streamer = false, noTurboApis = false, ls = {} } = {}) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['microphone'] });
     await ctx.addInitScript(
       ([t, s]) => {
@@ -50,6 +50,7 @@ export async function startHarness({ port, names = ['ana', 'bia', 'caio', 'duda'
       },
       [token, settings],
     );
+    if (Object.keys(ls).length) await ctx.addInitScript((m) => Object.entries(m).forEach(([k, v]) => localStorage.setItem(k, v)), ls);
     if (noTurboApis) {
       // aparelho incompatível: sem WebCodecs (simula navegador antigo)
       await ctx.addInitScript(() => {

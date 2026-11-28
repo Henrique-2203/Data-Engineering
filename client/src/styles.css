@@ -9444,3 +9444,4 @@ body.dm-call-full .chat .voice-stage.embedded .stage > .tiles {
 /* Resenha Bot (DJ) na lista do canal de voz */
 .dj-participant { opacity: 0.9; }
 .dj-mini-avatar { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--accent); color: var(--accent-ink); flex: none; }
+.capture-lab .capture-result { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }

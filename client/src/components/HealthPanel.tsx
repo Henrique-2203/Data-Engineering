@@ -3,6 +3,7 @@ import { api } from '../lib/api';
 import { toast } from '../store/app';
 import { labOn, setLab } from '../lib/lab';
 import { askConfirm, askText } from '../lib/ask';
+import { CaptureLab } from './CaptureLab';
 
 type Agg = Record<string, { sum: number; count: number }>;
 interface HealthData {
@@ -168,6 +169,7 @@ export function HealthPanel() {
         {lab !== null && lab > 0 && <Tile label="Minutos no laboratório" value={pct(lab)} hint="transmissões com o FPS fixo em teste (só aparelhos da equipe)" lv="none" />}
       </div>
       <LabToggles />
+      <CaptureLab />
       <BetaAccounts />
       <EmergencySwitches />
       <AiUsage />
