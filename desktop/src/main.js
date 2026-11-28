@@ -42,9 +42,12 @@ app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 // notebooks com duas placas: usa a dedicada (a mesma do jogo) para capturar e codificar
 app.commandLine.appendSwitch('force_high_performance_gpu');
-// captura moderna do Windows (Windows Graphics Capture) para tela e janelas de jogos e
-// H.264 codificado pela placa de vídeo também no perfil que o WebRTC usa (sem isso, o H.264 pode
-// cair no processador e roubar FPS do jogo)
+// ATENÇÃO (Capture Lab, fase 2.2): estes nomes foram conferidos no binário do Electron 44.9.0 para Windows. NÃO existem lá
+// (em nenhuma forma): WebRtcAllowWgcScreenCapturer, WebRtcAllowWgcWindowCapturer e MediaFoundationH264CbpEncoding; o Chromium
+// ignora nomes desconhecidos, então essas três não têm efeito nesta versão. MediaFoundationVideoEncodeAccelerator existe.
+// Foram mantidas sem mudar para não alterar o comportamento do app fora do laboratório; remover só com aprovação do dono.
+// Quem decide o capturador de verdade (WGC, DXGI ou GDI) é o Chromium: o Capture Lab mede qual rodou (histogramas).
+// Original: captura do Windows para tela e janelas de jogos e H.264 codificado pela placa de vídeo no perfil do WebRTC.
 app.commandLine.appendSwitch(
   'enable-features',
   'WebRtcAllowWgcScreenCapturer,WebRtcAllowWgcWindowCapturer,MediaFoundationH264CbpEncoding,MediaFoundationVideoEncodeAccelerator',
@@ -704,6 +707,27 @@ ipcMain.handle('resenha:lab-get', async (e) => {
 // tipo (monitor/janela) e taxa de atualização da origem escolhida no seletor
 ipcMain.handle('resenha:lab-capture-info', (e) => (!fromMainWindow(e) || !LAB_ENABLED ? null : lastCaptureSource ? { type: lastCaptureSource.type, refreshHz: lastCaptureSource.refreshHz } : { type: null, refreshHz: null }));
 // INDÍCIOS do backend no log do Chromium (só contagens por palavra; nunca o conteúdo). Só com RESENHA_LAB_LOG=1.
+// Histogramas de captura do Chromium (confirmados no binário do Electron 44.9.0): mostram qual capturador (WGC, DXGI, GDI)
+// recebeu amostras. Lê chrome://histograms numa janela escondida, só sob demanda e só no modo laboratório; NÃO verificado num
+// Electron real (se a página não existir ou o formato mudar, devolve null e o backend fica "não identificado").
+ipcMain.handle('resenha:lab-histograms', async (e) => {
+  if (!fromMainWindow(e) || !LAB_ENABLED) return null;
+  const read = async (query) => {
+    const w = new BrowserWindow({ show: false, width: 800, height: 600, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+    try {
+      await Promise.race([w.loadURL(`chrome://histograms/${query}`), new Promise((_r, rej) => setTimeout(() => rej(new Error('timeout')), 4000))]);
+      return String(await w.webContents.executeJavaScript('document.body ? document.body.innerText : ""'));
+    } finally {
+      if (!w.isDestroyed()) w.destroy();
+    }
+  };
+  try {
+    const text = `${await read('WebRTC.DesktopCapture')}\n${await read('Media.VideoCaptureManager.DesktopCapture')}`;
+    return capSrc.parseHistograms(text);
+  } catch {
+    return null;
+  }
+});
 ipcMain.handle('resenha:lab-log-evidence', (e) => {
   if (!fromMainWindow(e) || !LAB_ENABLED) return null;
   if (!LAB_LOG) return { logging: false, lines: 0, counts: null };

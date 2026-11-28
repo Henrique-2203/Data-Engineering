@@ -100,6 +100,8 @@ interface DesktopBridge {
     sample(): Promise<DesktopLabSample | null>;
     /** tipo (monitor/janela) e taxa de atualização da origem escolhida no seletor (sem título nem ids) */
     captureInfo(): Promise<{ type: string | null; refreshHz: number | null } | null>;
+    /** histogramas de captura do Chromium: { nome: { samples, mean } }; null = indisponível */
+    histograms(): Promise<Record<string, { samples: number; mean: number | null }> | null>;
     /** indícios do backend no log do Chromium (só contagens; exige RESENHA_LAB_LOG=1) */
     logEvidence(): Promise<{ logging: boolean; bytes?: number; lines: number; counts: Record<string, number> | null } | null>;
   };

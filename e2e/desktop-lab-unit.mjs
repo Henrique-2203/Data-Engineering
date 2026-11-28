@@ -144,4 +144,19 @@ eq([ev.lines, ev.counts.wgc, ev.counts.dxgi, ev.counts.d3d11, ev.counts.mediaFou
 ok(!('text' in ev) && !JSON.stringify(ev).includes('started'), 'a evidência nunca devolve o conteúdo das linhas');
 eq(capSrc.logEvidence('').lines, 0, 'log vazio');
 
+// ---- 7) histogramas de captura: backend pelo que RODOU, não pelo que foi pedido ----
+const H = 'WebRTC.DesktopCapture.Win.';
+const page = `Histogram: ${H}WgcCapturerFrameTime recorded 1200 samples, mean = 3.4 (flags = 0x41)\n0 -O (1200 = 100.0%)\nHistogram: Outro.Qualquer recorded 5 samples, mean = 1\nHistogram: ${H}DirectXCapturerFrameTime recorded 3 samples, mean = 2.0\n`;
+const hp = capSrc.parseHistograms(page);
+eq(Object.keys(hp).sort(), [`${H}DirectXCapturerFrameTime`, `${H}WgcCapturerFrameTime`], 'só histogramas de captura conhecidos; o resto é ignorado');
+eq(hp[`${H}WgcCapturerFrameTime`], { samples: 1200, mean: 3.4 }, 'amostras e média');
+eq(capSrc.parseHistograms('texto sem o formato esperado'), {}, 'formato desconhecido: {} (não inventa)');
+eq(capSrc.backendFromHistograms({}, {}).backend, null, 'sem amostras novas: não identificado');
+eq(capSrc.backendFromHistograms({ [`${H}WgcCapturerFrameTime`]: { samples: 200 } }, hp).backend, 'wgc', 'WGC domina (1000 novas contra 3 de DXGI)');
+eq(capSrc.backendFromHistograms({}, { [`${H}DirectXCapturerFrameTime`]: { samples: 500 } }).backend, 'dxgi', 'só DXGI recebeu amostras');
+eq(capSrc.backendFromHistograms({}, { [`${H}ScreenGdiCapturerFrameTime`]: { samples: 10 } }).backend, 'gdi', 'só GDI recebeu amostras');
+eq(capSrc.backendFromHistograms({}, { [`${H}WgcCapturerFrameTime`]: { samples: 100 }, [`${H}DirectXCapturerFrameTime`]: { samples: 100 } }).backend, 'mixed', 'dois capturadores trabalhando: misto');
+eq(capSrc.backendFromHistograms(hp, hp).backend, null, 'acumulado antigo não conta: só a diferença');
+eq(capSrc.backendFromHistograms(null, null).readable, false, 'sem leitura: readable=false');
+
 console.log(`OK: ${n} verificações do Capture Lab no desktop`);

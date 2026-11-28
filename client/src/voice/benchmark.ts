@@ -18,6 +18,7 @@ import { type BenchSample, type BenchSummary, type PriorityByType, priorityByTyp
 import { gpuName } from './diagnostics';
 import { isNum } from './limits';
 import { type PresetCheck, PRESETS, checkPreset, presetById } from './benchPresets';
+import { backendFromHistograms } from './backendEvidence';
 import { type HwEvidence, hardwareEvidence } from './hardware';
 
 export type BenchPhase = 'idle' | 'countdown' | 'recording' | 'done' | 'error';
@@ -66,7 +67,16 @@ export interface BenchReport {
   /** hardware: pedido x suportado x confirmado (null/unknown quando não há evidência) */
   hardware: HwEvidence;
   /** backend de captura: o que foi SOLICITADO (flags) e o que foi IDENTIFICADO (só com indício no log) */
-  backend: { requestedFeatures: string[] | null; identified: string | null; evidence: { logging: boolean; lines: number; counts: Record<string, number> | null } | null; note: string };
+  backend: {
+    requestedFeatures: string[] | null;
+    /** capturador que RODOU durante a coleta ('wgc' | 'dxgi' | 'gdi' | 'mixed'), só com amostras novas nos histogramas do Chromium; null = não identificado */
+    identified: string | null;
+    /** de onde veio a identificação */
+    identifiedBy: 'histograms' | 'log' | null;
+    histogramDelta: Record<string, number> | null;
+    evidence: { logging: boolean; lines: number; counts: Record<string, number> | null } | null;
+    note: string;
+  };
   environment: Record<string, unknown>;
   releases: ReleaseRecord;
   /** o Resenha não mede o FPS do jogo: o operador pode informar o que observou */
@@ -278,6 +288,7 @@ export async function startBench(opts: BenchOptions): Promise<void> {
     let prevWin: string | null = null;
     let lastPriority: DesktopLabSample['priority'] = null;
     const captureStart = voice.captureDescribe;
+    const histBefore = await desktop?.captureLab?.histograms().catch(() => null);
     set({ phase: 'recording', remainingSec: durationSec, samples: 0 });
     for (let k = 1; k <= durationSec && !mine.cancelled; k++) {
       // alinhado ao relógio monotônico (sem acumular deriva)
@@ -329,9 +340,13 @@ export async function startBench(opts: BenchOptions): Promise<void> {
     });
     const ev = await desktop?.captureLab?.logEvidence().catch(() => null);
     const counts = ev?.counts ?? null;
-    // identifica o backend SÓ com indício no log (nunca porque a flag foi pedida); indício não é prova
+    // O backend só é "identificado" por EVIDÊNCIA do que rodou, nunca porque a flag foi pedida:
+    // 1) histogramas do Chromium (amostras novas durante a coleta); 2) palavras no log (indício mais fraco).
+    const histAfter = await desktop?.captureLab?.histograms().catch(() => null);
+    const hist = histBefore && histAfter ? backendFromHistograms(histBefore, histAfter) : null;
     const only = counts ? Object.entries({ wgc: counts.wgc, dxgi: counts.dxgi, gdi: counts.gdi }).filter(([, n]) => n > 0) : [];
-    const identified = only.length === 1 ? `${only[0][0]} (indício no log)` : null;
+    const identified = hist?.backend ?? (only.length === 1 ? only[0][0] : null);
+    const identifiedBy: 'histograms' | 'log' | null = hist?.backend ? 'histograms' : only.length === 1 ? 'log' : null;
     const flags = await readFlags();
     const report: BenchReport = {
       schema: 'resenha-capture-lab/2',
@@ -349,8 +364,10 @@ export async function startBench(opts: BenchOptions): Promise<void> {
       backend: {
         requestedFeatures: flags,
         identified,
+        identifiedBy,
+        histogramDelta: hist ? hist.delta : null,
         evidence: ev ? { logging: ev.logging, lines: ev.lines, counts: ev.counts } : null,
-        note: 'requestedFeatures são as flags PEDIDAS na linha de comando; NÃO provam o backend em uso. identified só aparece com indício no log do Chromium (RESENHA_LAB_LOG=1), e indício não é prova.',
+        note: 'requestedFeatures são as flags PEDIDAS na linha de comando e NÃO provam o backend. identified vem dos histogramas do Chromium (amostras novas durante a coleta) ou, mais fraco, de palavras no log (RESENHA_LAB_LOG=1). null = não identificado. Nada disso foi validado num Electron real.',
       },
       environment: env,
       releases: await finish('finished'),

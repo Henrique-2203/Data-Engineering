@@ -73,4 +73,51 @@ function logEvidence(text) {
   return { lines, counts };
 }
 
-module.exports = { sourceKind, refreshForSource, describeDisplays, activeGpu, featureStatus, logEvidence };
+/**
+ * Histogramas internos do Chromium que SÓ recebem amostras quando o capturador correspondente está rodando
+ * (nomes confirmados no binário do Electron 44.9.0 para Windows). São acumulados desde que o app abriu: por isso o
+ * backend é inferido pela DIFERENÇA entre antes e depois da coleta.
+ */
+const BACKEND_HISTOGRAMS = {
+  wgc: ['WebRTC.DesktopCapture.Win.WgcCapturerFrameTime'],
+  dxgi: ['WebRTC.DesktopCapture.Win.DirectXCapturerFrameTime'],
+  gdi: ['WebRTC.DesktopCapture.Win.ScreenGdiCapturerFrameTime', 'WebRTC.DesktopCapture.Win.WindowGdiCapturerFrameTime'],
+};
+const HISTOGRAM_NAMES = [...Object.values(BACKEND_HISTOGRAMS).flat(), 'WebRTC.DesktopCapture.Win.DesktopCapturerImpl', 'Media.VideoCaptureManager.DesktopCaptureImplementationAndType', 'WebRTC.DesktopCapture.FrameRate.Screen', 'WebRTC.DesktopCapture.FrameRate.Window', 'WebRTC.DesktopCapture.RefreshRate.Screen', 'WebRTC.DesktopCapture.RefreshRate.Window'];
+
+/**
+ * Lê o texto de chrome://histograms e devolve { nome: { samples, mean } } só dos histogramas de captura que nos interessam.
+ * Formato esperado por linha de cabeçalho: "Histogram: <nome> recorded <N> samples, mean = <m> ...". Nunca devolve o texto.
+ * NÃO verificado num Electron real: se o formato for outro, devolve {} (e o backend fica "não identificado").
+ */
+function parseHistograms(text) {
+  const out = {};
+  const re = /Histogram:\s+([A-Za-z0-9_.]+)\s+recorded\s+(\d+)\s+samples?(?:,\s*mean\s*=\s*(-?[\d.]+))?/g;
+  let m;
+  while ((m = re.exec(String(text)))) {
+    if (!HISTOGRAM_NAMES.includes(m[1])) continue;
+    out[m[1]] = { samples: Number(m[2]), mean: m[3] !== undefined ? Number(m[3]) : null };
+  }
+  return out;
+}
+
+/**
+ * Qual capturador trabalhou ENTRE as duas leituras? Só afirma quando uma família teve amostras novas e as outras não.
+ * Não é prova absoluta (histogramas são agregados), mas é evidência do que rodou, não do que foi pedido.
+ */
+function backendFromHistograms(before, after) {
+  const delta = {};
+  for (const [family, names] of Object.entries(BACKEND_HISTOGRAMS)) {
+    let d = 0;
+    for (const n of names) d += Math.max(0, (after?.[n]?.samples ?? 0) - (before?.[n]?.samples ?? 0));
+    delta[family] = d;
+  }
+  const total = Object.values(delta).reduce((a, b) => a + b, 0);
+  const top = Object.entries(delta).sort((a, b) => b[1] - a[1])[0];
+  const seen = Object.keys(after ?? {}).length > 0;
+  // um capturador "domina" quando tem 95% ou mais das amostras novas (outro pode registrar poucas na inicialização)
+  const backend = total === 0 ? null : top[1] / total >= 0.95 ? top[0] : 'mixed';
+  return { backend, delta, readable: seen };
+}
+
+module.exports = { parseHistograms, backendFromHistograms, HISTOGRAM_NAMES, sourceKind, refreshForSource, describeDisplays, activeGpu, featureStatus, logEvidence };

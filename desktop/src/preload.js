@@ -55,6 +55,8 @@ contextBridge.exposeInMainWorld('resenhaDesktop', {
     sample: () => ipcRenderer.invoke('resenha:lab-sample'),
     /** tipo (monitor/janela) e taxa de atualização da origem escolhida no seletor (sem título nem ids) */
     captureInfo: () => ipcRenderer.invoke('resenha:lab-capture-info'),
+    /** histogramas de captura do Chromium (qual capturador recebeu amostras); null se indisponível */
+    histograms: () => ipcRenderer.invoke('resenha:lab-histograms'),
     /** indícios do backend no log do Chromium (só contagens; exige RESENHA_LAB_LOG=1) */
     logEvidence: () => ipcRenderer.invoke('resenha:lab-log-evidence'),
   },
