@@ -19,6 +19,9 @@ const { watchMusic } = require('./music');
 const appIcon = require('./appIcon');
 const overlay = require('./overlay');
 const { setGpuPriority } = require('./gpuPriority');
+const { planPriority } = require('./priorityPlan');
+const { createCaptureLab } = require('./captureLab');
+const { createSampler } = require('./labSample');
 const sysaudio = require('./sysaudio');
 
 const DEFAULT_URL = 'https://resenha-m2bt.onrender.com';
@@ -586,25 +589,73 @@ ipcMain.handle('resenha:get-music', () => musicWatcher?.current() ?? null);
 // atendidas na hora; senão o jogo ocupa tudo e o FPS da transmissão despenca.
 let streaming = false;
 let priorityMode = 'normal';
+/** resultado da última aplicação (só tipos de processo do Resenha; vai no relatório do Capture Lab) */
+let lastPriority = null;
+const PRIORITY_CPU = { above_normal: os.constants.priority.PRIORITY_ABOVE_NORMAL, normal: os.constants.priority.PRIORITY_NORMAL, below_normal: os.constants.priority.PRIORITY_BELOW_NORMAL };
 function applyPriority() {
   const game = !!gameWatcher?.current();
   const mode = streaming ? 'stream' : game && settings.load().gamePriority !== false ? 'game' : 'normal';
   if (mode === 'normal' && priorityMode === 'normal') return;
-  const P = os.constants.priority;
-  for (const m of app.getAppMetrics()) {
-    const critical = m.type === 'GPU' || m.type === 'Tab' || m.type === 'Utility';
-    let cpu = P.PRIORITY_NORMAL;
-    if (mode === 'game') cpu = P.PRIORITY_BELOW_NORMAL;
-    if (mode === 'stream' && critical) cpu = P.PRIORITY_ABOVE_NORMAL;
+  // a decisão é uma função pura (priorityPlan.js); sem experimento do Capture Lab ela é a de sempre
+  const plan = planPriority({ mode, lab: lab.current(), processes: app.getAppMetrics() });
+  const rows = [];
+  for (const p of plan) {
+    let cpuOk = true;
     try {
-      os.setPriority(m.pid, cpu);
+      os.setPriority(p.pid, PRIORITY_CPU[p.cpu]);
     } catch {
-      /* processo já fechou */
+      cpuOk = false; // processo já fechou
     }
-    if (process.platform === 'win32') setGpuPriority(m.pid, mode === 'stream' && critical ? 'high' : 'normal');
+    const gpuOk = process.platform === 'win32' ? setGpuPriority(p.pid, p.gpu) : null;
+    rows.push({ type: p.type, cpu: p.cpu, cpuOk, gpu: p.gpu, gpuOk });
   }
   priorityMode = mode;
+  lastPriority = {
+    at: Date.now(),
+    mode,
+    lab: lab.get().active ? lab.current() : null,
+    processes: rows,
+    cpuApplied: rows.filter((r) => r.cpuOk).length,
+    cpuFailed: rows.filter((r) => !r.cpuOk).length,
+    gpuApplied: rows.filter((r) => r.gpuOk === true).length,
+    gpuFailed: rows.filter((r) => r.gpuOk === false).length,
+  };
 }
+
+// ---------- Capture Lab (experimentos locais; desligado por padrão) ----------
+// Só com RESENHA_LAB=1 ou --capture-lab. Tudo em memória, só neste aparelho; volta ao padrão sozinho.
+const LAB_ENABLED = process.env.RESENHA_LAB === '1' || process.argv.includes('--capture-lab');
+const lab = createCaptureLab({ enabled: LAB_ENABLED, onChange: () => applyPriority() });
+const labSampler = createSampler({
+  getMetrics: () => app.getAppMetrics(),
+  cpuTimes: () => {
+    let idle = 0;
+    let total = 0;
+    for (const c of os.cpus()) {
+      idle += c.times.idle;
+      total += c.times.user + c.times.nice + c.times.sys + c.times.idle + c.times.irq;
+    }
+    return { idle, total };
+  },
+  cores: os.cpus().length,
+});
+ipcMain.handle('resenha:lab-get', (e) =>
+  !fromMainWindow(e) || !LAB_ENABLED
+    ? { enabled: false }
+    : { ...lab.get(), versions: { electron: process.versions.electron, chrome: process.versions.chrome }, logicalCores: os.cpus().length, totalMemMb: Math.round(os.totalmem() / 1048576), priority: lastPriority, streaming },
+);
+ipcMain.handle('resenha:lab-set', (e, patch) => (fromMainWindow(e) ? lab.set(patch) : { ok: false, error: 'forbidden' }));
+ipcMain.handle('resenha:lab-reset', (e) => (fromMainWindow(e) && LAB_ENABLED ? lab.reset('reset') : { ok: false, error: 'forbidden' }));
+ipcMain.handle('resenha:lab-sample', (e) => {
+  if (!fromMainWindow(e) || !LAB_ENABLED) return null;
+  return {
+    ...labSampler(),
+    window: win && !win.isDestroyed() ? { focused: win.isFocused(), minimized: win.isMinimized(), visible: win.isVisible() } : null,
+    priority: lastPriority,
+    // utilização de GPU e do motor de codificação: o Electron não expõe sem subprocesso/contadores do Windows
+    gpuUtilPct: null,
+  };
+});
 ipcMain.on('resenha:streaming', (e, on) => {
   if (!fromMainWindow(e)) return;
   streaming = !!on;
@@ -628,6 +679,10 @@ app.whenReady().then(() => {
   // Ctrl+Shift+O: esconde/mostra o overlay no meio da partida
   globalShortcut.register('CommandOrControl+Shift+O', () => overlay.toggle());
   app.on('will-quit', () => globalShortcut.unregisterAll());
+  // um experimento nunca sobrevive a recarregar a página nem a fechar a janela
+  win.webContents.on('did-start-navigation', (_e, _url, inPlace, isMainFrame) => isMainFrame && !inPlace && lab.reset('navigation'));
+  win.webContents.on('render-process-gone', () => lab.reset('crash'));
+  win.on('closed', () => lab.reset('closed'));
   createTray();
   setupGlobalHook();
   setupUpdater();

@@ -44,6 +44,16 @@ contextBridge.exposeInMainWorld('resenhaDesktop', {
    * som do PC na transmissão SEM o Resenha (a partir do 0.3.9): PCM 16 bits, 48 kHz, estéreo.
    * status() -> { active, lastError }; onData(cb) recebe os pedaços (Uint8Array); stop() para.
    */
+  /**
+   * Capture Lab (experimentos locais de prioridade e medição). Só funciona com o app aberto em modo laboratório
+   * (RESENHA_LAB=1); fora dele status() devolve { enabled: false } e as demais recusam.
+   */
+  captureLab: {
+    status: () => ipcRenderer.invoke('resenha:lab-get'),
+    set: (patch) => ipcRenderer.invoke('resenha:lab-set', patch),
+    reset: () => ipcRenderer.invoke('resenha:lab-reset'),
+    sample: () => ipcRenderer.invoke('resenha:lab-sample'),
+  },
   sysAudio: {
     status: () => ipcRenderer.invoke('resenha:sysaudio-status'),
     onData: (cb) => listen('resenha:sysaudio', cb),
