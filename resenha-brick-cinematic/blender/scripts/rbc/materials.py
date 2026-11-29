@@ -202,10 +202,8 @@ def set_atlas_cell(mat, index, frame=None):
     mp.inputs['Location'].default_value = (c / cols, (rows - 1 - r) / rows, 0)
     if frame is not None:
         mp.inputs['Location'].keyframe_insert('default_value', frame=frame)
-        fc = mat.node_tree.animation_data.action.fcurves if mat.node_tree.animation_data else []
-        for f in fc:
-            for k in f.keyframe_points:
-                k.interpolation = 'CONSTANT'
+        from .anim import set_interp
+        set_interp(mat.node_tree, 'CONSTANT')   # expression swaps are replacement faces: no blending
 
 
 def soft_glow(hexcol, strength=1.0, name=None, falloff=2.2):

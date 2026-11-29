@@ -44,6 +44,8 @@ def void_bricks(n=70, center=(0, 0, 0), spread=(90, 90, 60), min_dist=30, seed=9
 
 
 def finish(a, post=None):
+    if os.environ.get('RBC_BUILD_ONLY'):      # used by the benchmark / sequence renderer
+        return
     if a.save_blend:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, 'blender', 'scenes', os.path.splitext(os.path.basename(a.out))[0] + '.blend'))
     raw = a.out.replace('.png', '_raw.png')

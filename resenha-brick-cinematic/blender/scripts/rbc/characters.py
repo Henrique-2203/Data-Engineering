@@ -482,12 +482,9 @@ class Character:
             o.keyframe_insert('rotation_euler', frame=frame)
             o.keyframe_insert('location', frame=frame)
         if stepped:
+            from .anim import set_interp
             for jn in JOINTS:
-                ad = self.j[jn].animation_data
-                if ad and ad.action:
-                    for fc in getattr(ad.action, 'fcurves', []):
-                        for k in fc.keyframe_points:
-                            k.interpolation = 'CONSTANT'
+                set_interp(self.j[jn], 'CONSTANT')
 
     def attach(self, obj, joint='wrist_R', loc=(0, 0, -0.25), rot=(0, 0, 0)):
         obj.parent = self.j[joint]

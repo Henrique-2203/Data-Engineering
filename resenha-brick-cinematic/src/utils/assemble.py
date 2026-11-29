@@ -1,0 +1,52 @@
+"""Assemble a rendered shot: subtitles over each frame, SFX + original narration mix, H.264/AAC MP4 (Rec.709).
+
+  /opt/bpyenv/bin/python src/utils/assemble.py renders/preview/s01_opening [--out file.mp4]
+Narration: assets/audio/narration_original.mp3, unchanged, delayed by narration.json film_offset_s.
+"""
+import os, sys, json, argparse, subprocess
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+sys.path.insert(0, os.path.join(ROOT, 'blender', 'scenes')); sys.path.insert(0, HERE)
+from PIL import Image
+import overlay, sfx
+ap = argparse.ArgumentParser(); ap.add_argument('shotdir'); ap.add_argument('--out', default=None); ap.add_argument('--no-subs', action='store_true')
+a = ap.parse_args()
+meta = json.load(open(os.path.join(a.shotdir, 'shot.json')))
+NARR = overlay.NARR
+off = NARR['film_offset_s']
+fps = meta['fps']
+raw = os.path.join(a.shotdir, 'raw'); comp = os.path.join(a.shotdir, 'comp'); os.makedirs(comp, exist_ok=True)
+subs = []
+for pid in meta.get('subtitles', []):
+    p = overlay.phrase(pid)
+    subs.append((p['start'] + off - 0.08, p['end'] + off + 0.25, p))
+frames = sorted(f for f in os.listdir(raw) if f.startswith('frame_'))
+W, H = meta['resolution']
+k = W / 1080.0
+for fn in frames:
+    n = int(fn[6:10]); t = (n - 1) / fps
+    img = Image.open(os.path.join(raw, fn)).convert('RGBA')
+    big = img.resize((1080, 1920), Image.LANCZOS) if W != 1080 else img   # subtitles drawn at delivery resolution
+    if not a.no_subs:
+        for t0, t1, p in subs:
+            if t0 <= t < t1:
+                overlay.subtitle(big, p['text'], p.get('highlight', []))
+    if W != 1080:
+        big = big.resize((W, H), Image.LANCZOS)   # deliver at the profile's resolution
+    big.convert('RGB').save(os.path.join(comp, fn))
+# audio: SFX layer + narration layer
+dur = len(frames) / fps
+sfx_wav = os.path.join(a.shotdir, 'sfx.wav')
+sfx.mix([tuple(e) for e in meta['events']], dur, sfx_wav)
+narr = os.path.join(ROOT, NARR['file'])
+out = a.out or os.path.join(a.shotdir, f"{meta['shot']}_{meta['profile']}.mp4")
+cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(fps), '-i', os.path.join(comp, 'frame_%04d.png'),
+       '-i', sfx_wav, '-i', narr,
+       '-filter_complex', f"[2:a]adelay={int(off*1000)}|{int(off*1000)},aresample=48000,pan=stereo|c0=c0|c1=c0,volume=1.0[vo];"
+                          f"[1:a]volume=0.9[fx];[vo][fx]amix=inputs=2:duration=first:normalize=0,atrim=0:{dur:.3f}[aud]",
+       '-map', '0:v', '-map', '[aud]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p',
+       '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709',
+       '-vf', 'scale=in_range=full:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709',
+       '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', '-t', f'{dur:.3f}', out]
+subprocess.run(cmd, check=True)
+print('MP4', out)

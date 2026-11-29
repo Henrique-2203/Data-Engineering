@@ -3,3 +3,6 @@ assets/textures/generated/
 renders/**/*_raw.png
 __pycache__/
 *.blend1
+renders/bench/*/
+renders/*/*/comp/
+renders/*/*/.tmp_*

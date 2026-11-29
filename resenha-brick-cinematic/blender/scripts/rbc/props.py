@@ -80,9 +80,8 @@ def chair(name, parent, loc, rot_z=0, main='#15171C', accent='#3DDC97', seat_h=0
     _p(f'{name}_back', rbox_mesh(1.9, 0.32, 2.9, 0.14), mm, (0, 0.92, seat_h - 0.1), root, (-8, 0, 0))
     _p(f'{name}_backin', rbox_mesh(0.55, 0.05, 2.3, 0.02), am, (0, 0.74, seat_h + 0.25), root, (-8, 0, 0))
     _p(f'{name}_head', rbox_mesh(1.2, 0.36, 0.55, 0.15), am, (0, 1.32, seat_h + 2.65), root, (-8, 0, 0))
-    for sx in (-1, 1):
-        _p(f'{name}_arm{sx}', rbox_mesh(0.25, 1.2, 0.18, 0.06), mm, (sx * 1.05, 0.05, seat_h + 0.7), root)
-        _p(f'{name}_armp{sx}', rbox_mesh(0.18, 0.2, 0.75, 0.04), mm, (sx * 1.05, 0.35, seat_h - 0.05), root)
+    # no armrests: figures hop in from the side (animation), armrests would clip the legs
+    _p(f'{name}_wing', rbox_mesh(2.1, 0.2, 0.5, 0.08), am, (0, 0.95, seat_h + 2.05), root, (-8, 0, 0))
     return root
 
 
@@ -338,4 +337,171 @@ def big_clock(name, parent, loc, hour=5.6, size=4.0, rot=(0, 0, 0)):
     for k in range(12):
         a = math.radians(k * 30)
         _p(name + f'_stud{k}', cylinder_mesh(0.09, 0.09, 0.08, 14, 0.01, base=False, axis='Y'), M.plastic('#3DDC97', 0.3), (math.sin(a) * 0.9, -0.12, math.cos(a) * 0.9), root)
+    return root
+
+
+# ---------------------------------------------------------------- personality props (Phase 04)
+def led_strip(name, parent, loc, length, rot_z=0, col='#3DDC97', strength=3.0, axis='X'):
+    """Thin emissive strip (under shelves / desk edge). Subtle: lights the wall, not a neon sign."""
+    sx, sy = (length, 0.06) if axis == 'X' else (0.06, length)
+    return new_obj(name, rbox_mesh(sx, sy, 0.05, 0.02), M.emissive(col, strength, name=f'led_{col}_{strength}'), loc, (0, 0, rot_z), parent=parent)
+
+
+def pizza_box(name, parent, loc, rot_z=0, open_=True):
+    root = empty(name, loc, (0, 0, rot_z), parent=parent)
+    card = M.plastic('#D8B98A', 0.7)
+    _p(name + '_b', rbox_mesh(1.9, 1.9, 0.22, 0.03), card, (0, 0, 0), root)
+    _p(name + '_pz', cylinder_mesh(0.8, 0.8, 0.06, 32, 0.02), M.plastic('#E8A33C', 0.6), (0, 0, 0.2), root)
+    for k in range(5):
+        a = math.radians(k * 70 + 10)
+        _p(name + f'_pep{k}', cylinder_mesh(0.12, 0.12, 0.03, 14, 0.0), M.plastic('#B83A2A', 0.5), (math.cos(a) * 0.45, math.sin(a) * 0.45, 0.25), root)
+    if open_:
+        lid = empty(name + '_hinge', (0, 0.95, 0.22), (-105, 0, 0), parent=root)
+        _p(name + '_lid', rbox_mesh(1.9, 1.9, 0.05, 0.02), card, (0, -0.95, 0), lid)
+    return root
+
+
+def clothes(name, parent, loc, col='#2F6FE0', rot_z=0):
+    o = new_obj(name, rbox_mesh(1.3, 1.0, 0.12, 0.06), M.plastic(col, 0.8), loc, (0, 0, rot_z), parent=parent)
+    o2 = new_obj(name + 'b', rbox_mesh(0.5, 0.9, 0.1, 0.05), M.plastic(col, 0.8), (loc[0] + 0.5, loc[1] + 0.4, loc[2] + 0.05), (0, 4, rot_z + 30), parent=parent)
+    return o
+
+
+def rubber_duck(name, parent, loc, rot_z=0):
+    root = empty(name, loc, (0, 0, rot_z), parent=parent)
+    y = M.plastic('#F2C230', 0.25)
+    b = _p(name + '_b', sphere_mesh(0.28, 18, 10), y, (0, 0, 0.22), root); b.scale = (1.15, 1.0, 0.8)
+    _p(name + '_h', sphere_mesh(0.17, 16, 8), y, (0, -0.15, 0.48), root)
+    k = _p(name + '_k', sphere_mesh(0.08, 12, 6), M.plastic('#E8762C', 0.3), (0, -0.31, 0.46), root); k.scale = (0.9, 1.3, 0.5)
+    for sx in (-1, 1):
+        _p(name + f'_e{sx}', sphere_mesh(0.025, 8, 4), M.plastic('#15171C', 0.2), (sx * 0.07, -0.29, 0.53), root)
+    return root
+
+
+def pennants(name, parent, loc, length=5.0, rot_z=0, cols=('#F07A3A', '#F2C230', '#2F6FE0', '#3DDC97', '#C8553D')):
+    """String of little flags across a wall (party/festa junina feel)."""
+    root = empty(name, loc, (0, 0, rot_z), parent=parent)
+    n = int(length / 0.55)
+    for i in range(n):
+        x = -length / 2 + (i + 0.5) * length / n
+        sag = -0.35 * math.sin(math.pi * (i + 0.5) / n)
+        f = _p(name + f'_f{i}', cylinder_mesh(0.22, 0.0, 0.45, 3, 0.0), M.plastic(cols[i % len(cols)], 0.5), (x, -0.06, sag), root, (180, 0, 0))
+        f.scale = (1, 0.15, 1)
+    _p(name + '_str', cylinder_mesh(0.015, 0.015, length, 6, 0, base=False, axis='X'), M.plastic('#E6E8EE', 0.5), (0, -0.06, -0.15), root)
+    return root
+
+
+def lava_lamp(name, parent, loc, col='#F07A3A'):
+    root = empty(name, loc, parent=parent)
+    _p(name + '_base', cylinder_mesh(0.22, 0.16, 0.3, 16, 0.02), M.plastic('#9AA1AE', 0.2, metallic=0.7), (0, 0, 0), root)
+    _p(name + '_glass', cylinder_mesh(0.14, 0.2, 0.75, 16, 0.02), M.glow_plastic(col, 2.5, name=f'lava_{col}'), (0, 0, 0.3), root)
+    _p(name + '_cap', cylinder_mesh(0.12, 0.08, 0.15, 16, 0.02), M.plastic('#9AA1AE', 0.2, metallic=0.7), (0, 0, 1.05), root)
+    return root
+
+
+def trophy(name, parent, loc, scale=1.0, col='#E7B84A', base='#1D222B'):
+    root = empty(name, loc, parent=parent); root.scale = (scale, scale, scale)
+    gold = M.plastic(col, 0.18, metallic=0.85)
+    _p(name + '_b', rbox_mesh(0.6, 0.6, 0.25, 0.05), M.plastic(base, 0.3), (0, 0, 0), root)
+    _p(name + '_s', cylinder_mesh(0.07, 0.07, 0.35, 12, 0.0), gold, (0, 0, 0.25), root)
+    _p(name + '_c', cylinder_mesh(0.18, 0.32, 0.45, 20, 0.03), gold, (0, 0, 0.6), root)
+    for sx in (-1, 1):
+        _p(name + f'_h{sx}', torus_mesh(0.12, 0.03, 200, 12, 6), gold, (sx * 0.33, 0, 0.85), root)
+    return root
+
+
+def football(name, parent, loc):
+    root = empty(name, loc, parent=parent)
+    _p(name + '_b', sphere_mesh(0.42, 24, 12), M.plastic('#F4F6FA', 0.3), (0, 0, 0.42), root)
+    for k in range(6):
+        a = math.radians(k * 60)
+        p = _p(name + f'_p{k}', sphere_mesh(0.13, 6, 4), M.plastic('#15171C', 0.3), (math.cos(a) * 0.34, math.sin(a) * 0.34, 0.42 + (0.2 if k % 2 else -0.2)), root)
+        p.scale = (1, 1, 0.5)
+    _p(name + '_top', sphere_mesh(0.13, 6, 4), M.plastic('#15171C', 0.3), (0, 0, 0.83), root).scale = (1, 1, 0.4)
+    return root
+
+
+def framed_print(name, parent, loc, img, rot_z=0, w=1.8, h=1.5, frame='#15171C'):
+    root = poster(name, parent, loc, img, rot_z, w, h)
+    fm = M.plastic(frame, 0.3)
+    for (x, z, sx, sz) in [(0, -0.12, w + 0.3, 0.14), (0, h + 0.02, w + 0.3, 0.14), (-w / 2 - 0.08, h / 2 - 0.05, 0.14, h + 0.3), (w / 2 + 0.08, h / 2 - 0.05, 0.14, h + 0.3)]:
+        _p(name + f'_fr{x}{z}', rbox_mesh(sx, 0.14, sz, 0.03), fm, (x, -0.04, z), root)
+    return root
+
+
+def whiteboard(name, parent, loc, img, rot_z=0):
+    return framed_print(name, parent, loc, img, rot_z, 3.0, 1.9, '#9AA1AE')
+
+
+def briefcase(name, parent, loc, rot_z=0):
+    root = empty(name, loc, (0, 0, rot_z), parent=parent)
+    _p(name + '_b', rbox_mesh(1.5, 0.5, 1.1, 0.08), M.plastic('#4A2E22', 0.45), (0, 0, 0), root)
+    _p(name + '_h', torus_mesh(0.22, 0.05, 180, 14, 6), M.plastic('#2B1B14', 0.4), (0, 0, 1.12), root, (0, 0, 0))
+    for sx in (-1, 1):
+        _p(name + f'_l{sx}', rbox_mesh(0.14, 0.08, 0.1, 0.02), M.plastic('#C9A24A', 0.2, metallic=0.8), (sx * 0.4, -0.27, 0.85), root)
+    return root
+
+
+def file_boxes(name, parent, loc, n=3, rot_z=0, cols=('#2F6FE0', '#E6E8EE', '#8E2F3C')):
+    root = empty(name, loc, (0, 0, rot_z), parent=parent)
+    for i in range(n):
+        _p(name + f'_{i}', rbox_mesh(0.5, 1.2, 1.3, 0.04), M.plastic(cols[i % len(cols)], 0.5), (i * 0.55, 0, 0), root)
+        _p(name + f'_lb{i}', rbox_mesh(0.3, 0.02, 0.5, 0.01), M.plastic('#F4F6FA', 0.6), (i * 0.55, -0.61, 0.6), root)
+    return root
+
+
+def bookcase(name, parent, loc, rot_z=0, wood='#5E412E', seed=3, shelves=4, width=3.0):
+    """Floor bookcase packed with books (Biel)."""
+    r = random.Random(seed)
+    root = empty(name, loc, (0, 0, rot_z), parent=parent)
+    wm = M.plastic(wood, 0.45)
+    H = shelves * 1.5
+    for sx in (-1, 1):
+        _p(name + f'_side{sx}', rbox_mesh(0.18, 1.2, H, 0.03), wm, (sx * width / 2, 0, 0), root)
+    _p(name + '_back', rbox_mesh(width, 0.1, H, 0.02), wm, (0, 0.55, 0), root)
+    cols = ['#C8553D', '#2F6FE0', '#E8DCC4', '#F2B134', '#3A6B5A', '#8E2F3C', '#4A505C', '#B5835A', '#F4F1EA']
+    for k in range(shelves + 1):
+        _p(name + f'_sh{k}', rbox_mesh(width, 1.2, 0.12, 0.02), wm, (0, 0, k * 1.5), root)
+        if k == shelves:
+            break
+        x = -width / 2 + 0.15
+        while x < width / 2 - 0.35:
+            w = r.uniform(0.15, 0.3); h = r.uniform(0.9, 1.3)
+            b = _p(name + f'_bk{k}_{x:.2f}', rbox_mesh(w, 0.95, h, 0.03), M.plastic(r.choice(cols), 0.45), (x + w / 2, -0.05, k * 1.5 + 0.12), root)
+            if r.random() < 0.12:
+                b.rotation_euler = (0, math.radians(-14), 0)
+            x += w + 0.02
+    return root
+
+
+def sticky_notes(name, parent, loc, rot_z=0, n=7, seed=5):
+    r = random.Random(seed)
+    root = empty(name, loc, (0, 0, rot_z), parent=parent)
+    for i in range(n):
+        _p(name + f'_{i}', rbox_mesh(0.4, 0.03, 0.4, 0.01), M.plastic(r.choice(['#F2C230', '#F07A9A', '#7FD3F0', '#B8E986']), 0.6),
+           (r.uniform(-1.0, 1.0), 0, r.uniform(-0.6, 0.6)), root, (0, r.uniform(-10, 10), 0))
+    return root
+
+
+def backpack_prop(name, parent, loc, rot_z=0, col='#8A5A3B', accent='#5E3D28'):
+    root = empty(name, loc, (0, 0, rot_z), parent=parent)
+    _p(name + '_body', rbox_mesh(1.3, 0.6, 1.4, 0.18), M.plastic(col, 0.5), (0, 0, 0), root)
+    _p(name + '_pk', rbox_mesh(0.95, 0.25, 0.6, 0.1), M.plastic(accent, 0.5), (0, -0.38, 0.15), root)
+    _p(name + '_flap', rbox_mesh(1.28, 0.65, 0.2, 0.08), M.plastic(accent, 0.5), (0, 0, 1.3), root)
+    return root
+
+
+def coffee_maker(name, parent, loc, rot_z=0):
+    root = empty(name, loc, (0, 0, rot_z), parent=parent)
+    _p(name + '_b', rbox_mesh(0.9, 0.9, 1.3, 0.08), M.plastic('#2B2F37', 0.35), (0, 0, 0), root)
+    _p(name + '_pot', cylinder_mesh(0.3, 0.34, 0.5, 18, 0.03), M.transparent('#3A2318', 0.1), (0, -0.25, 0.08), root)
+    return root
+
+
+def headset_stand(name, parent, loc, col='#15171C'):
+    root = empty(name, loc, parent=parent)
+    m = M.plastic(col, 0.3)
+    _p(name + '_b', cylinder_mesh(0.35, 0.4, 0.1, 20, 0.03), m, (0, 0, 0), root)
+    _p(name + '_p', cylinder_mesh(0.06, 0.06, 1.3, 10, 0.0), m, (0, 0, 0.1), root)
+    _p(name + '_t', rbox_mesh(0.6, 0.2, 0.08, 0.03), m, (0, 0, 1.4), root)
     return root

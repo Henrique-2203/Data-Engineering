@@ -22,7 +22,7 @@ def setup_render(samples=None, res=None, pct=100, motion_blur=False):
     c.seed = RENDER['seed']
     c.sample_clamp_indirect = 6.0
     try:
-        c.light_tree = True
+        c.use_light_tree = True
     except Exception:
         pass
     s.render.resolution_x, s.render.resolution_y = res or RENDER['resolution']
@@ -114,6 +114,40 @@ def spot(name, loc, target, power=300, hexcol='#FFFFFF', angle=40, blend=0.5, ra
     ld.shadow_soft_size = radius
     o = bpy.data.objects.new(name, ld); link(o); o.location = loc; look_at(o, target)
     return o
+
+
+def world_gradient(base='#0B0D11', horizon='#141A24', glow='#0F2A20', strength=1.0, glow_amt=0.5):
+    """Atmosphere instead of flat black: a soft lift toward the horizon and a faint brand-green glow from below.
+    Values stay close to the official background token #0B0D11."""
+    w = bpy.data.worlds.new('World') if not bpy.data.worlds else bpy.data.worlds[0]
+    bpy.context.scene.world = w
+    w.use_nodes = True
+    nt = w.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new('ShaderNodeOutputWorld')
+    bg = nt.nodes.new('ShaderNodeBackground')
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    sep = nt.nodes.new('ShaderNodeSeparateXYZ')
+    nt.links.new(tc.outputs['Generated'], sep.inputs[0])
+    # Generated z: 0 = straight down, 0.5 = horizon, 1 = up
+    up = nt.nodes.new('ShaderNodeMapRange'); up.inputs['From Min'].default_value = 0.5; up.inputs['From Max'].default_value = 0.95
+    nt.links.new(sep.outputs['Z'], up.inputs['Value'])
+    dn = nt.nodes.new('ShaderNodeMapRange'); dn.inputs['From Min'].default_value = 0.5; dn.inputs['From Max'].default_value = 0.05
+    nt.links.new(sep.outputs['Z'], dn.inputs['Value'])
+    m1 = nt.nodes.new('ShaderNodeMix'); m1.data_type = 'RGBA'
+    nt.links.new(up.outputs['Result'], m1.inputs[0])
+    m1.inputs[6].default_value = rgba(horizon); m1.inputs[7].default_value = rgba(base)
+    m2 = nt.nodes.new('ShaderNodeMix'); m2.data_type = 'RGBA'
+    gm = nt.nodes.new('ShaderNodeMath'); gm.operation = 'MULTIPLY'; gm.inputs[1].default_value = glow_amt
+    nt.links.new(dn.outputs['Result'], gm.inputs[0])
+    nt.links.new(gm.outputs[0], m2.inputs[0])
+    nt.links.new(m1.outputs[2], m2.inputs[6]); m2.inputs[7].default_value = rgba(glow)
+    nt.links.new(m2.outputs[2], bg.inputs['Color'])
+    bg.inputs['Strength'].default_value = strength
+    nt.links.new(bg.outputs[0], out.inputs['Surface'])
+    w['bg_node'] = bg.name
+    return w
 
 
 def compositor(bloom=0.5, threshold=1.0, vignette=0.35):

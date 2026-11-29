@@ -141,10 +141,13 @@ def _furnish(key, root, st, variant, lights_on, screen, r, info, extra):
         P.mouse(f'{key}_ms', root, (-4.6, 3.3, z + 2.6 + 0.02))
         P.pc_tower(f'{key}_pc', root, (-5.6, -4.1, z), 90, glow=st['case_glow'], on=on)
         P.desk_lamp(f'{key}_lamp', root, (-6.3, 4.4, z + 2.6), -90, light=lights_on, power=60)
-        P.soda(f'{key}_soda', root, (-5.0, 5.0, z + 2.6), r.choice(['#C8553D', '#2F6FE0', '#F2B134']))
-        P.controller(f'{key}_pad', root, (-4.8, -1.3, z + 2.6 + 0.02), 70)
+        if key != 'leo':     # Léo's desk is the tidy one
+            P.soda(f'{key}_soda', root, (-5.0, 5.0, z + 2.6), r.choice(['#C8553D', '#2F6FE0', '#F2B134']))
+        P.controller(f'{key}_pad', root, (-4.8, -1.3, z + 2.6 + 0.02), 90 if key == 'leo' else 70)
         info['chair'] = P.chair(f'{key}_chair', root, (-3.2, 1.5, z), -90, *st['chair'])
-        P.poster(f'{key}_poster', root, (-7.0, -2.5, 4.6), T.poster(os.path.join(CACHE, f'poster_{st["poster"]}.png'), st['poster']), 90, 1.9, 2.6)
+        if key not in ('rafa', 'dudu'):
+            pimg = T.poster_circuit(os.path.join(CACHE, 'poster_circuit.png')) if key == 'leo' else T.poster(os.path.join(CACHE, f'poster_{st["poster"]}.png'), st['poster'])
+            P.poster(f'{key}_poster', root, (-7.0, -2.5, 4.6), pimg, 90, 1.9, 2.6)
     elif variant == 'office':
         P.desk(f'{key}_desk', root, (-5.5, 1.5, z), 90, top='#E6E8EE', legs='#9AA1AE')
         P.laptop(f'{key}_lap', root, (-5.6, 1.5, z + 2.62), 90, screen_img=_screen_img('office', key), on=lights_on)
@@ -169,19 +172,66 @@ def _furnish(key, root, st, variant, lights_on, screen, r, info, extra):
         P.pc_tower(f'{key}_pc', root, (-5.6, -4.1, z), 90, glow=st['case_glow'], on=False)
         P.book_stack(f'{key}_bs3', root, (3.5, -3.0, z), 6, 12)
         P.poster(f'{key}_poster', root, (-7.0, -2.5, 4.6), T.poster(os.path.join(CACHE, f'poster_{st["poster"]}.png'), st['poster']), 90, 1.9, 2.6)
-    # shared decor
-    P.bookshelf_wall(f'{key}_shelf', root, (3.6, 6.0, 5.6), 0, 6, seed=r.randint(0, 99))
+    # shared decor (shelf contents and floor pieces depend on who lives here)
+    shelf_items = {'leo': ('books', 'plant'), 'rafa': ('books',), 'tavinho': ('books', 'plant'),
+                   'dudu': ('books',), 'biel': ('books', 'plant')}.get(key, ('books', 'trophy', 'plant'))
+    P.bookshelf_wall(f'{key}_shelf', root, (3.6, 6.0, 5.6), 0, 6, seed=r.randint(0, 99), items=shelf_items)
     info['clock'] = P.wall_clock(f'{key}_clock', root, (4.6, 6.0, 8.4), 0, hour=extra.get('hour', 2.6))
     P.rug(f'{key}_rug', root, (1.5, -0.5, z), st['rug'])
-    P.beanbag(f'{key}_bean', root, (5.6, 3.8, z), st['bean'])
-    if extra.get('shoes', True):
-        pass
+    if key not in ('biel', 'dudu'):
+        P.beanbag(f'{key}_bean', root, (5.6, 3.8, z), st['bean'])
+    _personality(key, root, variant, lights_on, r, info)
     # practical/monitor light: cool light from the screen onto the seated figure
     if on:
         L = area(f'{key}_monL', (0, 0, 0), (1, 0, 0), 2.6, 160, '#CFEFE2' if screen == 'call' else '#D8E6FF', size_y=1.6)
         L.parent = root; L.location = (-6.0, 1.5, 4.2)
         L.rotation_euler = (0, math.radians(-90), 0)
         info['lights'].append(L)
+
+
+def _personality(key, root, variant, lights_on, r, info):
+    """Each room tells who its owner is (Phase 04 brief): few objects, chosen for narrative."""
+    z = FLOOR_Z
+    led = lights_on
+    if key == 'leo':      # organised black + green setup, close to the Resenha identity
+        if led:
+            P.led_strip(f'{key}_led_shelf', root, (3.6, 5.85, 5.5), 5.6, col='#3DDC97', strength=2.2)
+            P.led_strip(f'{key}_led_desk', root, (-6.9, 1.5, z + 2.55), 7.6, col='#3DDC97', strength=1.6, axis='Y')
+        P.headset_stand(f'{key}_hsstand', root, (-6.1, -1.3, z + 2.6))
+    elif key == 'tavinho':   # fun, colourful, a bit messy
+        P.pizza_box(f'{key}_pizza', root, (3.2, -3.6, z), 18)
+        P.clothes(f'{key}_shirt', root, (5.0, 0.6, z), '#2F6FE0', 25)
+        P.clothes(f'{key}_sock', root, (-0.4, -4.6, z), '#F2C230', -40)
+        P.rubber_duck(f'{key}_duck', root, (-6.2, -0.6, z + 2.6), 70)
+        P.pennants(f'{key}_flags', root, (1.0, 5.95, 8.9), 12.0)
+        P.lava_lamp(f'{key}_lava', root, (-6.3, -2.6, z + 2.6))
+        P.soda(f'{key}_soda2', root, (-4.7, -2.4, z + 2.6), '#F2B134')
+    elif key == 'rafa':      # trophies, sport, competitive setup, discreet blue light
+        for i, (x, sc) in enumerate([(1.4, 1.0), (2.2, 1.35), (3.0, 0.85)]):
+            P.trophy(f'{key}_tro{i}', root, (x + 3.0, 5.0, 5.6 + 0.4), sc, col=['#E7B84A', '#C9CED8', '#E7B84A'][i])
+        P.framed_print(f'{key}_jersey', root, (-7.0, -2.5, 4.4), T.jersey_frame_img(os.path.join(CACHE, 'jersey_frame.png')), 90, 2.2, 1.85)
+        P.football(f'{key}_ball', root, (2.8, -3.4, z))
+        if variant == 'gamer':   # second, smaller screen: the competitive setup
+            P.monitor(f'{key}_mon2', root, (-6.3, -1.9, z + 2.6), 120, _screen_img('game', key) if led else None, on=led, w=3.0, h=1.9)
+        if led:
+            P.led_strip(f'{key}_led_desk', root, (-6.9, 1.5, z + 2.55), 7.6, col='#2F6FE0', strength=1.6, axis='Y')
+            P.led_strip(f'{key}_led_shelf', root, (3.6, 5.85, 5.5), 5.6, col='#2F6FE0', strength=1.4)
+    elif key == 'dudu':      # coffee, documents, the work routine creeping in
+        P.mug(f'{key}_mug1', root, (-4.6, 3.6, z + 2.62), '#E6E8EE')
+        P.mug(f'{key}_mug2', root, (-6.2, -2.4, z + 2.62), '#8E2F3C')
+        if variant != 'office':
+            P.papers(f'{key}_docs', root, (-6.0, -0.9, z + 2.62), 6, 3)
+        P.file_boxes(f'{key}_files', root, (4.2, 4.7, z), 3)
+        P.briefcase(f'{key}_brief', root, (-1.6, 3.8, z), 15)
+        P.whiteboard(f'{key}_wb', root, (-7.0, -2.2, 4.6), T.whiteboard_img(os.path.join(CACHE, 'whiteboard.png')), 90)
+        P.coffee_maker(f'{key}_coffee', root, (6.2, 4.6, z + 0.0))
+    elif key == 'biel':      # books, backpack, notebooks: university
+        P.bookcase(f'{key}_bookcase', root, (4.9, 5.3, z), 0, seed=4)
+        P.backpack_prop(f'{key}_bag', root, (1.0, 3.9, z), -20)
+        P.book_stack(f'{key}_floorbooks', root, (5.4, -2.6, z), 4, 21)
+        P.sticky_notes(f'{key}_notes', root, (-6.95, -2.5, 7.6), 90)
+        if variant != 'study':
+            P.notebook(f'{key}_nb', root, (-5.0, -1.0, z + 2.62), 90)
 
 
 def _calendar_img():

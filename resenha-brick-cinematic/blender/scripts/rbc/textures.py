@@ -454,3 +454,46 @@ def sky(path, mode='night', w=600, h=600):
         _ell(d, w * 0.72, h * 0.26, 46, 46, (240, 240, 225))
         _ell(d, w * 0.75, h * 0.24, 42, 42, tuple(int(c) for c in (14, 20, 46)))
     img.save(path); return path
+
+
+# ---------------------------------------------------------------- personality textures (Phase 04)
+def poster_circuit(path, w=600, h=840):
+    """Léo: dark poster, green geometric 'connection' lines (original art, no logo)."""
+    img = Image.new('RGB', (w, h), (11, 13, 17)); d = ImageDraw.Draw(img)
+    import random
+    r = random.Random(8)
+    nodes = [(r.uniform(60, w - 60), r.uniform(80, h - 200)) for _ in range(16)]
+    for i, a in enumerate(nodes):
+        for b in nodes[i + 1:i + 3]:
+            d.line([a, (b[0], a[1]), b], fill=(61, 220, 151), width=5)
+    for p in nodes:
+        _ell(d, p[0], p[1], 12, 12, (61, 220, 151))
+        _ell(d, p[0], p[1], 5, 5, (11, 13, 17))
+    f = _font(FONT_EB, 76); d.text((w / 2, h - 110), 'GG', font=f, anchor='mm', fill=(230, 232, 238))
+    img.save(path); return path
+
+
+def whiteboard_img(path, w=900, h=570):
+    img = Image.new('RGB', (w, h), (246, 248, 250)); d = ImageDraw.Draw(img)
+    pts = [(80, 430), (220, 360), (330, 390), (470, 250), (600, 280), (760, 140)]
+    d.line(pts, fill=(47, 111, 224), width=9, joint='curve')
+    for x, y in pts:
+        _ell(d, x, y, 10, 10, (47, 111, 224))
+    for i in range(4):
+        d.rectangle([90 + i * 70, 470 - (i + 2) * 22, 130 + i * 70, 500], fill=(200, 85, 61))
+    f = _font(FONT_B, 44); d.text((60, 40), 'Q3  metas', font=f, fill=(43, 47, 55))
+    for i in range(3):
+        d.line([(560, 360 + i * 50), (840, 360 + i * 50)], fill=(120, 126, 138), width=6)
+    img.save(path); return path
+
+
+def jersey_frame_img(path, w=600, h=500):
+    img = Image.new('RGB', (w, h), (19, 40, 92)); d = ImageDraw.Draw(img)
+    d.polygon([(150, 60), (450, 60), (520, 150), (450, 190), (450, 460), (150, 460), (150, 190), (80, 150)], fill=(47, 111, 224))
+    for k in range(-4, 6):
+        x0 = 150 + k * 60
+        d.polygon([(x0, 460), (x0 + 22, 460), (x0 + 22 + 200, 60), (x0 + 200, 60)], fill=(80, 135, 230))
+    d.rectangle([0, 0, 150, h], fill=(19, 40, 92)); d.rectangle([450, 190, w, h], fill=(19, 40, 92))
+    d.polygon([(250, 60), (350, 60), (300, 120)], fill=(19, 40, 92))
+    f = _font(FONT_EB, 170); d.text((300, 320), '10', font=f, anchor='mm', fill=(244, 246, 250), stroke_width=8, stroke_fill=(19, 40, 92))
+    img.save(path); return path
