@@ -21,8 +21,8 @@ from rbc.bricks import brick_mesh, torus_mesh
 
 DURATION = 7.0
 IMPACT = Vector((4.6, -3.4, 0.0))           # on the bare baseplate (top of plate z = 0)
-STAND = Vector((-4.75, -0.25, 0.4 + 2.6))   # headset stand on the desk, on Léo's right-hand side
-START = Vector((-3.3, -1.1, 0.4))           # where Léo assembles
+STAND = Vector((-4.45, -0.25, 0.4 + 2.6))   # headset stand on the desk, on Léo's right-hand side
+START = Vector((-2.45, -1.1, 0.4))          # where Léo assembles; clear of the desk edge (QC)
 SEAT = Vector((-3.2, 1.5, 0.4))
 SUBTITLES = ['p01', 'p02']
 
@@ -48,7 +48,7 @@ def build(profile):
 
     # ------------------------------------------------------------ the fall + impact
     t_imp = 0.85
-    for t, f in A.pose_frames(0.0, 1.3):
+    for t, f in A.pose_frames(0.0, 1.3, rate=30):   # the fall reads as physics: on ones (hybrid exception)
         if t < t_imp:
             x = t / t_imp
             z = 9.0 * (1 - x * x)           # gravity
@@ -159,19 +159,19 @@ def build(profile):
     bpy.context.view_layer.update()
     rest_local = hs.matrix_local.copy()
     hs.parent = None
-    stand_m = Matrix.Translation(root.matrix_world @ (STAND + Vector((0, 0, 1.45 - 1.48 + 0.02)))) @ Matrix.Rotation(math.radians(0), 4, 'Z')
+    stand_m = Matrix.Translation(root.matrix_world @ (STAND + Vector((0, 0, 1.45 - 1.48 + 0.12)))) @ Matrix.Rotation(math.radians(0), 4, 'Z')
 
     perf = A.Performance(leo)
     R = lambda *a: a
     perf.add(2.70, ['stand'], {'head': (0, 0, 0)}, expr='surprised', loc=START, rot_z=8)
-    perf.add(2.95, ['stand'], {'head': (-6, 0, 6), 'shoulder_R': (-20, 30, 0), 'elbow_R': (-40, 0, 0)}, expr='smile', ease_kind='back')
+    perf.add(2.95, ['stand'], {'head': (-6, 0, 6), 'shoulder_L': (-70, -45, 0), 'elbow_L': (-95, 0, 0)}, expr='smile', ease_kind='back')
     perf.blink(3.30, 'smile')
     # turns to the desk as the monitor wakes up
     perf.add(3.30, ['stand'], {'head': (-4, 0, -30)}, ease_kind='inout')
     perf.add(3.50, ['stand'], {'head': (-8, 0, -6)}, expr='grin', rot_z=-80)
     # reach the headset (anticipation: small lean back first)
     perf.add(3.62, ['stand'], {'spine': (-6, 0, 0), 'shoulder_R': (-40, 10, 0), 'elbow_R': (-60, 0, 0)}, rot_z=-86)
-    perf.add(3.78, ['stand'], {'spine': (10, 0, -8), 'shoulder_R': (-112, 2, 0), 'elbow_R': (-16, 0, 0), 'head': (6, 0, -8)}, ease_kind='back')
+    perf.add(3.78, ['stand'], {'spine': (18, 0, -8), 'shoulder_R': (-118, 2, 0), 'elbow_R': (-16, 0, 0), 'head': (6, 0, -8)}, ease_kind='back')
     t_grab = 3.80
     # lift it overhead with both hands
     perf.add(4.02, ['stand'], {'spine': (-4, 0, 0), 'shoulder_R': (-168, 26, 0), 'elbow_R': (-30, 0, 0), 'shoulder_L': (-160, -26, 0), 'elbow_L': (-34, 0, 0), 'head': (-12, 0, 0)}, expr='grin')
@@ -181,8 +181,8 @@ def build(profile):
     perf.add(4.40, ['stand'], {'shoulder_R': (-40, 20, 0), 'elbow_R': (-60, 0, 0), 'head': (0, 0, 10)}, expr='grin')
     # anticipation crouch, hop, land in the chair
     perf.add(4.52, ['stand'], {'hip_L': (-35, 0, 0), 'hip_R': (-35, 0, 0), 'knee_L': (55, 0, 0), 'knee_R': (55, 0, 0), 'spine': (14, 0, 0), 'shoulder_L': (20, -10, 0), 'shoulder_R': (20, 10, 0)}, loc=START + Vector((0, 0, -0.25)), rot_z=-90)
-    mid = (START + SEAT) / 2 + Vector((0, 0, 1.9))
-    perf.add(4.70, ['sit'], {'shoulder_L': (-60, -40, 0), 'shoulder_R': (-60, 40, 0), 'spine': (-6, 0, 0)}, loc=mid, rot_z=-90, ease_kind='out')
+    mid = Vector((-2.7, (START.y + SEAT.y) / 2, START.z + 1.4))   # hop sideways, away from the desk edge (QC)
+    perf.add(4.70, ['sit'], {'hip_L': (-35, 0, 0), 'hip_R': (-35, 0, 0), 'knee_L': (55, 0, 0), 'knee_R': (55, 0, 0), 'shoulder_L': (-60, -40, 0), 'shoulder_R': (-60, 40, 0), 'spine': (-6, 0, 0)}, loc=mid, rot_z=-90, ease_kind='out')
     perf.add(4.86, ['sit'], {'spine': (10, 0, 0), 'head': (8, 0, 0)}, loc=SEAT + Vector((0, 0, -0.06)), rot_z=-90, ease_kind='in')
     perf.add(5.00, ['sit', 'type'], {'head': (-4, 0, 10)}, loc=SEAT, rot_z=-90, expr='grin', ease_kind='back')
     events += [(3.78, 'rustle', -16, {}), (4.25, 'click', -10, {'pitch': 0.75}), (4.27, 'click', -12, {'pitch': 0.9}),
@@ -192,11 +192,11 @@ def build(profile):
     while t < DURATION:
         laugh = 6.0 <= t < 6.7
         up = k % 2
-        ex = {'shoulder_L': (-48 - 6 * up, -8, 0), 'elbow_L': (-38 + 10 * up, 0, 0),
-              'shoulder_R': (-46 - 6 * (1 - up), 8, 0), 'elbow_R': (-36 + 10 * (1 - up), 0, 0),
+        ex = {'shoulder_L': (-60 - 5 * up, -8, 0), 'elbow_L': (-50 + 8 * up, 0, 0),     # forearms clear the keys (QC)
+              'shoulder_R': (-58 - 5 * (1 - up), 8, 0), 'elbow_R': (-48 + 8 * (1 - up), 0, 0),
               'head': (-4 + 3 * math.sin(k * 1.3), 0, 10 + 6 * math.sin(k * 0.7))}
         if laugh:
-            ex.update({'spine': (-14, 0, 0), 'head': (-18, 0, 14), 'shoulder_R': (-30, 30, 0), 'elbow_R': (-80, 0, 0)})
+            ex.update({'spine': (-1, 0, 0), 'head': (-9, 0, 18), 'shoulder_R': (-30, 30, 0), 'elbow_R': (-80, 0, 0), 'shoulder_L': (-62, -20, 0), 'elbow_L': (-55, 0, 0)})
         perf.add(t, ['sit', 'type'], ex, loc=SEAT, rot_z=-90, ease_kind='inout')
         if not laugh and t > 5.05:
             events.append((t + 0.03, 'key', -19 + random.Random(k).uniform(-3, 2), {}))
@@ -241,6 +241,12 @@ def build(profile):
         hs.matrix_world = m
         hs.keyframe_insert('location', frame=f); hs.keyframe_insert('rotation_euler', frame=f)
     A._set_constant(hs)
+    # the headset only exists once its stand has snapped in (no floating headset during the build)
+    for o in [hs] + list(hs.children_recursive):
+        if o.type in ('MESH', 'CURVE'):
+            for f_, h_ in ((1, True), (A.frame(2.55), False)):
+                o.hide_render = h_; o.keyframe_insert('hide_render', frame=f_)
+            A._set_constant(o)
 
     # ------------------------------------------------------------ camera: fluid, story-driven
     set_collection(collection('Camera'))
@@ -269,5 +275,6 @@ def build(profile):
         tgt.keyframe_insert('location', frame=f)
     A.set_interp(tgt, 'BEZIER')
     # depth of field opens up as we leave the macro shot (toy-scale f-numbers, see world.camera)
-    A.key_value(cam.data.dof, 'aperture_fstop', [(0.0, 20.0 * 0.008), (1.2, 20.0 * 0.008), (2.6, 12.0 * 0.008), (7.0, 9.0 * 0.008)])
+    k = W.dof_k()
+    A.key_value(cam.data.dof, 'aperture_fstop', [(0.0, 20.0 * k), (1.2, 20.0 * k), (2.6, 12.0 * k), (7.0, 9.0 * k)])
     return dict(events=events, duration=DURATION, subtitles=SUBTITLES)

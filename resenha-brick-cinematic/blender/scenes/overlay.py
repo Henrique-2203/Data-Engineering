@@ -8,10 +8,8 @@ sys.path.insert(0, os.path.join(ROOT, 'src', 'utils'))
 CFG = lambda n: json.load(open(os.path.join(ROOT, 'src', 'config', n)))
 BRAND, NARR, RENDER = CFG('brand.json'), CFG('narration.json'), CFG('render.json')
 COL = BRAND['colors']
-F_BOLD = '/usr/share/fonts/opentype/inter/Inter-Bold.otf'
-F_XB = '/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf'
-F_SB = '/usr/share/fonts/opentype/inter/Inter-SemiBold.otf'
-F_MD = '/usr/share/fonts/opentype/inter/Inter-Medium.otf'
+sys.path.insert(0, os.path.join(ROOT, 'blender', 'scripts'))
+from rbc.fonts import BOLD as F_BOLD, EXTRABOLD as F_XB, SEMIBOLD as F_SB, MEDIUM as F_MD
 
 
 def _hx(h, a=255):

@@ -6,6 +6,9 @@ Narration: assets/audio/narration_original.mp3, unchanged, delayed by narration.
 import os, sys, json, argparse, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+_PYDEPS = os.path.join(ROOT, 'tools', 'windows', 'pydeps')
+if os.path.isdir(_PYDEPS):
+    sys.path.insert(0, _PYDEPS)   # Pillow installed locally by tools/windows/run_local_test.ps1
 sys.path.insert(0, os.path.join(ROOT, 'blender', 'scenes')); sys.path.insert(0, HERE)
 from PIL import Image
 import overlay, sfx
@@ -37,15 +40,18 @@ for fn in frames:
     big.convert('RGB').save(os.path.join(comp, fn))
 if a.stills:
     print('STILLS', comp); sys.exit(0)
-# audio: SFX layer + narration layer
+# audio: SFX layer + narration layer (works for excerpts: frames may start anywhere in the shot)
+n0 = int(frames[0][6:10]); t0 = (n0 - 1) / fps
 dur = len(frames) / fps
 sfx_wav = os.path.join(a.shotdir, 'sfx.wav')
-sfx.mix([tuple(e) for e in meta['events']], dur, sfx_wav)
+sfx.mix([(e[0] - t0, *e[1:]) for e in meta['events'] if e[0] - t0 >= 0], dur, sfx_wav)
+delay_ms = int(round((off - t0) * 1000))
+vo_in = f"adelay={delay_ms}|{delay_ms}" if delay_ms >= 0 else f"atrim=start={-delay_ms / 1000:.3f},asetpts=PTS-STARTPTS"
 narr = os.path.join(ROOT, NARR['file'])
 out = a.out or os.path.join(a.shotdir, f"{meta['shot']}_{meta['profile']}.mp4")
-cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(fps), '-i', os.path.join(comp, 'frame_%04d.png'),
+cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(fps), '-start_number', str(n0), '-i', os.path.join(comp, 'frame_%04d.png'),
        '-i', sfx_wav, '-i', narr,
-       '-filter_complex', f"[2:a]adelay={int(off*1000)}|{int(off*1000)},aresample=48000,pan=stereo|c0=c0|c1=c0,volume=1.0[vo];"
+       '-filter_complex', f"[2:a]{vo_in},aresample=48000,pan=stereo|c0=c0|c1=c0,volume=1.0[vo];"
                           f"[1:a]volume=0.9[fx];[vo][fx]amix=inputs=2:duration=first:normalize=0,atrim=0:{dur:.3f},loudnorm=I=-14:TP=-1.5:LRA=11[aud]",
        '-map', '0:v', '-map', '[aud]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p',
        '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709',

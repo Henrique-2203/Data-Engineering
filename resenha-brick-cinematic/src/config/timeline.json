@@ -75,5 +75,14 @@
   }
  ],
  "_timing_change": "The storyboard put S03 at 13-22 s and S05 at 29-38 s. The real recording runs longer in S03/S04 (until 32.0 s film time), so S05 gets about 4.3 s. That is tight for the 'biggest visual moment'. Proposal: start the bridge rebuild under p11 ('bora uma resenha?') so it spans about 6 s.",
- "_pose_rate_note": "15 poses/s: on twos at 30 fps (each pose held exactly 2 frames), on ones in the 15 fps preview."
+ "_pose_rate_note": "15 poses/s: on twos at 30 fps (each pose held exactly 2 frames), on ones in the 15 fps preview.",
+ "animation_technique": {
+  "name": "hybrid stop-motion (approved after Phase 04)",
+  "timeline_fps": 30,
+  "export_fps": 30,
+  "camera_lights_fx": "continuous, keyed with Bezier, evaluated every frame (30/s)",
+  "characters_default": "15 poses/s = on twos (each pose held exactly 2 frames)",
+  "on_ones_allowed": "30 poses/s per motion segment when artistically needed (Performance.add(rate=30), snap_in(rate=30), pose_frames(rate=30)). Used now for: the first brick's fall/bounce in S01.",
+  "forbidden": "no optical-flow / motion interpolation (ffmpeg minterpolate, RIFE, etc.); frame duplication is only allowed to show 15 fps material in a 30 fps comparison"
+ }
 }

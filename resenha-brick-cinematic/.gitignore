@@ -6,3 +6,5 @@ __pycache__/
 renders/bench/*/
 renders/*/*/comp/
 renders/*/*/.tmp_*
+tools/windows/pydeps/
+renders/local_tests/

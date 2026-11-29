@@ -24,14 +24,24 @@ def frame(t):
     return 1 + int(round(t * fps()))
 
 
-def pose_frames(t0, t1):
-    """Frame numbers of the stop-motion pose grid between t0 and t1 (inclusive)."""
-    step = 1.0 / POSE_RATE
-    out, t = [], math.floor(t0 * POSE_RATE) / POSE_RATE
-    while t <= t1 + 1e-6:
-        if t >= t0 - 1e-6:
-            out.append((t, frame(t)))
-        t += step
+def pose_frames(t0, t1, rate=None):
+    """(time, frame) pairs of the pose grid between t0 and t1 (inclusive).
+
+    HYBRID TECHNIQUE (approved, Phase 04 review): the timeline is always 30 fps; camera, lights and FX are keyed
+    smoothly; characters default to 15 poses/s ("on twos": every pose held exactly 2 frames at 30 fps);
+    rate=30 ("on ones") is allowed where the motion needs it (fast falls, impacts, whip pans of a prop).
+    Never use video frame interpolation: every frame is a rendered pose.
+    """
+    rate = rate or POSE_RATE
+    step = 1.0 / rate
+    out, seen = [], set()
+    k = math.ceil(t0 * rate - 1e-6)
+    while k / rate <= t1 + 1e-6:
+        t = k / rate
+        f = frame(t)
+        if f not in seen:            # rate above the scene fps (e.g. 30 poses in the 15 fps preview) collapses
+            seen.add(f); out.append((t, f))
+        k += 1
     return out
 
 
@@ -101,11 +111,12 @@ class Performance:
         self.keys = []
         self.exprs = []
 
-    def add(self, t, poses=(), extra=None, expr=None, loc=None, rot_z=None, ease_kind='inout'):
+    def add(self, t, poses=(), extra=None, expr=None, loc=None, rot_z=None, ease_kind='inout', rate=None):
+        """rate: poses/s used for the motion *into* this key (None = POSE_RATE = on twos; 30 = on ones)."""
         self.c.pose(*poses, extra=extra)
         rot = {jn: tuple(self.c.j[jn].rotation_euler) for jn in self.c.j if jn != 'root'}
         root = self.c.j['root']
-        self.keys.append(dict(t=t, rot=rot, loc=tuple(loc) if loc else None, rz=rot_z, ease=ease_kind))
+        self.keys.append(dict(t=t, rot=rot, loc=tuple(loc) if loc else None, rz=rot_z, ease=ease_kind, rate=rate))
         if expr:
             self.exprs.append((t, expr))
         return self
@@ -127,7 +138,12 @@ class Performance:
                 k['rz'] = cur_rz
             cur_loc, cur_rz = k['loc'], k['rz']
         t0, t1 = keys[0]['t'], t_end if t_end is not None else keys[-1]['t']
-        for t, f in pose_frames(t0, t1):
+        grid, seen = [], set()
+        for a_, b_ in zip(keys, keys[1:] + [dict(keys[-1], t=t1)]):
+            for t, f in pose_frames(a_['t'], b_['t'], b_.get('rate')):
+                if f not in seen:
+                    seen.add(f); grid.append((t, f))
+        for t, f in sorted(grid, key=lambda x: x[1]):
             i = max(0, max(j for j, k in enumerate(keys) if k['t'] <= t + 1e-6))
             a, b = keys[i], keys[min(i + 1, len(keys) - 1)]
             x = 0.0 if b['t'] == a['t'] else (t - a['t']) / (b['t'] - a['t'])
@@ -162,7 +178,7 @@ def hop_offsets(perf, t0, t1, height=0.6):
 
 
 # ---------------------------------------------------------------- bricks snapping in
-def snap_in(obj, t_start, dur=0.27, drop=3.0, spin=25.0, side=(0.0, 0.0), kind='back', seed=0):
+def snap_in(obj, t_start, dur=0.27, drop=3.0, spin=25.0, side=(0.0, 0.0), kind='back', seed=0, rate=None):
     """Piece falls/flies from an offset into its final local transform with an overshoot settle.
     Hidden before t_start. Stepped on the pose grid."""
     import random
@@ -174,7 +190,7 @@ def snap_in(obj, t_start, dur=0.27, drop=3.0, spin=25.0, side=(0.0, 0.0), kind='
     obj.hide_render = True; obj.keyframe_insert('hide_render', frame=max(1, f_hide))
     obj.hide_viewport = True; obj.keyframe_insert('hide_viewport', frame=max(1, f_hide))
     first = True
-    for t, f in pose_frames(t_start, t_start + dur):
+    for t, f in pose_frames(t_start, t_start + dur, rate):
         x = (t - t_start) / dur
         e = ease(x, kind)
         obj.location = loc0 + off * (1 - e)

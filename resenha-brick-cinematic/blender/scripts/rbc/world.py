@@ -38,7 +38,7 @@ def setup_render(samples=None, res=None, pct=100, motion_blur=False):
         vs.look = RENDER['look']
     except Exception:
         pass
-    vs.exposure = 0.0
+    vs.exposure = RENDER.get('look', {}).get('exposure', 0.0)   # +EV for phone screens (render.json look)
     s.render.threads_mode = 'AUTO'
     return s
 
@@ -93,12 +93,17 @@ def camera(name='Cam', loc=(0, -20, 5), target=(0, 0, 2), lens=50, fstop=2.0, fo
     if fstop:
         # 1 scene unit = 1 stud = 8 mm. `fstop` is the real-world f-number of a macro lens shooting
         # actual toys, so the depth of field matches miniature photography.
-        cd.dof.aperture_fstop = fstop * RENDER.get('stud_mm', 8.0) / 1000.0
+        cd.dof.aperture_fstop = fstop * dof_k()
         cd.dof.aperture_blades = 7
         cd.dof.aperture_rotation = math.radians(12)
         cd.dof.focus_distance = focus if focus else (Vector(target) - Vector(loc)).length
     bpy.context.scene.camera = co
     return co
+
+
+def dof_k():
+    """Real-world f-number -> Blender aperture_fstop at toy scale, times the global look.dof_scale."""
+    return RENDER.get('stud_mm', 8.0) / 1000.0 * RENDER.get('look', {}).get('dof_scale', 1.0)
 
 
 def look_at(obj, target, roll=0.0):

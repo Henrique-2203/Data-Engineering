@@ -12,6 +12,9 @@
 import os, sys, time, json, argparse, importlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..'))
+_PYDEPS = os.path.join(ROOT, 'tools', 'windows', 'pydeps')
+if os.path.isdir(_PYDEPS):
+    sys.path.insert(0, _PYDEPS)   # Pillow installed locally by tools/windows/run_local_test.ps1
 sys.path.insert(0, os.path.join(HERE, 'scripts')); sys.path.insert(0, os.path.join(HERE, 'shots'))
 ap = argparse.ArgumentParser()
 ap.add_argument('shot'); ap.add_argument('--profile', default='preview')

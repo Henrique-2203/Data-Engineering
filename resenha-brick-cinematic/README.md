@@ -2,7 +2,9 @@
 
 Filme publicitário 3D em estética de brinquedos de montar, para Instagram Reels (1080×1920). Projeto independente: não modifica o repositório da plataforma Resenha BR.
 
-**Estado: Fase 03 concluída. Aguardando aprovação dos frames conceituais antes da prévia animada (Fase 04).**
+**Estado: Fases 01–04 aprovadas; ajustes pós-Fase 04 (técnica híbrida 30 fps / on twos, look, QC de interpenetração) em código. Fase 05 não iniciada. Render na nuvem suspenso. → Leia primeiro `docs/HANDOFF.md`.**
+
+**Teste local no Windows + RX 6600:** `tools\windows\RUN_LOCAL_TEST.bat` (ver `docs/07_render_windows_rx6600.md`).
 
 ## Estrutura
 
@@ -30,7 +32,7 @@ resenha-brick-cinematic/
 ```bash
 python3 -m venv /opt/bpyenv
 /opt/bpyenv/bin/pip install bpy==5.3.0 pillow numpy      # Blender como módulo Python (Cycles incluso)
-sudo apt-get install -y fonts-inter ffmpeg               # tipografia do filme + encoder
+sudo apt-get install -y ffmpeg                           # encoder (as fontes Inter já estão em assets/fonts)
 ```
 
 Também roda num Blender ≥ 5.0 instalado: `blender -b --python blender/scenes/concept_01_quarto.py -- --pct 50`.

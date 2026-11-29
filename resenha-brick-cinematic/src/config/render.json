@@ -10,7 +10,11 @@
  "denoiser": "OPENIMAGEDENOISE",
  "max_bounces": 6,
  "view_transform": "AgX",
- "look": "AgX - Punchy",
+ "look": {
+  "dof_scale": 1.4,
+  "exposure": 0.3,
+  "_why": "Phase 04 review: 'reduzir moderadamente o desfoque' (all f-numbers x1.4 = ~1 stop more depth of field) and 'melhorar a visibilidade em celulares' (+0.3 EV global exposure). Applied in code, NOT yet validated by a render: check on the first local test."
+ },
  "output_colorspace_final": "Rec.709 (sRGB/BT.709 primaries, encoded with bt709 tags in ffmpeg)",
  "seed": 1411,
  "units": "1 Blender unit = 1 stud pitch (8 mm in real toy scale). Plate = 0.4, brick = 1.2.",
@@ -32,7 +36,7 @@
    "max_bounces": 4,
    "dof": true,
    "persistent_data": true,
-   "_purpose": "motion validation; poses run at 15/s so every frame is a new pose"
+   "_purpose": "LEGACY Phase 04 preview: 15 fps timeline (camera also steps at 15). Kept only to compare with the hybrid technique."
   },
   "final": {
    "resolution": [
@@ -46,6 +50,19 @@
    "dof": true,
    "persistent_data": true,
    "_purpose": "cinematic quality; samples to be confirmed by renders/bench/BENCHMARK.md"
+  },
+  "hybrid_test": {
+   "resolution": [
+    540,
+    960
+   ],
+   "fps": 30,
+   "samples": 16,
+   "denoiser": "OPENIMAGEDENOISE",
+   "max_bounces": 4,
+   "dof": true,
+   "persistent_data": true,
+   "_purpose": "Same quality as PREVIEW but on the real 30 fps timeline: camera/lights/FX continuous, characters on twos. Compare against 'preview' (15 fps)."
   }
  },
  "stud_mm": 8.0

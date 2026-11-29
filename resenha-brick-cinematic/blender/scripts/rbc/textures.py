@@ -18,10 +18,8 @@ MOUTH_IN = (92, 22, 34, 255)
 TONGUE = (229, 106, 120, 255)
 TEETH = (246, 242, 234, 255)
 WHITE = (255, 255, 255, 255)
-FONT_B = '/usr/share/fonts/opentype/inter/Inter-Bold.otf'
-FONT_EB = '/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf'
-FONT_M = '/usr/share/fonts/opentype/inter/Inter-Medium.otf'
-FONT_SB = '/usr/share/fonts/opentype/inter/Inter-SemiBold.otf'
+from .fonts import BOLD, EXTRABOLD, SEMIBOLD, MEDIUM
+FONT_B, FONT_EB, FONT_M, FONT_SB = BOLD, EXTRABOLD, MEDIUM, SEMIBOLD
 
 
 def _hx(h, a=255):

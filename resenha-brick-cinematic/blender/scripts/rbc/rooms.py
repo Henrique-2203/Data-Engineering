@@ -143,8 +143,8 @@ def _furnish(key, root, st, variant, lights_on, screen, r, info, extra):
         P.desk_lamp(f'{key}_lamp', root, (-6.3, 4.4, z + 2.6), -90, light=lights_on, power=60)
         if key != 'leo':     # Léo's desk is the tidy one
             P.soda(f'{key}_soda', root, (-5.0, 5.0, z + 2.6), r.choice(['#C8553D', '#2F6FE0', '#F2B134']))
-        P.controller(f'{key}_pad', root, (-4.8, -1.3, z + 2.6 + 0.02), 90 if key == 'leo' else 70)
-        info['chair'] = P.chair(f'{key}_chair', root, (-3.2, 1.5, z), -90, *st['chair'])
+        P.controller(f'{key}_pad', root, (-5.9, 3.3, z + 2.6 + 0.02) if key == 'leo' else (-4.8, -1.3, z + 2.6 + 0.02), 90 if key == 'leo' else 70)
+        info['chair'] = P.chair(f'{key}_chair', root, (-2.9, 1.5, z), -90, *st['chair'])
         if key not in ('rafa', 'dudu'):
             pimg = T.poster_circuit(os.path.join(CACHE, 'poster_circuit.png')) if key == 'leo' else T.poster(os.path.join(CACHE, f'poster_{st["poster"]}.png'), st['poster'])
             P.poster(f'{key}_poster', root, (-7.0, -2.5, 4.6), pimg, 90, 1.9, 2.6)
@@ -156,7 +156,7 @@ def _furnish(key, root, st, variant, lights_on, screen, r, info, extra):
         P.mug(f'{key}_mug', root, (-4.6, 3.2, z + 2.62), '#E6E8EE')
         P.plant(f'{key}_pl', root, (-6.2, -2.0, z + 2.62), small=True, pot='#E6E8EE')
         P.desk_lamp(f'{key}_lamp', root, (-6.3, 4.6, z + 2.62), -90, col='#2B2F37', light=lights_on, power=10, hexl='#F4F6FA')
-        info['chair'] = P.office_chair(f'{key}_chair', root, (-3.2, 1.5, z), -90)
+        info['chair'] = P.office_chair(f'{key}_chair', root, (-2.9, 1.5, z), -90)
         cal = _calendar_img()
         P.calendar(f'{key}_cal', root, (-7.0, -2.5, 4.8), 90, cal)
         P.pc_tower(f'{key}_pc', root, (-5.6, -4.1, z), 90, glow=st['case_glow'], on=False)
@@ -168,7 +168,7 @@ def _furnish(key, root, st, variant, lights_on, screen, r, info, extra):
         P.laptop(f'{key}_lap', root, (-6.0, 1.3, z + 2.62), 90, col='#2B2F37', screen_img=_screen_img('office', key), on=lights_on)
         P.mug(f'{key}_mug', root, (-4.6, 3.4, z + 2.62), '#F2B134')
         P.desk_lamp(f'{key}_lamp', root, (-6.3, 4.6, z + 2.62), -90, col='#F2B134', light=lights_on, power=14)
-        info['chair'] = P.chair(f'{key}_chair', root, (-3.2, 1.5, z), -90, *st['chair'])
+        info['chair'] = P.chair(f'{key}_chair', root, (-2.9, 1.5, z), -90, *st['chair'])
         P.pc_tower(f'{key}_pc', root, (-5.6, -4.1, z), 90, glow=st['case_glow'], on=False)
         P.book_stack(f'{key}_bs3', root, (3.5, -3.0, z), 6, 12)
         P.poster(f'{key}_poster', root, (-7.0, -2.5, 4.6), T.poster(os.path.join(CACHE, f'poster_{st["poster"]}.png'), st['poster']), 90, 1.9, 2.6)
@@ -197,7 +197,7 @@ def _personality(key, root, variant, lights_on, r, info):
         if led:
             P.led_strip(f'{key}_led_shelf', root, (3.6, 5.85, 5.5), 5.6, col='#3DDC97', strength=2.2)
             P.led_strip(f'{key}_led_desk', root, (-6.9, 1.5, z + 2.55), 7.6, col='#3DDC97', strength=1.6, axis='Y')
-        P.headset_stand(f'{key}_hsstand', root, (-4.75, -0.25, z + 2.6))
+        P.headset_stand(f'{key}_hsstand', root, (-4.45, -0.25, z + 2.6))
     elif key == 'tavinho':   # fun, colourful, a bit messy
         P.pizza_box(f'{key}_pizza', root, (3.2, -3.6, z), 18)
         P.clothes(f'{key}_shirt', root, (5.0, 0.6, z), '#2F6FE0', 25)
