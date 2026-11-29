@@ -1,0 +1,5026 @@
+[
+ {
+  "frame": 77,
+  "time": 2.533,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 78,
+  "time": 2.567,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 79,
+  "time": 2.6,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 80,
+  "time": 2.633,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 81,
+  "time": 2.667,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 82,
+  "time": 2.7,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 83,
+  "time": 2.733,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 84,
+  "time": 2.767,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 85,
+  "time": 2.8,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 85,
+  "time": 2.8,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 85,
+  "time": 2.8,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 85,
+  "time": 2.8,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 86,
+  "time": 2.833,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 86,
+  "time": 2.833,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 86,
+  "time": 2.833,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 86,
+  "time": 2.833,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 87,
+  "time": 2.867,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 87,
+  "time": 2.867,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 87,
+  "time": 2.867,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 87,
+  "time": 2.867,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 88,
+  "time": 2.9,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 88,
+  "time": 2.9,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 88,
+  "time": 2.9,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 88,
+  "time": 2.9,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 89,
+  "time": 2.933,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 89,
+  "time": 2.933,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 89,
+  "time": 2.933,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 89,
+  "time": 2.933,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 90,
+  "time": 2.967,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 90,
+  "time": 2.967,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 90,
+  "time": 2.967,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 90,
+  "time": 2.967,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 91,
+  "time": 3.0,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 91,
+  "time": 3.0,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 91,
+  "time": 3.0,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 91,
+  "time": 3.0,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 92,
+  "time": 3.033,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 92,
+  "time": 3.033,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 92,
+  "time": 3.033,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 92,
+  "time": 3.033,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 93,
+  "time": 3.067,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 93,
+  "time": 3.067,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 93,
+  "time": 3.067,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 93,
+  "time": 3.067,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 94,
+  "time": 3.1,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 94,
+  "time": 3.1,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 94,
+  "time": 3.1,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 94,
+  "time": 3.1,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 95,
+  "time": 3.133,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 95,
+  "time": 3.133,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 95,
+  "time": 3.133,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 95,
+  "time": 3.133,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 96,
+  "time": 3.167,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 96,
+  "time": 3.167,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 96,
+  "time": 3.167,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 96,
+  "time": 3.167,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 97,
+  "time": 3.2,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 97,
+  "time": 3.2,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 97,
+  "time": 3.2,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 97,
+  "time": 3.2,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 98,
+  "time": 3.233,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 98,
+  "time": 3.233,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 98,
+  "time": 3.233,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 98,
+  "time": 3.233,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 99,
+  "time": 3.267,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 99,
+  "time": 3.267,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 99,
+  "time": 3.267,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 99,
+  "time": 3.267,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 100,
+  "time": 3.3,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 100,
+  "time": 3.3,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 100,
+  "time": 3.3,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 100,
+  "time": 3.3,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 101,
+  "time": 3.333,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 101,
+  "time": 3.333,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 101,
+  "time": 3.333,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 101,
+  "time": 3.333,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 102,
+  "time": 3.367,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 102,
+  "time": 3.367,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 102,
+  "time": 3.367,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 102,
+  "time": 3.367,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 103,
+  "time": 3.4,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 103,
+  "time": 3.4,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 103,
+  "time": 3.4,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 103,
+  "time": 3.4,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 103,
+  "time": 3.4,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 104,
+  "time": 3.433,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 104,
+  "time": 3.433,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 104,
+  "time": 3.433,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 104,
+  "time": 3.433,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 104,
+  "time": 3.433,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 105,
+  "time": 3.467,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 105,
+  "time": 3.467,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 105,
+  "time": 3.467,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 105,
+  "time": 3.467,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 105,
+  "time": 3.467,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 105,
+  "time": 3.467,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 106,
+  "time": 3.5,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 106,
+  "time": 3.5,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 106,
+  "time": 3.5,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 106,
+  "time": 3.5,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 106,
+  "time": 3.5,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 106,
+  "time": 3.5,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 107,
+  "time": 3.533,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 107,
+  "time": 3.533,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 107,
+  "time": 3.533,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 107,
+  "time": 3.533,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 107,
+  "time": 3.533,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 107,
+  "time": 3.533,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 108,
+  "time": 3.567,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 108,
+  "time": 3.567,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 108,
+  "time": 3.567,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 108,
+  "time": 3.567,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 108,
+  "time": 3.567,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 108,
+  "time": 3.567,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 109,
+  "time": 3.6,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 109,
+  "time": 3.6,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 109,
+  "time": 3.6,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 109,
+  "time": 3.6,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 109,
+  "time": 3.6,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 109,
+  "time": 3.6,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 110,
+  "time": 3.633,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 110,
+  "time": 3.633,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 110,
+  "time": 3.633,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 110,
+  "time": 3.633,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 110,
+  "time": 3.633,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 110,
+  "time": 3.633,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 111,
+  "time": 3.667,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 111,
+  "time": 3.667,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 111,
+  "time": 3.667,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 111,
+  "time": 3.667,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 111,
+  "time": 3.667,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 111,
+  "time": 3.667,
+  "part": "leo_hand_R",
+  "other": "leo_hsstand_t",
+  "kind": "penetration",
+  "tris": 38
+ },
+ {
+  "frame": 111,
+  "time": 3.667,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 112,
+  "time": 3.7,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 112,
+  "time": 3.7,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 112,
+  "time": 3.7,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 112,
+  "time": 3.7,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 112,
+  "time": 3.7,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 112,
+  "time": 3.7,
+  "part": "leo_hand_R",
+  "other": "leo_hsstand_t",
+  "kind": "penetration",
+  "tris": 38
+ },
+ {
+  "frame": 112,
+  "time": 3.7,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 113,
+  "time": 3.733,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 113,
+  "time": 3.733,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 113,
+  "time": 3.733,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 113,
+  "time": 3.733,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 113,
+  "time": 3.733,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 113,
+  "time": 3.733,
+  "part": "leo_hand_R",
+  "other": "leo_hsstand_p",
+  "kind": "penetration",
+  "tris": 18
+ },
+ {
+  "frame": 113,
+  "time": 3.733,
+  "part": "leo_hand_R",
+  "other": "leo_hsstand_t",
+  "kind": "penetration",
+  "tris": 38
+ },
+ {
+  "frame": 113,
+  "time": 3.733,
+  "part": "leo_hairshell",
+  "other": "leo_hsstand_p",
+  "kind": "penetration",
+  "tris": 140
+ },
+ {
+  "frame": 113,
+  "time": 3.733,
+  "part": "leo_hair",
+  "other": "leo_hsstand_p",
+  "kind": "penetration",
+  "tris": 36
+ },
+ {
+  "frame": 113,
+  "time": 3.733,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 114,
+  "time": 3.767,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 114,
+  "time": 3.767,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 114,
+  "time": 3.767,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 114,
+  "time": 3.767,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 114,
+  "time": 3.767,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 114,
+  "time": 3.767,
+  "part": "leo_hand_R",
+  "other": "leo_hsstand_p",
+  "kind": "penetration",
+  "tris": 18
+ },
+ {
+  "frame": 114,
+  "time": 3.767,
+  "part": "leo_hand_R",
+  "other": "leo_hsstand_t",
+  "kind": "penetration",
+  "tris": 38
+ },
+ {
+  "frame": 114,
+  "time": 3.767,
+  "part": "leo_hairshell",
+  "other": "leo_hsstand_p",
+  "kind": "penetration",
+  "tris": 140
+ },
+ {
+  "frame": 114,
+  "time": 3.767,
+  "part": "leo_hair",
+  "other": "leo_hsstand_p",
+  "kind": "penetration",
+  "tris": 36
+ },
+ {
+  "frame": 114,
+  "time": 3.767,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 115,
+  "time": 3.8,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 115,
+  "time": 3.8,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 115,
+  "time": 3.8,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 115,
+  "time": 3.8,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 115,
+  "time": 3.8,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 115,
+  "time": 3.8,
+  "part": "leo_hand_R",
+  "other": "leo_hsstand_p",
+  "kind": "penetration",
+  "tris": 18
+ },
+ {
+  "frame": 115,
+  "time": 3.8,
+  "part": "leo_hand_R",
+  "other": "leo_hsstand_t",
+  "kind": "penetration",
+  "tris": 38
+ },
+ {
+  "frame": 115,
+  "time": 3.8,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 116,
+  "time": 3.833,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 116,
+  "time": 3.833,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 116,
+  "time": 3.833,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 116,
+  "time": 3.833,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 116,
+  "time": 3.833,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 116,
+  "time": 3.833,
+  "part": "leo_hand_R",
+  "other": "leo_hsstand_p",
+  "kind": "penetration",
+  "tris": 18
+ },
+ {
+  "frame": 116,
+  "time": 3.833,
+  "part": "leo_hand_R",
+  "other": "leo_hsstand_t",
+  "kind": "penetration",
+  "tris": 38
+ },
+ {
+  "frame": 116,
+  "time": 3.833,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 117,
+  "time": 3.867,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 117,
+  "time": 3.867,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 117,
+  "time": 3.867,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 117,
+  "time": 3.867,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 117,
+  "time": 3.867,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 117,
+  "time": 3.867,
+  "part": "leo_hand_R",
+  "other": "leo_hsstand_t",
+  "kind": "penetration",
+  "tris": 38
+ },
+ {
+  "frame": 117,
+  "time": 3.867,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 118,
+  "time": 3.9,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 118,
+  "time": 3.9,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 118,
+  "time": 3.9,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 118,
+  "time": 3.9,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 118,
+  "time": 3.9,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 118,
+  "time": 3.9,
+  "part": "leo_hand_R",
+  "other": "leo_hsstand_t",
+  "kind": "penetration",
+  "tris": 38
+ },
+ {
+  "frame": 118,
+  "time": 3.9,
+  "part": "leo_hs_band",
+  "other": "leo_hsstand_p",
+  "kind": "contact",
+  "tris": 34
+ },
+ {
+  "frame": 119,
+  "time": 3.933,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 119,
+  "time": 3.933,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 119,
+  "time": 3.933,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 119,
+  "time": 3.933,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 119,
+  "time": 3.933,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 120,
+  "time": 3.967,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 120,
+  "time": 3.967,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 120,
+  "time": 3.967,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 120,
+  "time": 3.967,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 120,
+  "time": 3.967,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 121,
+  "time": 4.0,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 121,
+  "time": 4.0,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 121,
+  "time": 4.0,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 121,
+  "time": 4.0,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 121,
+  "time": 4.0,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 122,
+  "time": 4.033,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 122,
+  "time": 4.033,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 122,
+  "time": 4.033,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 122,
+  "time": 4.033,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 122,
+  "time": 4.033,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 123,
+  "time": 4.067,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 123,
+  "time": 4.067,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 123,
+  "time": 4.067,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 123,
+  "time": 4.067,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 123,
+  "time": 4.067,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 124,
+  "time": 4.1,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 124,
+  "time": 4.1,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 124,
+  "time": 4.1,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 124,
+  "time": 4.1,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 124,
+  "time": 4.1,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 125,
+  "time": 4.133,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 125,
+  "time": 4.133,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 125,
+  "time": 4.133,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 125,
+  "time": 4.133,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 125,
+  "time": 4.133,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 126,
+  "time": 4.167,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 126,
+  "time": 4.167,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 126,
+  "time": 4.167,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 126,
+  "time": 4.167,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 126,
+  "time": 4.167,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 127,
+  "time": 4.2,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 127,
+  "time": 4.2,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 127,
+  "time": 4.2,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 127,
+  "time": 4.2,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 127,
+  "time": 4.2,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 128,
+  "time": 4.233,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 128,
+  "time": 4.233,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 128,
+  "time": 4.233,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 128,
+  "time": 4.233,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 128,
+  "time": 4.233,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 129,
+  "time": 4.267,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 129,
+  "time": 4.267,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 129,
+  "time": 4.267,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 129,
+  "time": 4.267,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 129,
+  "time": 4.267,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 130,
+  "time": 4.3,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 130,
+  "time": 4.3,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 130,
+  "time": 4.3,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 130,
+  "time": 4.3,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 130,
+  "time": 4.3,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 131,
+  "time": 4.333,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 131,
+  "time": 4.333,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 131,
+  "time": 4.333,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 131,
+  "time": 4.333,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 131,
+  "time": 4.333,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 132,
+  "time": 4.367,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 132,
+  "time": 4.367,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 132,
+  "time": 4.367,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 132,
+  "time": 4.367,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 132,
+  "time": 4.367,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 133,
+  "time": 4.4,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 133,
+  "time": 4.4,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 133,
+  "time": 4.4,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 133,
+  "time": 4.4,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 133,
+  "time": 4.4,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 134,
+  "time": 4.433,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 134,
+  "time": 4.433,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 134,
+  "time": 4.433,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 134,
+  "time": 4.433,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 134,
+  "time": 4.433,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 135,
+  "time": 4.467,
+  "part": "leo_foot_L",
+  "other": "leo_base",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 135,
+  "time": 4.467,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 135,
+  "time": 4.467,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 135,
+  "time": 4.467,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 135,
+  "time": 4.467,
+  "part": "leo_foot_R",
+  "other": "leo_base",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 135,
+  "time": 4.467,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 135,
+  "time": 4.467,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 136,
+  "time": 4.5,
+  "part": "leo_foot_L",
+  "other": "leo_base",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 136,
+  "time": 4.5,
+  "part": "leo_foot_L",
+  "other": "leo_tile1_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 136,
+  "time": 4.5,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 136,
+  "time": 4.5,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 136,
+  "time": 4.5,
+  "part": "leo_foot_R",
+  "other": "leo_base",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 136,
+  "time": 4.5,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 136,
+  "time": 4.5,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 137,
+  "time": 4.533,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 137,
+  "time": 4.533,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 137,
+  "time": 4.533,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 137,
+  "time": 4.533,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 137,
+  "time": 4.533,
+  "part": "leo_foot_R",
+  "other": "leo_tile3_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 138,
+  "time": 4.567,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 138,
+  "time": 4.567,
+  "part": "leo_foot_L",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 138,
+  "time": 4.567,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-3",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 138,
+  "time": 4.567,
+  "part": "leo_foot_R",
+  "other": "leo_tile2_-7",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 138,
+  "time": 4.567,
+  "part": "leo_foot_R",
+  "other": "leo_tile3_-5",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 139,
+  "time": 4.6,
+  "part": "leo_foot_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 24
+ },
+ {
+  "frame": 139,
+  "time": 4.6,
+  "part": "leo_foot_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 24
+ },
+ {
+  "frame": 139,
+  "time": 4.6,
+  "part": "leo_sole_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 139,
+  "time": 4.6,
+  "part": "leo_sole_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 16
+ },
+ {
+  "frame": 140,
+  "time": 4.633,
+  "part": "leo_foot_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 24
+ },
+ {
+  "frame": 140,
+  "time": 4.633,
+  "part": "leo_foot_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 24
+ },
+ {
+  "frame": 140,
+  "time": 4.633,
+  "part": "leo_sole_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 140,
+  "time": 4.633,
+  "part": "leo_sole_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 16
+ },
+ {
+  "frame": 141,
+  "time": 4.667,
+  "part": "leo_torso",
+  "other": "leo_chair_back",
+  "kind": "penetration",
+  "tris": 68
+ },
+ {
+  "frame": 142,
+  "time": 4.7,
+  "part": "leo_torso",
+  "other": "leo_chair_back",
+  "kind": "penetration",
+  "tris": 68
+ },
+ {
+  "frame": 143,
+  "time": 4.733,
+  "part": "leo_torso",
+  "other": "leo_chair_back",
+  "kind": "penetration",
+  "tris": 68
+ },
+ {
+  "frame": 144,
+  "time": 4.767,
+  "part": "leo_torso",
+  "other": "leo_chair_back",
+  "kind": "penetration",
+  "tris": 68
+ },
+ {
+  "frame": 145,
+  "time": 4.8,
+  "part": "leo_knee_L_m",
+  "other": "leo_desk_top",
+  "kind": "penetration",
+  "tris": 24
+ },
+ {
+  "frame": 145,
+  "time": 4.8,
+  "part": "leo_foot_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 24
+ },
+ {
+  "frame": 145,
+  "time": 4.8,
+  "part": "leo_sole_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 145,
+  "time": 4.8,
+  "part": "leo_knee_R_m",
+  "other": "leo_desk_top",
+  "kind": "penetration",
+  "tris": 24
+ },
+ {
+  "frame": 145,
+  "time": 4.8,
+  "part": "leo_foot_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 24
+ },
+ {
+  "frame": 145,
+  "time": 4.8,
+  "part": "leo_foot_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 24
+ },
+ {
+  "frame": 145,
+  "time": 4.8,
+  "part": "leo_sole_R",
+  "other": "leo_chair_piston",
+  "kind": "penetration",
+  "tris": 32
+ },
+ {
+  "frame": 145,
+  "time": 4.8,
+  "part": "leo_sole_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 145,
+  "time": 4.8,
+  "part": "leo_sole_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 16
+ },
+ {
+  "frame": 146,
+  "time": 4.833,
+  "part": "leo_knee_L_m",
+  "other": "leo_desk_top",
+  "kind": "penetration",
+  "tris": 24
+ },
+ {
+  "frame": 146,
+  "time": 4.833,
+  "part": "leo_foot_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 24
+ },
+ {
+  "frame": 146,
+  "time": 4.833,
+  "part": "leo_sole_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 146,
+  "time": 4.833,
+  "part": "leo_knee_R_m",
+  "other": "leo_desk_top",
+  "kind": "penetration",
+  "tris": 24
+ },
+ {
+  "frame": 146,
+  "time": 4.833,
+  "part": "leo_foot_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 24
+ },
+ {
+  "frame": 146,
+  "time": 4.833,
+  "part": "leo_foot_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 24
+ },
+ {
+  "frame": 146,
+  "time": 4.833,
+  "part": "leo_sole_R",
+  "other": "leo_chair_piston",
+  "kind": "penetration",
+  "tris": 32
+ },
+ {
+  "frame": 146,
+  "time": 4.833,
+  "part": "leo_sole_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 8
+ },
+ {
+  "frame": 146,
+  "time": 4.833,
+  "part": "leo_sole_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 16
+ },
+ {
+  "frame": 147,
+  "time": 4.867,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 147,
+  "time": 4.867,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 147,
+  "time": 4.867,
+  "part": "leo_foot_L",
+  "other": "leo_chair_spoke0",
+  "kind": "penetration",
+  "tris": 52
+ },
+ {
+  "frame": 147,
+  "time": 4.867,
+  "part": "leo_sole_L",
+  "other": "leo_chair_spoke0",
+  "kind": "penetration",
+  "tris": 52
+ },
+ {
+  "frame": 147,
+  "time": 4.867,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 147,
+  "time": 4.867,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 147,
+  "time": 4.867,
+  "part": "leo_foot_R",
+  "other": "leo_chair_spoke0",
+  "kind": "penetration",
+  "tris": 52
+ },
+ {
+  "frame": 147,
+  "time": 4.867,
+  "part": "leo_sole_R",
+  "other": "leo_chair_spoke0",
+  "kind": "penetration",
+  "tris": 52
+ },
+ {
+  "frame": 147,
+  "time": 4.867,
+  "part": "leo_hand_L",
+  "other": "leo_desk_top",
+  "kind": "penetration",
+  "tris": 24
+ },
+ {
+  "frame": 147,
+  "time": 4.867,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 147,
+  "time": 4.867,
+  "part": "leo_hand_R",
+  "other": "leo_desk_top",
+  "kind": "penetration",
+  "tris": 24
+ },
+ {
+  "frame": 148,
+  "time": 4.9,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 148,
+  "time": 4.9,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 148,
+  "time": 4.9,
+  "part": "leo_foot_L",
+  "other": "leo_chair_spoke0",
+  "kind": "penetration",
+  "tris": 52
+ },
+ {
+  "frame": 148,
+  "time": 4.9,
+  "part": "leo_sole_L",
+  "other": "leo_chair_spoke0",
+  "kind": "penetration",
+  "tris": 52
+ },
+ {
+  "frame": 148,
+  "time": 4.9,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 148,
+  "time": 4.9,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 148,
+  "time": 4.9,
+  "part": "leo_foot_R",
+  "other": "leo_chair_spoke0",
+  "kind": "penetration",
+  "tris": 52
+ },
+ {
+  "frame": 148,
+  "time": 4.9,
+  "part": "leo_sole_R",
+  "other": "leo_chair_spoke0",
+  "kind": "penetration",
+  "tris": 52
+ },
+ {
+  "frame": 148,
+  "time": 4.9,
+  "part": "leo_hand_L",
+  "other": "leo_desk_top",
+  "kind": "penetration",
+  "tris": 24
+ },
+ {
+  "frame": 148,
+  "time": 4.9,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 148,
+  "time": 4.9,
+  "part": "leo_hand_R",
+  "other": "leo_desk_top",
+  "kind": "penetration",
+  "tris": 24
+ },
+ {
+  "frame": 149,
+  "time": 4.933,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 149,
+  "time": 4.933,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 149,
+  "time": 4.933,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 149,
+  "time": 4.933,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 149,
+  "time": 4.933,
+  "part": "leo_forearm_L",
+  "other": "leo_kb_keys",
+  "kind": "penetration",
+  "tris": 134
+ },
+ {
+  "frame": 149,
+  "time": 4.933,
+  "part": "leo_forearm_R",
+  "other": "leo_kb_keys",
+  "kind": "penetration",
+  "tris": 134
+ },
+ {
+  "frame": 150,
+  "time": 4.967,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 150,
+  "time": 4.967,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 150,
+  "time": 4.967,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 150,
+  "time": 4.967,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 150,
+  "time": 4.967,
+  "part": "leo_forearm_L",
+  "other": "leo_kb_keys",
+  "kind": "penetration",
+  "tris": 134
+ },
+ {
+  "frame": 150,
+  "time": 4.967,
+  "part": "leo_forearm_R",
+  "other": "leo_kb_keys",
+  "kind": "penetration",
+  "tris": 134
+ },
+ {
+  "frame": 151,
+  "time": 5.0,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 151,
+  "time": 5.0,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 151,
+  "time": 5.0,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 151,
+  "time": 5.0,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 152,
+  "time": 5.033,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 152,
+  "time": 5.033,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 152,
+  "time": 5.033,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 152,
+  "time": 5.033,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 153,
+  "time": 5.067,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 153,
+  "time": 5.067,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 153,
+  "time": 5.067,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 153,
+  "time": 5.067,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 154,
+  "time": 5.1,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 154,
+  "time": 5.1,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 154,
+  "time": 5.1,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 154,
+  "time": 5.1,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 155,
+  "time": 5.133,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 155,
+  "time": 5.133,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 155,
+  "time": 5.133,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 155,
+  "time": 5.133,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 156,
+  "time": 5.167,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 156,
+  "time": 5.167,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 156,
+  "time": 5.167,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 156,
+  "time": 5.167,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 157,
+  "time": 5.2,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 157,
+  "time": 5.2,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 157,
+  "time": 5.2,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 157,
+  "time": 5.2,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 158,
+  "time": 5.233,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 158,
+  "time": 5.233,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 158,
+  "time": 5.233,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 158,
+  "time": 5.233,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 159,
+  "time": 5.267,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 159,
+  "time": 5.267,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 159,
+  "time": 5.267,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 159,
+  "time": 5.267,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 160,
+  "time": 5.3,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 160,
+  "time": 5.3,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 160,
+  "time": 5.3,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 160,
+  "time": 5.3,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 161,
+  "time": 5.333,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 161,
+  "time": 5.333,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 161,
+  "time": 5.333,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 161,
+  "time": 5.333,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 162,
+  "time": 5.367,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 162,
+  "time": 5.367,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 162,
+  "time": 5.367,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 162,
+  "time": 5.367,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 163,
+  "time": 5.4,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 163,
+  "time": 5.4,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 163,
+  "time": 5.4,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 163,
+  "time": 5.4,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 164,
+  "time": 5.433,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 164,
+  "time": 5.433,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 164,
+  "time": 5.433,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 164,
+  "time": 5.433,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 165,
+  "time": 5.467,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 165,
+  "time": 5.467,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 165,
+  "time": 5.467,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 165,
+  "time": 5.467,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 166,
+  "time": 5.5,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 166,
+  "time": 5.5,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 166,
+  "time": 5.5,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 166,
+  "time": 5.5,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 167,
+  "time": 5.533,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 167,
+  "time": 5.533,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 167,
+  "time": 5.533,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 167,
+  "time": 5.533,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 168,
+  "time": 5.567,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 168,
+  "time": 5.567,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 168,
+  "time": 5.567,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 168,
+  "time": 5.567,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 169,
+  "time": 5.6,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 169,
+  "time": 5.6,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 169,
+  "time": 5.6,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 169,
+  "time": 5.6,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 170,
+  "time": 5.633,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 170,
+  "time": 5.633,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 170,
+  "time": 5.633,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 170,
+  "time": 5.633,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 171,
+  "time": 5.667,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 171,
+  "time": 5.667,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 171,
+  "time": 5.667,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 171,
+  "time": 5.667,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 172,
+  "time": 5.7,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 172,
+  "time": 5.7,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 172,
+  "time": 5.7,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 172,
+  "time": 5.7,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 173,
+  "time": 5.733,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 173,
+  "time": 5.733,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 173,
+  "time": 5.733,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 173,
+  "time": 5.733,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 174,
+  "time": 5.767,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 174,
+  "time": 5.767,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 174,
+  "time": 5.767,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 174,
+  "time": 5.767,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 175,
+  "time": 5.8,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 175,
+  "time": 5.8,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 175,
+  "time": 5.8,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 175,
+  "time": 5.8,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 176,
+  "time": 5.833,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 176,
+  "time": 5.833,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 176,
+  "time": 5.833,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 176,
+  "time": 5.833,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 177,
+  "time": 5.867,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 177,
+  "time": 5.867,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 177,
+  "time": 5.867,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 177,
+  "time": 5.867,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 178,
+  "time": 5.9,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 178,
+  "time": 5.9,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 178,
+  "time": 5.9,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 178,
+  "time": 5.9,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 179,
+  "time": 5.933,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 179,
+  "time": 5.933,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 179,
+  "time": 5.933,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 179,
+  "time": 5.933,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 180,
+  "time": 5.967,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 180,
+  "time": 5.967,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 180,
+  "time": 5.967,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 180,
+  "time": 5.967,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 181,
+  "time": 6.0,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 181,
+  "time": 6.0,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 181,
+  "time": 6.0,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 181,
+  "time": 6.0,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 181,
+  "time": 6.0,
+  "part": "leo_elbowball_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 48
+ },
+ {
+  "frame": 181,
+  "time": 6.0,
+  "part": "leo_forearm_R",
+  "other": "leo_kb_base",
+  "kind": "contact",
+  "tris": 22
+ },
+ {
+  "frame": 181,
+  "time": 6.0,
+  "part": "leo_forearm_R",
+  "other": "leo_kb_keys",
+  "kind": "penetration",
+  "tris": 134
+ },
+ {
+  "frame": 182,
+  "time": 6.033,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 182,
+  "time": 6.033,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 182,
+  "time": 6.033,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 182,
+  "time": 6.033,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 182,
+  "time": 6.033,
+  "part": "leo_elbowball_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 48
+ },
+ {
+  "frame": 182,
+  "time": 6.033,
+  "part": "leo_forearm_R",
+  "other": "leo_kb_base",
+  "kind": "contact",
+  "tris": 22
+ },
+ {
+  "frame": 182,
+  "time": 6.033,
+  "part": "leo_forearm_R",
+  "other": "leo_kb_keys",
+  "kind": "penetration",
+  "tris": 134
+ },
+ {
+  "frame": 183,
+  "time": 6.067,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 183,
+  "time": 6.067,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 183,
+  "time": 6.067,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 183,
+  "time": 6.067,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 183,
+  "time": 6.067,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 184,
+  "time": 6.1,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 184,
+  "time": 6.1,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 184,
+  "time": 6.1,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 184,
+  "time": 6.1,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 184,
+  "time": 6.1,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 185,
+  "time": 6.133,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 185,
+  "time": 6.133,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 185,
+  "time": 6.133,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 185,
+  "time": 6.133,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 185,
+  "time": 6.133,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 186,
+  "time": 6.167,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 186,
+  "time": 6.167,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 186,
+  "time": 6.167,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 186,
+  "time": 6.167,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 186,
+  "time": 6.167,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 187,
+  "time": 6.2,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 187,
+  "time": 6.2,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 187,
+  "time": 6.2,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 187,
+  "time": 6.2,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 187,
+  "time": 6.2,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 188,
+  "time": 6.233,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 188,
+  "time": 6.233,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 188,
+  "time": 6.233,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 188,
+  "time": 6.233,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 188,
+  "time": 6.233,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 189,
+  "time": 6.267,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 189,
+  "time": 6.267,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 189,
+  "time": 6.267,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 189,
+  "time": 6.267,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 189,
+  "time": 6.267,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 190,
+  "time": 6.3,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 190,
+  "time": 6.3,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 190,
+  "time": 6.3,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 190,
+  "time": 6.3,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 190,
+  "time": 6.3,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 191,
+  "time": 6.333,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 191,
+  "time": 6.333,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 191,
+  "time": 6.333,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 191,
+  "time": 6.333,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 191,
+  "time": 6.333,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 192,
+  "time": 6.367,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 192,
+  "time": 6.367,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 192,
+  "time": 6.367,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 192,
+  "time": 6.367,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 192,
+  "time": 6.367,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 193,
+  "time": 6.4,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 193,
+  "time": 6.4,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 193,
+  "time": 6.4,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 193,
+  "time": 6.4,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 193,
+  "time": 6.4,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 194,
+  "time": 6.433,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 194,
+  "time": 6.433,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 194,
+  "time": 6.433,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 194,
+  "time": 6.433,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 194,
+  "time": 6.433,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 195,
+  "time": 6.467,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 195,
+  "time": 6.467,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 195,
+  "time": 6.467,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 195,
+  "time": 6.467,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 195,
+  "time": 6.467,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 196,
+  "time": 6.5,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 196,
+  "time": 6.5,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 196,
+  "time": 6.5,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 196,
+  "time": 6.5,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 196,
+  "time": 6.5,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 197,
+  "time": 6.533,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 197,
+  "time": 6.533,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 197,
+  "time": 6.533,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 197,
+  "time": 6.533,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 197,
+  "time": 6.533,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 198,
+  "time": 6.567,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 198,
+  "time": 6.567,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 198,
+  "time": 6.567,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 198,
+  "time": 6.567,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 198,
+  "time": 6.567,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 199,
+  "time": 6.6,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 199,
+  "time": 6.6,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 199,
+  "time": 6.6,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 199,
+  "time": 6.6,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 199,
+  "time": 6.6,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 200,
+  "time": 6.633,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 200,
+  "time": 6.633,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 200,
+  "time": 6.633,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 200,
+  "time": 6.633,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 200,
+  "time": 6.633,
+  "part": "leo_forearm_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 44
+ },
+ {
+  "frame": 201,
+  "time": 6.667,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 201,
+  "time": 6.667,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 201,
+  "time": 6.667,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 201,
+  "time": 6.667,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 201,
+  "time": 6.667,
+  "part": "leo_elbowball_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 48
+ },
+ {
+  "frame": 201,
+  "time": 6.667,
+  "part": "leo_forearm_R",
+  "other": "leo_kb_base",
+  "kind": "contact",
+  "tris": 22
+ },
+ {
+  "frame": 201,
+  "time": 6.667,
+  "part": "leo_forearm_R",
+  "other": "leo_kb_keys",
+  "kind": "penetration",
+  "tris": 134
+ },
+ {
+  "frame": 202,
+  "time": 6.7,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 202,
+  "time": 6.7,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 202,
+  "time": 6.7,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 202,
+  "time": 6.7,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 202,
+  "time": 6.7,
+  "part": "leo_elbowball_R",
+  "other": "leo_ms_pad",
+  "kind": "contact",
+  "tris": 48
+ },
+ {
+  "frame": 202,
+  "time": 6.7,
+  "part": "leo_forearm_R",
+  "other": "leo_kb_base",
+  "kind": "contact",
+  "tris": 22
+ },
+ {
+  "frame": 202,
+  "time": 6.7,
+  "part": "leo_forearm_R",
+  "other": "leo_kb_keys",
+  "kind": "penetration",
+  "tris": 134
+ },
+ {
+  "frame": 203,
+  "time": 6.733,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 203,
+  "time": 6.733,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 203,
+  "time": 6.733,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 203,
+  "time": 6.733,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 204,
+  "time": 6.767,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 204,
+  "time": 6.767,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 204,
+  "time": 6.767,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 204,
+  "time": 6.767,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 205,
+  "time": 6.8,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 205,
+  "time": 6.8,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 205,
+  "time": 6.8,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 205,
+  "time": 6.8,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 206,
+  "time": 6.833,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 206,
+  "time": 6.833,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 206,
+  "time": 6.833,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 206,
+  "time": 6.833,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 207,
+  "time": 6.867,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 207,
+  "time": 6.867,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 207,
+  "time": 6.867,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 207,
+  "time": 6.867,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 208,
+  "time": 6.9,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 208,
+  "time": 6.9,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 208,
+  "time": 6.9,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 208,
+  "time": 6.9,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 209,
+  "time": 6.933,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 209,
+  "time": 6.933,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 209,
+  "time": 6.933,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 209,
+  "time": 6.933,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 210,
+  "time": 6.967,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 210,
+  "time": 6.967,
+  "part": "leo_thigh_L",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 210,
+  "time": 6.967,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seat",
+  "kind": "contact",
+  "tris": 32
+ },
+ {
+  "frame": 210,
+  "time": 6.967,
+  "part": "leo_thigh_R",
+  "other": "leo_chair_seatin",
+  "kind": "contact",
+  "tris": 32
+ }
+]

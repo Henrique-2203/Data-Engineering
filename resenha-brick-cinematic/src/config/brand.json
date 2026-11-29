@@ -1,0 +1,45 @@
+{
+ "_source": "Tokens confirmed by the client (extracted from the Resenha BR platform). Logo colours sampled from the supplied reference image (assets/references/logo_reference_screenshot.jpg).",
+ "colors": {
+  "green_primary": "#3DDC97",
+  "green_logo_highlight": "#5EEAAE",
+  "green_logo_shade": "#2EC886",
+  "bg_primary": "#0B0D11",
+  "bg_secondary": "#151920",
+  "surface": "#1D222B",
+  "surface_max": "#272C37",
+  "text_primary": "#E6E8EE",
+  "text_secondary": "#9AA1AE",
+  "logo_glyph": "#121317"
+ },
+ "_notes": {
+  "green_logo_highlight": "Sampled from the light top-left of the logo disc (radial gradient). Not a platform token.",
+  "green_logo_shade": "Sampled from the darker bottom-right of the logo disc. Not a platform token.",
+  "bg_secondary": "Interpolated between bg_primary and surface_max (the client said surfaces go 'up to #272C37'). Not a confirmed token.",
+  "surface": "Interpolated, not a confirmed token.",
+  "text_secondary": "Derived from text_primary at reduced luminance. Not a confirmed token.",
+  "logo_glyph": "Sampled from the speech-bubble glyph (median RGB 18,19,23)."
+ },
+ "typography": {
+  "platform": "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif (native system font stack)",
+  "film_render_font": "Inter",
+  "film_render_font_files": [
+   "assets/fonts/Inter-Bold.otf",
+   "assets/fonts/Inter-ExtraBold.otf",
+   "assets/fonts/Inter-SemiBold.otf",
+   "assets/fonts/Inter-Medium.otf"
+  ],
+  "_why": "The platform has no custom typeface. Inter is used in the film as a fixed, deterministic stand-in for the system stack."
+ },
+ "lighting": {
+  "brand_rim_green": "#3DDC97",
+  "night_ambient": "#1A2233",
+  "dawn_warm": "#FFB37A",
+  "practical_warm": "#FFC98A",
+  "moonlight_cold": "#7F9CC8"
+ },
+ "rules": [
+  "Green is used strategically: first brick, protagonist hoodie, bridges, notification brick, highlights, subtitles accents, brand reveal.",
+  "No purple identity. No claims of performance/latency/FPS. No invented features."
+ ]
+}

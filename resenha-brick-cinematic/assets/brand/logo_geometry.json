@@ -1,0 +1,10 @@
+{
+  "_source": "Measured pixel by pixel from assets/references/logo_reference_screenshot.jpg (disc diameter 711 px), then normalised to a 1000-unit disc. Not an official vector file.",
+  "units": "disc diameter = 1000, origin top-left, y down",
+  "disc": {"cx": 500, "cy": 500, "r": 500,
+           "gradient": {"type": "linear", "angle_deg": 135, "stops": [[0.0, "#5EEAAE"], [0.5, "#3DDC97"], [1.0, "#2EC886"]]}},
+  "bubble": {"x0": 213.8, "y0": 185.7, "x1": 767.9, "y1": 666.7, "corner_r": 112.5, "color": "#121317"},
+  "tail":   {"points": [[325.0, 640.0], [520.2, 640.0], [325.0, 813.0]], "color": "#121317"},
+  "eyes":   [{"cx": 379.0, "cy": 425.5, "r": 46.0}, {"cx": 602.0, "cy": 425.5, "r": 46.0}],
+  "eye_color": "same gradient as disc"
+}
