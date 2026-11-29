@@ -1,0 +1,118 @@
+{
+  "_doc": "Reusable cast for Resenha BR campaigns. Names are working names, open to change. Colours are sRGB hex. Outfits can be swapped per episode.",
+  "leo": {
+    "role": "O protagonista", "nickname": "Léo",
+    "personality": "Friendly, nostalgic, the one who keeps the group together. Point of view of the story.",
+    "skin": "#D9A27A",
+    "hair": {"style": "swept", "color": "#3A2618"},
+    "face": {"eye": 1.05, "brow": 1.0, "mouth": 1.0, "brow_col": "#2B1B12"},
+    "default_expr": "smile",
+    "default_outfit": "hoodie",
+    "outfits": {
+      "hoodie": {
+        "torso": "#3DDC97", "torso_print": "hoodie",
+        "print_colors": {"base": "#3DDC97", "shade": "#34C686", "seam": "#249A66"},
+        "upper_arm": "#3DDC97", "forearm": "#3DDC97", "cuff": "#34C686",
+        "legs": "#1E232B", "shoes": "#E6E8EE", "soles": "#9AA1AE",
+        "accessories": [
+          {"type": "hood", "color": "#36CF8C", "strings": "#E6E8EE"},
+          {"type": "headset", "color": "#15171C", "accent": "#3DDC97", "cushion": "#2A2D34", "mic": true}
+        ]
+      },
+      "hoodie_nohs": {
+        "torso": "#3DDC97", "torso_print": "hoodie",
+        "print_colors": {"base": "#3DDC97", "shade": "#34C686", "seam": "#249A66"},
+        "upper_arm": "#3DDC97", "forearm": "#3DDC97", "cuff": "#34C686",
+        "legs": "#1E232B", "shoes": "#E6E8EE", "soles": "#9AA1AE",
+        "accessories": [{"type": "hood", "color": "#36CF8C", "strings": "#E6E8EE"}]
+      }
+    }
+  },
+  "tavinho": {
+    "role": "O engraçado", "nickname": "Tavinho",
+    "personality": "Spontaneous, exaggerated expressions, talks with his whole body.",
+    "skin": "#A86B45",
+    "hair": {"style": "curly", "color": "#22150F"},
+    "face": {"eye": 1.12, "brow": 1.25, "brow_len": 1.1, "mouth": 1.15, "brow_col": "#1A100B"},
+    "default_expr": "laugh",
+    "default_outfit": "tropical",
+    "outfits": {
+      "tropical": {
+        "torso": "#F07A3A", "torso_print": "tropical",
+        "print_colors": {"leaf": "#2F7A4A", "flower": "#FFC94A", "flower_c": "#D9452B", "collar": "#D8622A"},
+        "upper_arm": "#F07A3A", "forearm": "#A86B45",
+        "legs": "#C49A6C", "shoes": "#D9452B", "soles": "#F4E6C8",
+        "accessories": [{"type": "headset", "color": "#F4F1EA", "accent": "#F07A3A", "cushion": "#3A3A40", "mic": true, "band_r": 0.86}]
+      }
+    }
+  },
+  "rafa": {
+    "role": "O competitivo", "nickname": "Rafa",
+    "personality": "Focused, takes every match seriously, over-the-top celebrations, funny meltdowns.",
+    "skin": "#E7B48F",
+    "hair": {"style": "cap_tufts", "color": "#4A2E1C"},
+    "face": {"eye": 0.95, "brow": 1.35, "brow_len": 1.05, "mouth": 1.0, "brow_col": "#3A2416"},
+    "default_expr": "focused",
+    "default_outfit": "jersey",
+    "outfits": {
+      "jersey": {
+        "torso": "#2F6FE0", "torso_print": "jersey",
+        "print_colors": {"stripe": "#FFFFFF", "collar": "#13285C"},
+        "upper_arm": "#2F6FE0", "forearm": "#E7B48F",
+        "legs": "#1A1D24", "shoes": "#2F6FE0", "soles": "#E6E8EE",
+        "accessories": [
+          {"type": "cap", "color": "#1E4FB0", "accent": "#13285C", "backwards": true},
+          {"type": "wristband", "color": "#13285C", "sides": ["L", "R"]},
+          {"type": "headset", "color": "#1A1D24", "accent": "#2F6FE0", "cushion": "#2A2D34", "mic": true, "band_r": 0.86, "lift": 0.05}
+        ]
+      }
+    }
+  },
+  "dudu": {
+    "role": "O trabalhador", "nickname": "Dudu",
+    "personality": "Reliable, a little tired, the first one to get a 'real job'. Stands for responsibilities arriving.",
+    "skin": "#C68A5E",
+    "hair": {"style": "neat", "color": "#16110E"},
+    "face": {"eye": 0.95, "brow": 1.1, "mouth": 0.95, "brow_col": "#16110E", "stubble": true},
+    "default_expr": "smile",
+    "default_outfit": "casual",
+    "outfits": {
+      "casual": {
+        "torso": "#8E2F3C", "torso_print": "tee",
+        "print_colors": {"seam": "#6E222D"},
+        "upper_arm": "#8E2F3C", "forearm": "#C68A5E",
+        "legs": "#2E4A6B", "shoes": "#2B2F37", "soles": "#E6E8EE",
+        "accessories": [{"type": "headset", "color": "#2B2F37", "accent": "#8E2F3C", "cushion": "#1F2228", "mic": false}]
+      },
+      "office": {
+        "torso": "#4A505C", "torso_print": "office",
+        "print_colors": {"blazer": "#4A505C", "shirt": "#ECEFF3", "lapel": "#3C424D", "tie": "#1F2A44", "lanyard": "#2F6FE0"},
+        "upper_arm": "#4A505C", "forearm": "#4A505C", "cuff": "#ECEFF3",
+        "legs": "#2B2F37", "shoes": "#1A1A1D", "soles": "#3A3A40",
+        "accessories": [{"type": "watch", "color": "#2B2F37"}]
+      }
+    }
+  },
+  "biel": {
+    "role": "O universitário", "nickname": "Biel",
+    "personality": "Young, curious, always behind on readings, laughs at everything.",
+    "skin": "#F1C6A5",
+    "hair": {"style": "messy", "color": "#7A4E2D"},
+    "face": {"eye": 1.0, "brow": 0.9, "mouth": 0.95, "brow_col": "#5A3820", "freckles": true},
+    "default_expr": "grin",
+    "default_outfit": "student",
+    "outfits": {
+      "student": {
+        "torso": "#E8DCC4", "torso_print": "sweater",
+        "print_colors": {"stripe": "#B5835A", "knit": "#C9B896"},
+        "upper_arm": "#E8DCC4", "forearm": "#E8DCC4", "cuff": "#B5835A",
+        "legs": "#5C6B4A", "shoes": "#E6E8EE", "soles": "#B5835A",
+        "accessories": [
+          {"type": "glasses", "color": "#2A2420"},
+          {"type": "backpack", "color": "#8A5A3B", "accent": "#5E3D28"},
+          {"type": "headset", "color": "#E6E8EE", "accent": "#B5835A", "cushion": "#5E3D28", "mic": false, "band_r": 0.86}
+        ]
+      }
+    }
+  }
+}

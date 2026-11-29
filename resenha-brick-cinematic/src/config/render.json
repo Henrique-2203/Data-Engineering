@@ -1,0 +1,15 @@
+{
+  "resolution": [1080, 1920],
+  "engine": "CYCLES",
+  "device": "CPU",
+  "concept_samples": 160,
+  "preview_samples": 48,
+  "denoiser": "OPENIMAGEDENOISE",
+  "max_bounces": 6,
+  "view_transform": "AgX",
+  "look": "AgX - Punchy",
+  "output_colorspace_final": "Rec.709 (sRGB/BT.709 primaries, encoded with bt709 tags in ffmpeg)",
+  "seed": 1411,
+  "units": "1 Blender unit = 1 stud pitch (8 mm in real toy scale). Plate = 0.4, brick = 1.2.",
+  "instagram_safe_area_px": {"top": 220, "bottom": 420, "left": 60, "right": 120}
+}

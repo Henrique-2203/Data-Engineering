@@ -1,0 +1,3 @@
+00:00.273  cycles           | WARNING CUEW initialization failed: Error opening the library
+WROTE /home/user/Data-Engineering/resenha-brick-cinematic/renders/concepts/personagens_lineup.png
+lineup 113s

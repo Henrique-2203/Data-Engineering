@@ -1,0 +1,227 @@
+{
+ "file": "assets/audio/narration_original.mp3",
+ "duration_s": 42.031,
+ "sample_rate": 44100,
+ "channels": 1,
+ "method": "Measured from the real file with ffmpeg silencedetect (noise=-32dB, d=0.09s). Every pause boundary was matched to the script in order: 33 pauses, 16 sentences. There is no speech-recognition model in the cloud environment (the model hosts are blocked), so the words were NOT transcribed automatically. The client must confirm by ear that the recording matches the script.",
+ "film_offset_s": 1.0,
+ "_offset_note": "The narration starts 1.0 s into the film so the first-brick impact and the dark opening play before the voice (storyboard: dark, silent opening). The audio is not stretched or sped up.",
+ "phrases": [
+  {
+   "id": "p01",
+   "text": "Você lembra?",
+   "start": 0.12,
+   "end": 0.71,
+   "highlight": []
+  },
+  {
+   "id": "p02",
+   "text": "Quando a gente dizia que ia jogar só mais uma...",
+   "start": 1.45,
+   "end": 4.07,
+   "highlight": [
+    "só mais uma"
+   ]
+  },
+  {
+   "id": "p03",
+   "text": "E, quando percebia, já estava amanhecendo.",
+   "start": 5.13,
+   "end": 7.96,
+   "sub": [
+    [
+     5.13,
+     5.44,
+     "E,"
+    ],
+    [
+     5.68,
+     6.64,
+     "quando percebia,"
+    ],
+    [
+     6.88,
+     7.96,
+     "já estava amanhecendo."
+    ]
+   ],
+   "highlight": [
+    "amanhecendo"
+   ]
+  },
+  {
+   "id": "p04",
+   "text": "As risadas.",
+   "start": 8.61,
+   "end": 9.57,
+   "highlight": [
+    "risadas"
+   ]
+  },
+  {
+   "id": "p05",
+   "text": "As partidas impossíveis.",
+   "start": 9.82,
+   "end": 11.31,
+   "highlight": [
+    "impossíveis"
+   ]
+  },
+  {
+   "id": "p06",
+   "text": "As conversas que não faziam o menor sentido.",
+   "start": 11.58,
+   "end": 14.02,
+   "highlight": [
+    "sentido"
+   ]
+  },
+  {
+   "id": "p07",
+   "text": "Mas aí... a vida aconteceu.",
+   "start": 14.49,
+   "end": 16.56,
+   "sub": [
+    [
+     14.49,
+     15.23,
+     "Mas aí..."
+    ],
+    [
+     15.58,
+     16.56,
+     "a vida aconteceu."
+    ]
+   ],
+   "highlight": []
+  },
+  {
+   "id": "p08",
+   "text": "Trabalho, faculdade, responsabilidades.",
+   "start": 17.05,
+   "end": 20.09,
+   "sub": [
+    [
+     17.05,
+     17.76,
+     "Trabalho,"
+    ],
+    [
+     17.92,
+     18.69,
+     "faculdade,"
+    ],
+    [
+     18.88,
+     20.09,
+     "responsabilidades."
+    ]
+   ],
+   "highlight": []
+  },
+  {
+   "id": "p09",
+   "text": "E aquele ‘amanhã a gente joga’ foi ficando cada vez mais distante.",
+   "start": 20.47,
+   "end": 24.8,
+   "highlight": [
+    "amanhã a gente joga"
+   ]
+  },
+  {
+   "id": "p10",
+   "text": "Mas talvez tudo o que faltava fosse uma mensagem.",
+   "start": 25.39,
+   "end": 28.37,
+   "highlight": [
+    "mensagem"
+   ]
+  },
+  {
+   "id": "p11",
+   "text": "‘Ô, sumido... bora uma resenha?’",
+   "start": 28.88,
+   "end": 31.05,
+   "sub": [
+    [
+     28.88,
+     29.61,
+     "Ô, sumido..."
+    ],
+    [
+     29.96,
+     31.05,
+     "bora uma resenha?"
+    ]
+   ],
+   "highlight": [
+    "bora uma resenha?"
+   ]
+  },
+  {
+   "id": "p12",
+   "text": "Porque algumas coisas nunca mudam.",
+   "start": 31.46,
+   "end": 33.49,
+   "highlight": [
+    "nunca mudam"
+   ]
+  },
+  {
+   "id": "p13",
+   "text": "O jogo é a desculpa.",
+   "start": 33.93,
+   "end": 35.42,
+   "highlight": [
+    "desculpa"
+   ]
+  },
+  {
+   "id": "p14",
+   "text": "A resenha é o motivo.",
+   "start": 35.75,
+   "end": 37.3,
+   "highlight": [
+    "motivo"
+   ]
+  },
+  {
+   "id": "p15",
+   "text": "Resenha BR.",
+   "start": 37.7,
+   "end": 38.71,
+   "highlight": [
+    "Resenha BR"
+   ]
+  },
+  {
+   "id": "p16",
+   "text": "Sua tropa. Seu lugar. Suas histórias.",
+   "start": 38.97,
+   "end": 41.88,
+   "sub": [
+    [
+     38.97,
+     39.76,
+     "Sua tropa."
+    ],
+    [
+     39.92,
+     40.61,
+     "Seu lugar."
+    ],
+    [
+     40.81,
+     41.88,
+     "Suas histórias."
+    ]
+   ],
+   "highlight": [
+    "tropa",
+    "lugar",
+    "histórias"
+   ]
+  }
+ ],
+ "_highlight_rule": "Brand green #3DDC97 marks only warm, connection-related words. The \"distance\" lines (p07-p08) stay neutral."
+}

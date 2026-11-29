@@ -1,0 +1,15 @@
+{
+  "_note": "Film time = narration time + film_offset_s (1.0). End card holds 5 s after the last word for reading time. Total = 1.0 + 42.03 + ~4.0 = 47.0 s.",
+  "fps": 30,
+  "stop_motion_pose_rate": 12,
+  "duration_s": 47.0,
+  "scenes": [
+    {"id": "S01", "title": "A primeira peça",            "start": 0.0,  "end": 6.0,  "phrases": ["p01","p02"]},
+    {"id": "S02", "title": "As melhores madrugadas",     "start": 6.0,  "end": 15.3, "phrases": ["p03","p04","p05","p06"]},
+    {"id": "S03", "title": "A vida aconteceu",           "start": 15.3, "end": 26.1, "phrases": ["p07","p08","p09"]},
+    {"id": "S04", "title": "Uma simples mensagem",       "start": 26.1, "end": 32.3, "phrases": ["p10","p11"]},
+    {"id": "S05", "title": "Reconstruindo a amizade",    "start": 32.3, "end": 36.6, "phrases": ["p12","p13"]},
+    {"id": "S06", "title": "A resenha é o motivo",       "start": 36.6, "end": 47.0, "phrases": ["p14","p15","p16"], "end_card": ["Sua tropa. Seu lugar. Suas histórias.", "Manda pra tropa.", "resenha-br.com.br"]}
+  ],
+  "_timing_change": "The storyboard put S03 at 13-22 s and S05 at 29-38 s. The real recording runs longer in S03/S04 (until 32.0 s film time), so S05 gets about 4.3 s. That is tight for the 'biggest visual moment'. Proposal: start the bridge rebuild under p11 ('bora uma resenha?') so it spans about 6 s."
+}
