@@ -10,3 +10,6 @@ concept_02_conectados 63s
 00:00.290  cycles           | WARNING CUEW initialization failed: Error opening the library
 WROTE /home/user/Data-Engineering/resenha-brick-cinematic/renders/concepts/concept_03_vida_aconteceu.png
 concept_03_vida 77s
+00:00.275  cycles           | WARNING CUEW initialization failed: Error opening the library
+WROTE /home/user/Data-Engineering/resenha-brick-cinematic/renders/concepts/concept_04_protagonista_sozinho.png
+concept_04_sozinho 87s
