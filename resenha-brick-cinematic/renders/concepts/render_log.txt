@@ -1,3 +1,6 @@
 00:00.273  cycles           | WARNING CUEW initialization failed: Error opening the library
 WROTE /home/user/Data-Engineering/resenha-brick-cinematic/renders/concepts/personagens_lineup.png
 lineup 113s
+00:00.290  cycles           | WARNING CUEW initialization failed: Error opening the library
+WROTE /home/user/Data-Engineering/resenha-brick-cinematic/renders/concepts/concept_01_protagonista_quarto.png
+concept_01_quarto 168s
