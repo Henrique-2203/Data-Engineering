@@ -51,4 +51,4 @@ Ver `renders/concepts/render_log.txt` (tempo real de cada frame conceitual em 10
 | 05 Reconstrução | 73 s |
 | 06 Assinatura | 54 s |
 
-Média de ~110 s por quadro em 1080×1920. O filme (~1.410 quadros a 30 fps) levaria **~43 h** com essa qualidade neste ambiente. Com 32 amostras e mais denoise, a estimativa cai para ~12–15 h (a validar na prévia da Fase 04).
+Média de ~100 s por quadro em 1080×1920, incluindo a montagem da cena. O filme (~1.410 quadros a 30 fps) levaria **~40 h** com essa qualidade neste ambiente. Com 32 amostras e mais denoise, a estimativa cai para ~12–15 h (a validar na prévia da Fase 04).
