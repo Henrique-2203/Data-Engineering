@@ -38,3 +38,17 @@ Ver `renders/concepts/render_log.txt` (tempo real de cada frame conceitual em 10
 1. 30 fps (não 60), com amostragem menor e denoise por quadro, mais cenas simplificadas fora de foco;
 2. renderizar em máquina com GPU (o mesmo projeto roda em qualquer Blender ≥ 5.0 com `--python`);
 3. renderização distribuída em várias sessões/containers por cena.
+
+### Tempos medidos (versões finais da Fase 03, 128 amostras adaptativas + OIDN, CPU 4 núcleos)
+
+| Frame | Tempo total (montagem da cena + render) |
+|---|---|
+| Lineup 1920×1080 | 110 s |
+| 01 Quarto | 182 s |
+| 02 Conectados | 62 s |
+| 03 Vida aconteceu | 77 s |
+| 04 Sozinho | ~165 s |
+| 05 Reconstrução | 73 s |
+| 06 Assinatura | 54 s |
+
+Média de ~110 s por quadro em 1080×1920. O filme (~1.410 quadros a 30 fps) levaria **~43 h** com essa qualidade neste ambiente. Com 32 amostras e mais denoise, a estimativa cai para ~12–15 h (a validar na prévia da Fase 04).
