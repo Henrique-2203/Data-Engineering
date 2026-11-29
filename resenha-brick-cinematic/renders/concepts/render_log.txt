@@ -4,3 +4,6 @@ lineup 113s
 00:00.290  cycles           | WARNING CUEW initialization failed: Error opening the library
 WROTE /home/user/Data-Engineering/resenha-brick-cinematic/renders/concepts/concept_01_protagonista_quarto.png
 concept_01_quarto 168s
+00:00.296  cycles           | WARNING CUEW initialization failed: Error opening the library
+WROTE /home/user/Data-Engineering/resenha-brick-cinematic/renders/concepts/concept_02_amigos_conectados.png
+concept_02_conectados 63s
