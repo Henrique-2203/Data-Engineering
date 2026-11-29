@@ -197,7 +197,7 @@ def _personality(key, root, variant, lights_on, r, info):
         if led:
             P.led_strip(f'{key}_led_shelf', root, (3.6, 5.85, 5.5), 5.6, col='#3DDC97', strength=2.2)
             P.led_strip(f'{key}_led_desk', root, (-6.9, 1.5, z + 2.55), 7.6, col='#3DDC97', strength=1.6, axis='Y')
-        P.headset_stand(f'{key}_hsstand', root, (-6.1, -1.3, z + 2.6))
+        P.headset_stand(f'{key}_hsstand', root, (-4.75, -0.25, z + 2.6))
     elif key == 'tavinho':   # fun, colourful, a bit messy
         P.pizza_box(f'{key}_pizza', root, (3.2, -3.6, z), 18)
         P.clothes(f'{key}_shirt', root, (5.0, 0.6, z), '#2F6FE0', 25)

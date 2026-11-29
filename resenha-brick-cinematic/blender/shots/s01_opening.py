@@ -20,8 +20,8 @@ from rbc.core import set_collection, collection, new_obj, empty
 from rbc.bricks import brick_mesh, torus_mesh
 
 DURATION = 7.0
-IMPACT = Vector((1.5, -4.6, 0.0))           # on the bare baseplate (top of plate z = 0)
-STAND = Vector((-4.8, -1.6, 0.4 + 2.6))     # headset stand on the desk
+IMPACT = Vector((4.6, -3.4, 0.0))           # on the bare baseplate (top of plate z = 0)
+STAND = Vector((-4.75, -0.25, 0.4 + 2.6))   # headset stand on the desk, on Léo's right-hand side
 START = Vector((-3.3, -1.1, 0.4))           # where Léo assembles
 SEAT = Vector((-3.2, 1.5, 0.4))
 SUBTITLES = ['p01', 'p02']
@@ -129,7 +129,9 @@ def build(profile):
     rim = W.area('rimG', (4, 8, 9), (-3, 1.5, 4.8), 4, 2400, '#3DDC97')
     fill = W.area('fill', (10, -5, 4), (-2, 1, 3), 8, 1400, '#9FB4D8')
     top = W.area('top', (0, 0, 16), (0, 0, 0), 10, 2000, '#C9D6F0')
-    brick_rim = W.area('brickRim', (4, -1, 6), tuple(IMPACT), 3, 900, '#3DDC97')
+    brick_rim = W.area('brickRim', tuple(root.matrix_world @ (IMPACT + Vector((-2.5, 3.0, 7.0)))), tuple(root.matrix_world @ IMPACT), 3, 900, '#3DDC97')
+    brick_top = W.area('brickTop', tuple(root.matrix_world @ (IMPACT + Vector((1.0, -2.0, 14.0)))), tuple(root.matrix_world @ IMPACT), 2.5, 650, '#E6E8EE')
+    A.key_value(brick_top.data, 'energy', [(0.0, 650), (1.2, 650), (2.4, 0.0)])
     for lt, full, t_on in [(key, 6000, 2.4), (rim, 2400, 2.0), (fill, 1400, 2.6), (top, 2000, 2.6)]:
         A.key_value(lt.data, 'energy', [(0.0, full * 0.03), (1.0, full * 0.06), (t_on, full)])
     A.key_value(brick_rim.data, 'energy', [(0.0, 900), (1.6, 900), (2.6, 150)])
@@ -251,8 +253,8 @@ def build(profile):
     cam.data.dof.focus_object = tgt
     I = IMPACT
     A.camera_path(cam, tgt, [
-        (0.00, W_(I + Vector((1.6, -3.4, 5.6))), W_(I + Vector((0, 0, 8.2))), 50),     # macro: brick high in the dark
-        (0.80, W_(I + Vector((1.9, -3.0, 1.1))), W_(I + Vector((0, 0, 0.6))), 50),     # follows it down
+        (0.00, W_(I + Vector((1.5, -3.2, 11.0))), W_(I + Vector((0, 0, 8.2))), 50),    # macro, above the brick: studs read
+        (0.80, W_(I + Vector((1.8, -3.0, 2.6))), W_(I + Vector((0, 0, 0.6))), 50),     # rides down with it
         (1.05, W_(I + Vector((2.2, -3.6, 1.5))), W_(I + Vector((-0.3, 0.6, 0.5))), 46),
         (2.60, W_((4.0, -15.0, 8.6)), W_((-1.4, 0.6, 3.4)), 30),                         # dolly out + crane up: the room appears
         (3.60, W_((1.2, -12.6, 7.4)), W_((-3.0, -0.6, 4.2)), 32),                        # slow arc toward Léo
@@ -260,5 +262,12 @@ def build(profile):
         (7.00, W_((-6.6, -3.0, 5.7)), W_((-3.0, 1.5, 4.55)), 30),                        # push in to his face (monitor POV)
     ])
     # depth of field opens up as we leave the macro shot (toy-scale f-numbers, see world.camera)
-    A.key_value(cam.data.dof, 'aperture_fstop', [(0.0, 4.0 * 0.008), (1.2, 4.0 * 0.008), (2.6, 9.0 * 0.008), (7.0, 8.0 * 0.008)])
+    # macro phase: focus rides on the falling brick, frame by frame (no focus drift)
+    for f in range(1, A.frame(1.2) + 1):
+        s.frame_set(f)
+        tgt.location = brick.matrix_world.translation + Vector((0, 0, 0.6))
+        tgt.keyframe_insert('location', frame=f)
+    A.set_interp(tgt, 'BEZIER')
+    # depth of field opens up as we leave the macro shot (toy-scale f-numbers, see world.camera)
+    A.key_value(cam.data.dof, 'aperture_fstop', [(0.0, 20.0 * 0.008), (1.2, 20.0 * 0.008), (2.6, 12.0 * 0.008), (7.0, 9.0 * 0.008)])
     return dict(events=events, duration=DURATION, subtitles=SUBTITLES)

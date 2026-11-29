@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.join(ROOT, 'blender', 'scenes')); sys.path.insert(0, 
 from PIL import Image
 import overlay, sfx
 ap = argparse.ArgumentParser(); ap.add_argument('shotdir'); ap.add_argument('--out', default=None); ap.add_argument('--no-subs', action='store_true')
+ap.add_argument('--stills', action='store_true', help='only composite subtitles onto the rendered frames (no video)')
 a = ap.parse_args()
 meta = json.load(open(os.path.join(a.shotdir, 'shot.json')))
 NARR = overlay.NARR
@@ -34,6 +35,8 @@ for fn in frames:
     if W != 1080:
         big = big.resize((W, H), Image.LANCZOS)   # deliver at the profile's resolution
     big.convert('RGB').save(os.path.join(comp, fn))
+if a.stills:
+    print('STILLS', comp); sys.exit(0)
 # audio: SFX layer + narration layer
 dur = len(frames) / fps
 sfx_wav = os.path.join(a.shotdir, 'sfx.wav')
@@ -43,7 +46,7 @@ out = a.out or os.path.join(a.shotdir, f"{meta['shot']}_{meta['profile']}.mp4")
 cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(fps), '-i', os.path.join(comp, 'frame_%04d.png'),
        '-i', sfx_wav, '-i', narr,
        '-filter_complex', f"[2:a]adelay={int(off*1000)}|{int(off*1000)},aresample=48000,pan=stereo|c0=c0|c1=c0,volume=1.0[vo];"
-                          f"[1:a]volume=0.9[fx];[vo][fx]amix=inputs=2:duration=first:normalize=0,atrim=0:{dur:.3f}[aud]",
+                          f"[1:a]volume=0.9[fx];[vo][fx]amix=inputs=2:duration=first:normalize=0,atrim=0:{dur:.3f},loudnorm=I=-14:TP=-1.5:LRA=11[aud]",
        '-map', '0:v', '-map', '[aud]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p',
        '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709',
        '-vf', 'scale=in_range=full:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709',

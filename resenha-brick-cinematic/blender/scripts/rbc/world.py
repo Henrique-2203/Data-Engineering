@@ -10,6 +10,7 @@ def setup_render(samples=None, res=None, pct=100, motion_blur=False):
     s.render.engine = 'CYCLES'
     c = s.cycles
     c.device = 'CPU'
+    _maybe_gpu(c)
     c.samples = samples or RENDER['concept_samples']
     c.use_adaptive_sampling = True
     c.adaptive_threshold = 0.015
@@ -40,6 +41,29 @@ def setup_render(samples=None, res=None, pct=100, motion_blur=False):
     vs.exposure = 0.0
     s.render.threads_mode = 'AUTO'
     return s
+
+
+def _maybe_gpu(c):
+    """RBC_DEVICE=HIP|CUDA|OPTIX|ONEAPI|METAL switches Cycles to the GPU (e.g. Windows + AMD Radeon RX 6600: HIP).
+    Falls back to CPU, with a message, if no device of that type is found."""
+    import os
+    dev = os.environ.get('RBC_DEVICE', '').upper()
+    if not dev or dev == 'CPU':
+        return
+    try:
+        prefs = bpy.context.preferences.addons['cycles'].preferences
+        prefs.compute_device_type = dev
+        prefs.refresh_devices() if hasattr(prefs, 'refresh_devices') else prefs.get_devices()
+        found = [d for d in prefs.devices if d.type == dev]
+        for d in prefs.devices:
+            d.use = d.type == dev
+        if found:
+            c.device = 'GPU'
+            print('RBC: rendering on', dev, [d.name for d in found])
+        else:
+            print('RBC: no', dev, 'device found, staying on CPU')
+    except Exception as e:
+        print('RBC: GPU setup failed, staying on CPU:', e)
 
 
 def world(hexcol='#0B0D11', strength=1.0):

@@ -35,6 +35,10 @@ def brand(key):
 
 def reset_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    # data-blocks are gone after a reset: drop the Python-side caches too (several builds per process)
+    _MESH_CACHE.clear()
+    from . import materials
+    materials._MATS.clear()
     s = bpy.context.scene
     s.unit_settings.system = 'NONE'
     return s
