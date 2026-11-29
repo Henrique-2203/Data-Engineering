@@ -141,7 +141,7 @@ def _furnish(key, root, st, variant, lights_on, screen, r, info, extra):
         P.mouse(f'{key}_ms', root, (-4.6, 3.3, z + 2.6 + 0.02))
         P.pc_tower(f'{key}_pc', root, (-5.6, -4.1, z), 90, glow=st['case_glow'], on=on)
         P.desk_lamp(f'{key}_lamp', root, (-6.3, 4.4, z + 2.6), -90, light=lights_on, power=60)
-        P.soda(f'{key}_soda', root, (-6.0, -2.4, z + 2.6), r.choice(['#C8553D', '#2F6FE0', '#F2B134']))
+        P.soda(f'{key}_soda', root, (-5.0, 5.0, z + 2.6), r.choice(['#C8553D', '#2F6FE0', '#F2B134']))
         P.controller(f'{key}_pad', root, (-4.8, -1.3, z + 2.6 + 0.02), 70)
         info['chair'] = P.chair(f'{key}_chair', root, (-3.2, 1.5, z), -90, *st['chair'])
         P.poster(f'{key}_poster', root, (-7.0, -2.5, 4.6), T.poster(os.path.join(CACHE, f'poster_{st["poster"]}.png'), st['poster']), 90, 1.9, 2.6)

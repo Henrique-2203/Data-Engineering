@@ -20,8 +20,9 @@ r = random.Random(11)
 for i in range(140):
     t = r.random() ** 0.7
     ang = r.uniform(0, 2 * math.pi)
-    rad = 7.5 + (1 - t) * 28
-    p = LC + Vector((math.cos(ang) * rad, math.sin(ang) * rad * 0.5 + 3, math.sin(ang * 2) * 2 - (1 - t) * 12))
+    # bricks stay outside the disc (radius 10.5) and slightly behind its face: the symbol is never covered
+    rad = 12.5 + (1 - t) * 26
+    p = LC + Vector((math.cos(ang) * rad, 3.5 + r.uniform(0, 4), math.sin(ang) * rad * 0.55 - (1 - t) * 6))
     mat = M.glow_plastic('#3DDC97', 2.5 + 4 * t, name=f'conv{int(t * 4)}') if r.random() < 0.35 else M.plastic(r.choice(['#3DDC97', '#34C686', '#48E2A0']), 0.26)
     new_obj(f'conv{i}', brick_mesh(r.choice([1, 2, 2, 4]), r.choice([1, 2]), r.choice([1, 3])), mat, tuple(p),
             (r.uniform(0, 360), r.uniform(0, 360), r.uniform(0, 360)))

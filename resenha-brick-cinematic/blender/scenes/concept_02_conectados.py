@@ -10,7 +10,7 @@ P.big_clock('bigclock', None, tuple(CENTER + Vector((0, 6, 19))), hour=5.7, size
 dawn_glow(1.0)
 universe_lights('dawn')
 CAM = Vector((6, -70, 24))
-W.camera(loc=tuple(CAM), target=(0, 2, 7.0), lens=29, fstop=11, focus=40)
+W.camera(loc=tuple(CAM), target=(0, 2, 4.5), lens=29, fstop=11, focus=40)
 bpy.context.scene.view_settings.exposure = 0.8
 void_bricks(120, center=tuple(CENTER), spread=(110, 120, 80), min_dist=45, seed=21)
 W.dust(200, ((-40, 40), (-30, 40), (-40, 40)), strength=1.0, size=0.06)

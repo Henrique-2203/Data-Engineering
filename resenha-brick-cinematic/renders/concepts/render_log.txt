@@ -16,3 +16,6 @@ concept_04_sozinho 87s
 00:00.282  cycles           | WARNING CUEW initialization failed: Error opening the library
 WROTE /home/user/Data-Engineering/resenha-brick-cinematic/renders/concepts/concept_05_reconstrucao_pontes.png
 concept_05_reconstrucao 73s
+00:00.280  cycles           | WARNING CUEW initialization failed: Error opening the library
+WROTE /home/user/Data-Engineering/resenha-brick-cinematic/renders/concepts/concept_06_composicao_final.png
+concept_06_assinatura 55s
