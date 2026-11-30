@@ -4,10 +4,11 @@ Initial sparse frames validated on RX 6600. Photography revision needs a second 
 """
 import os, sys, math, random
 import bpy
+from PIL import Image, ImageDraw
 from mathutils import Vector
 from rbc import core, world as W, materials as M, anim as A, bridges as B, textures as T
-from rbc.core import collection, set_collection, empty
-from rbc.bricks import rbox
+from rbc.core import collection, set_collection, empty, new_obj
+from rbc.bricks import cylinder_mesh, rbox
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scenes'))
 import universe as U
 import life_sets
@@ -46,6 +47,39 @@ def close(info, key, name, t0, t1, start=(-5.8,-5.2,6.0), end=(-6.5,-3.4,5.7), t
 def horizon(strength=.8):
     # No visible solar sphere. Warm large halo behind the set.
     U.dawn_glow(strength,sun=False)
+
+def starry_space(world):
+    tree = world.node_tree
+    sky = tree.nodes[world['bg_node']]
+    stars = tree.nodes.new('ShaderNodeTexVoronoi')
+    stars.inputs['Scale'].default_value = 220
+    direction = next(node for node in tree.nodes if node.type == 'TEX_COORD')
+    tree.links.new(direction.outputs['Normal'], stars.inputs['Vector'])
+    palette = tree.nodes.new('ShaderNodeValToRGB')
+    palette.color_ramp.elements[0].position = .07
+    palette.color_ramp.elements[0].color = (.44,.62,1,1)
+    palette.color_ramp.elements[1].position = .16
+    palette.color_ramp.elements[1].color = (.002,.003,.011,1)
+    tree.links.new(stars.outputs['Distance'], palette.inputs[0])
+    backdrop = tree.nodes.new('ShaderNodeBackground')
+    tree.links.new(palette.outputs['Color'], backdrop.inputs['Color'])
+    rays = tree.nodes.new('ShaderNodeLightPath')
+    mix = tree.nodes.new('ShaderNodeMixShader')
+    tree.links.new(rays.outputs['Is Camera Ray'], mix.inputs[0])
+    tree.links.new(sky.outputs[0], mix.inputs[1])
+    tree.links.new(backdrop.outputs[0], mix.inputs[2])
+    output = next(node for node in tree.nodes if node.type == 'OUTPUT_WORLD')
+    tree.links.new(mix.outputs[0], output.inputs['Surface'])
+
+
+def isolated_set(build_set, start, end):
+    existing = set(bpy.data.objects)
+    build_set(start,end)
+    # These interiors share the Blender scene, but only exist during their own cuts.
+    for obj in set(bpy.data.objects) - existing:
+        A.key_value(obj, 'hide_render',
+                    [(0,True),(start,obj.hide_render),(end,True)], interp='CONSTANT')
+
 
 def remove_headset(char):
     hs=char.parts.get('headset')
@@ -166,30 +200,65 @@ def send_message(info, ch, start):
     p.add(start, ['sit','slump'], expr='sad')
     p.add(27.4, ['sit','slump'], {'head': (23,0,10)})
     p.add(28.5, ['sit'], hold, expr='focused')
-    p.add(29.35, ['sit'], {**hold, 'shoulder_R':(-62,-38,0), 'elbow_R':(-72,0,0)})
-    p.add(29.63, ['sit'], {**hold, 'shoulder_R':(-72,-51,0), 'elbow_R':(-70,0,0)})
+    p.add(29.45, ['sit'], hold)
+    p.add(29.63, ['sit'], {**hold, 'wrist_L':(34,0,6)})
     p.add(30.24, ['sit'], hold, expr='grin')
     p.bake(32.3)
 
+    # The desk accessory sits on the original phone sightline.
+    root = info['islands']['leo']['root']
+    for obj in root.children_recursive:
+        if obj.name.startswith('leo_hsstand'):
+            obj.hide_render = True
+
     set_collection(collection('Signal'))
-    phone = empty('phone grip', (0,-.04,-.09), (180,0,0), parent=ch.j['wrist_L'])
-    rbox('phone body', (.61,.11,1.08), M.plastic('#141B25'), (0,0,-.12),
-         parent=phone, base=False)
-    glass = rbox('phone display', (.52,.018,.96), M.emissive('#233A56', 1.6),
-                 (0,.065,-.12), parent=phone, base=False)
-    rbox('message bubble', (.35,.023,.20), M.emissive('#D5E9FF', 1.8),
-         (-.02,.076,.03), parent=phone, base=False)
-    send = rbox('send button', (.15,.024,.13), M.emissive('#3DDC97', 2),
-                (.15,.08,-.43), parent=phone, base=False)
-    A.key_value(send, 'scale', [(29.50,(1,1,1)), (29.63,(.68,1,.68)),
-                               (29.78,(1,1,1))])
-    for part in phone.children:
-        A.key_value(part, 'hide_render', [(start, True), (27.48, False)], interp='CONSTANT')
+    # The claw wraps around a side pin. The handset sits beyond the claw,
+    # with its display tilted towards Léo and the camera.
+    phone = empty('phone grip', (0,0,-.25), (180,0,0), parent=ch.j['wrist_L'])
+    shell = M.plastic('#141B25')
+    pin = cylinder_mesh(.079,.079,.37,axis='X',base=False)
+    new_obj('phone side pin',pin,shell,parent=phone)
+    rbox('phone body', (.66,.11,1.13), shell, (.51,0,0), parent=phone, base=False)
+    w,h = .58,1.02
+    mesh = bpy.data.meshes.new('group chat display')
+    mesh.from_pydata([(.51+w/2,.058,-h/2),(.51-w/2,.058,-h/2),
+                      (.51-w/2,.058,h/2),(.51+w/2,.058,h/2)], [], [(0,1,2,3)])
+    uv = mesh.uv_layers.new()
+    for loop, coord in zip(uv.data,[(0,0),(1,0),(1,1),(0,1)]):
+        loop.uv = coord
+    glass = new_obj('Tropa group chat',mesh,loc=(0,0,0),parent=phone)
+    for sent in (False,True):
+        image = Image.new('RGB',(420,740),'#101B28')
+        draw = ImageDraw.Draw(image)
+        title = T._font(T.FONT_B,45)
+        body = T._font(T.FONT_M,32)
+        draw.rectangle((0,0,420,108),fill='#233C49')
+        draw.text((24,29),'Grupo da Tropa',font=title,fill='#F2F6F2')
+        draw.text((28,142),'Faz tempo, hein?',font=body,fill='#C7D9DA')
+        box = (48,400,398,552) if sent else (18,558,402,700)
+        draw.rounded_rectangle(box,radius=24,fill='#225747' if sent else '#253746')
+        draw.multiline_text((box[0]+18,box[1]+20),'Bora uma resenha\nhoje, tropa?',font=body,fill='#FFFFFF',spacing=8)
+        draw.text((box[2]-90,box[3]-43),'Enviada' if sent else 'Enviar',
+                  font=T._font(T.FONT_B,20),fill='#62E9AA')
+        path = os.path.join(core.CACHE,'group_sent.png' if sent else 'group_draft.png')
+        image.save(path)
+        material = M.screen(path,1.25)
+        if not sent:
+            glass.data.materials.append(material)
+            continue
+        sent_screen = new_obj('sent group message',mesh.copy(),material,parent=phone)
+        sent_screen.location = glass.location
+    for part in (obj for obj in phone.children if obj != sent_screen):
+        visibility = [(start,True),(27.48,False)]
+        if part == glass:
+            visibility.append((29.63,True))
+        A.key_value(part,'hide_render',visibility,interp='CONSTANT')
+    A.key_value(sent_screen,'hide_render',[(start,True),(29.63,False)],interp='CONSTANT')
     bpy.context.scene.frame_set(A.frame(29.63))
-    source = glass.matrix_world.translation.copy()
-    pos = source + Vector((-1.35,-1.95,2.2))
-    W.area('phone close fill', pos+Vector((0,0,2)), source, 2, 110, '#AECEFA')
-    cam('send tap', [(28.5,pos,source,46), (29.7,pos,source,49)], fstop=14)
+    source = phone.matrix_world @ Vector((.51,.06,0))
+    pos = source + Vector((-1.2,-1.6,2.25))
+    W.area('phone close fill',pos+Vector((0,0,2)),source,2,110,'#AECEFA')
+    cam('group chat',[(28.5,pos,source,47),(30.15,pos,source,49)],fstop=15)
 
     tile = empty('envelope tile', source)
     rbox('envelope plate', (1.75,.24,1.09), M.glow_plastic('#B9FFDD', 2.4),
@@ -199,14 +268,14 @@ def send_message(info, ch, start):
         rbox('embossed flap', (1.0,.055,.09), ink, (.39*side,-.136,.16),
              (0,-25*side,0), parent=tile, base=False)
     for part in tile.children:
-        A.key_value(part, 'hide_render', [(start,True), (29.70,False)], interp='CONSTANT')
+        A.key_value(part, 'hide_render', [(start,True), (30.15,False)], interp='CONSTANT')
     dest = info['pos']['dudu'] + Vector((0,0,5.2))
     lift = source + Vector((2,-1,5))
-    A.key_value(tile, 'location', [(29.70,source), (30.25,lift), (32.25,dest)])
-    A.key_value(tile, 'rotation_euler', [(29.70,(0,0,0)), (32.25,(.15,-.17,.28))])
+    A.key_value(tile, 'location', [(30.15,source), (30.55,lift), (32.25,dest)])
+    A.key_value(tile, 'rotation_euler', [(30.15,(0,0,0)), (32.25,(.15,-.17,.28))])
     offset = Vector((1,-8,3))
-    cam('envelope flight', [(29.70,source+offset,source,35),
-                            (30.25,lift+offset,lift,35),
+    cam('envelope flight', [(30.15,source+offset,source,35),
+                            (30.55,lift+offset,lift,35),
                             (32.25,dest+offset,dest,35)], fstop=16)
 
 
@@ -222,7 +291,9 @@ def build(profile):
     s.render.fps=30;s.cycles.max_bounces=profile.get('max_bounces',6)
     s.render.use_persistent_data=profile.get('persistent_data',True)
     s.frame_start=A.frame(a);s.frame_end=A.frame(b)-1
-    W.world_gradient('#0B0D11','#121821','#0E2A1F',1.0,.55)
+    world = W.world_gradient('#0B0D11','#121821','#0E2A1F',1.0,.55)
+    if sid == 'S03':
+        starry_space(world)
     W.compositor(bloom=.30,threshold=1.6,vignette=.22)
     events=[]
     if sid=='S02':
@@ -230,7 +301,7 @@ def build(profile):
         U.universe_lights('night');horizon(.8)
         dawn(info, a, 9.55)
         close(info,'tavinho','laugh',9.55,10.80,start=(-5.5,-4.8,5.8),end=(-6.4,-3.2,5.8),lens=34)
-        close(info,'rafa','game',10.80,12.55,start=(-5.5,-5.3,6.1),end=(-6.3,-3.8,5.6),lens=34)
+        close(info,'rafa','game',10.80,12.55,start=(-4.55,-4.1,5.7),end=(-4.25,-3.7,5.58),lens=34)
         close(info,'biel','conversation',12.55,b,start=(-6.2,-4.1,5.8),end=(-6.3,-3.4,5.6))
         for k,ch in info['chars'].items():
             if k == 'leo':
@@ -248,10 +319,10 @@ def build(profile):
                      actions={k:(['sit','slump'],'tired',{}) for k in CAST})
         U.universe_lights('day')
         wide('life',a,18.05,start=(0,-132,104),end=(8,-125,94))
-        life_sets.office(18.05,18.92)
+        isolated_set(life_sets.office,18.05,18.92)
         cam('work', [(18.05,(4.7,232.4,6.85),(-.6,240.2,3.55),28),
                      (18.92,(4.35,232.8,6.65),(-.5,240.1,3.5),28)], fstop=21)
-        life_sets.lecture_hall(18.92,21.3)
+        isolated_set(life_sets.lecture_hall,18.92,21.3)
         cam('faculty', [(18.92,(1.8,485.5,10.7),(0,468,3.35),27),
                         (21.3,(1.15,485.15,10.6),(0,467.6,3.5),27)], fstop=24)
         bridge_close(info,U.RING[0],'bridge fracture',21.3,24.2)

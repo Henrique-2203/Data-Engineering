@@ -14,26 +14,29 @@ RANGES = [('S01',1,180),('S02',181,459),('S03',460,783),
           ('S04',784,969),('S05',970,1098),('S06',1099,1191)]
 FPS=30
 TOTAL=1410
-SIZE=(360,640)
 
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('run',type=Path)
     ap.add_argument('--validate-only', action='store_true')
+    ap.add_argument('--profile', choices=('film_draft','final'), default='film_draft')
+    ap.add_argument('--narration', type=Path, help='UTF-8 narration JSON with file, film_offset_s and phrases')
     a=ap.parse_args()
+    settings = json.loads((ROOT/'src/config/render.json').read_text(encoding='utf-8'))
+    size = tuple(settings['profiles'][a.profile]['resolution'])
     run=a.run.resolve()
     comp=run/'comp'
     comp.mkdir(parents=True,exist_ok=True)
-    narr=overlay.NARR
-    off=narr['film_offset_s']
-    voice=ROOT/narr['file']
+    narr = json.loads(a.narration.read_text(encoding='utf-8')) if a.narration else overlay.NARR
+    off = narr['film_offset_s']
+    voice = (a.narration.resolve().parent if a.narration else ROOT)/narr['file']
     if not voice.is_file():
         raise FileNotFoundError(voice)
     events=[]
     for sid,start,end in RANGES:
         folder=run/sid
         meta=json.loads((folder/'shot.json').read_text(encoding='utf-8'))
-        if meta['fps']!=FPS or tuple(meta['resolution'])!=SIZE:
+        if meta['fps']!=FPS or tuple(meta['resolution'])!=size:
             raise ValueError(f'{sid}: incorrect render settings')
         for event in meta['events']:
             if (start-1)/FPS<=event[0]<end/FPS:
@@ -51,27 +54,34 @@ def main():
                 if phrase['start']+off-.08<=t<phrase['end']+off+.2:
                     overlay.subtitle(pic,phrase['text'],phrase.get('highlight',[]))
                     break
-            pic.resize(SIZE,Image.Resampling.LANCZOS).convert('RGB').save(comp/f'frame_{n:04d}.png')
+            pic.resize(size,Image.Resampling.LANCZOS).convert('RGB').save(comp/f'frame_{n:04d}.png')
         print(f'COMPOSED {sid}',flush=True)
-    # Deliberately provisional, text only. The product demo, exact official mark and music are pending.
     pic=Image.new('RGBA',(1080,1920),'#0B0D11')
     overlay.text_block(pic,['Resenha BR'],660,size=112,color='#3DDC97',shadow=False)
     overlay.text_block(pic,['Sua tropa. Seu lugar.','Suas histórias.'],850,size=62,shadow=False)
     overlay.text_block(pic,['Manda pra tropa.','resenhabr.com.br'],1120,size=51,shadow=False)
-    overlay.text_block(pic,['PRÉVIA — ASSINATURA PROVISÓRIA'],300,size=29,shadow=False)
-    pic=pic.resize(SIZE,Image.Resampling.LANCZOS).convert('RGB')
+    if a.profile == 'film_draft':
+        overlay.text_block(pic,['PRÉVIA — ASSINATURA PROVISÓRIA'],300,size=29,shadow=False)
+    pic=pic.resize(size,Image.Resampling.LANCZOS).convert('RGBA')
     if a.validate_only:
         pic.save(comp/'end_card.png')
         return
     for n in range(1192,TOTAL+1):
-        pic.save(comp/f'frame_{n:04d}.png')
+        card = pic.copy()
+        if a.narration:
+            t = (n-1)/FPS
+            for phrase in narr['phrases']:
+                if phrase['start']+off <= t < phrase['end']+off:
+                    overlay.subtitle(card,phrase['text'],phrase.get('highlight',[]),y_center=1580)
+                    break
+        card.convert('RGB').save(comp/f'frame_{n:04d}.png')
     fx=run/'sfx.wav'
     sfx.mix(events,TOTAL/FPS,str(fx))
     ms=round(off*1000)
     filt=(f'[2:a]adelay={ms}:all=1,aresample=48000,pan=stereo|c0=c0|c1=c0[vo];'
           '[1:a]volume=0.9[fx];[vo][fx]amix=inputs=2:duration=longest:normalize=0,'
           'atrim=0:47,loudnorm=I=-14:TP=-1.5:LRA=11[aud]')
-    out=run/'PREVIA_COMPLETA.mp4'
+    out=run/('RESENHA_BR_FINAL.mp4' if a.profile == 'final' else 'PREVIA_COMPLETA.mp4')
     subprocess.run(['ffmpeg','-y','-loglevel','error','-framerate','30','-start_number','1',
                     '-i',str(comp/'frame_%04d.png'),'-i',str(fx),'-i',str(voice),
                     '-filter_complex',filt,'-map','0:v','-map','[aud]',
