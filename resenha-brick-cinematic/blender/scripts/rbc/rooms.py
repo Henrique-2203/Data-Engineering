@@ -7,7 +7,7 @@ Desk is against the left wall, so a seated figure faces -X and the camera (front
 import bpy, math, random, os
 from .core import empty, new_obj, CACHE, set_collection, collection
 from . import materials as M, props as P, textures as T
-from .bricks import brick_mesh, PLATE
+from .bricks import brick_mesh, rbox, PLATE
 from .world import area, point
 
 W, D = 16, 14
@@ -178,7 +178,7 @@ def _furnish(key, root, st, variant, lights_on, screen, r, info, extra):
     P.bookshelf_wall(f'{key}_shelf', root, (3.6, 6.0, 5.6), 0, 6, seed=r.randint(0, 99), items=shelf_items)
     info['clock'] = P.wall_clock(f'{key}_clock', root, (4.6, 6.0, 8.4), 0, hour=extra.get('hour', 2.6))
     P.rug(f'{key}_rug', root, (1.5, -0.5, z), st['rug'])
-    if key not in ('biel', 'dudu'):
+    if key not in ('biel', 'dudu', 'leo'):
         P.beanbag(f'{key}_bean', root, (5.6, 3.8, z), st['bean'])
     _personality(key, root, variant, lights_on, r, info)
     # practical/monitor light: cool light from the screen onto the seated figure
@@ -194,6 +194,17 @@ def _personality(key, root, variant, lights_on, r, info):
     z = FLOOR_Z
     led = lights_on
     if key == 'leo':      # organised black + green setup, close to the Resenha identity
+        wood = M.plastic('#77492E', .35)
+        rbox('leo_bed_frame', (3.5,5.8,.6), wood, (4.55,2.5,z+.38), parent=root)
+        rbox('leo_bed_headboard', (3.65,.35,2.1), wood, (4.55,5.33,z), parent=root)
+        rbox('leo_mattress', (3.4,5.5,.53), M.plastic('#E4D9BD',.54), (4.55,2.47,z+.96), parent=root)
+        rbox('leo_quilt', (3.5,3.9,.24), M.plastic('#26394A',.53), (4.55,1.58,z+1.47), parent=root)
+        rbox('leo_pillow', (2.55,.96,.31), M.plastic('#F3E8D4',.48), (4.55,4.54,z+1.49), bevel=.14, parent=root)
+        rbox('leo_nightstand', (1.35,1.38,1.55), wood, (1.9,4.65,z), parent=root)
+        P.desk_lamp('leo_reading_lamp', root, (2.1,4.7,z+1.55), rot_z=155, col='#C09A6F',light=led,power=48)
+        P.pennants('leo_pennants', root, (-.4,5.85,9), 7.4)
+        P.mug('leo_mug',root,(-5.25,3.65,z+2.63))
+        P.notebook('leo_notes',root,(-5.15,-1.55,z+2.62),rot_z=12)
         if led:
             P.led_strip(f'{key}_led_shelf', root, (3.6, 5.85, 5.5), 5.6, col='#3DDC97', strength=2.2)
             P.led_strip(f'{key}_led_desk', root, (-6.9, 1.5, z + 2.55), 7.6, col='#3DDC97', strength=1.6, axis='Y')

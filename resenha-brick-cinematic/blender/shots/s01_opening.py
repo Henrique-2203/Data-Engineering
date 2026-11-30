@@ -100,6 +100,9 @@ def build(profile):
         ('_desk', 1.45, 0.3, 2.5), ('_pc', 1.7, 0.25, 2.5), ('_chair', 1.8, 0.3, 2.5), ('_win', 1.9, 0.2, 2.0),
         ('_mon', 2.05, 0.25, 2.0), ('_kb', 2.3, 0.05, 1.5), ('_ms', 2.35, 0.05, 1.5), ('_pad', 2.4, 0.05, 1.5),
         ('_hsstand', 2.3, 0.1, 1.5), ('_lamp', 2.2, 0.25, 1.8), ('_shelf', 2.3, 0.5, 1.8), ('_poster', 2.55, 0.0, 1.5),
+        ('_bed', 1.60, .1, 1.8), ('_mattress', 1.76, .1, 1.1), ('_quilt', 1.90, .1, .9),
+        ('_pillow', 2.05, .1, .8), ('_nightstand', 1.75, .1, 1.1), ('_reading_lamp', 2.2, .15, 1.1),
+        ('_pennants', 2.55, .1, .8), ('_mug', 2.36, .08, .9), ('_notes', 2.4, .08, .8),
         ('_clock', 2.6, 0.2, 1.5), ('_bean', 2.4, 0.0, 4.0), ('_led', 2.85, 0.0, 0.6)]
     imp_w = root.matrix_world @ IMPACT
     pieces = [o for o in bpy.data.collections['Island_leo'].all_objects if o.type in ('MESH', 'CURVE') and o.name.startswith('leo_')]

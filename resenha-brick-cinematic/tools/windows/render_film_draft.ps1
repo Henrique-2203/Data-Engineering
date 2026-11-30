@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Set-Location $Root
 if (-not $ValidateOnly -and $Root.Length -gt 100) { throw "Caminho muito longo. Extraia resenha-brick-cinematic em C:\Resenha antes de continuar." }
-$Mode = if ($ValidateOnly) { "p05_validation_v2" } else { "p05draft_v2" }
+$Mode = if ($ValidateOnly) { "p05_validation_v3" } else { "p05draft_v3" }
 $Out = Join-Path $Root "renders\$Mode"
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 Start-Transcript -Path (Join-Path $Out "PREVIA_LOG.txt") -Append | Out-Null

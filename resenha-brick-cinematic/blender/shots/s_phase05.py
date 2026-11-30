@@ -73,6 +73,15 @@ def dawn(info, start, end):
     root = room['root']
     bpy.context.view_layer.update()
     tr = lambda v: tuple(root.matrix_world @ Vector(v))
+    # Extend the practical walls above the lens for this interior camera.
+    wall = M.plastic('#303846', .46)
+    rbox('bedroom back extension', (16,1,7), wall, (0,6.5,9.6), parent=root)
+    rbox('bedroom side extension', (1,13,7), wall, (-7.5,-.5,9.6), parent=root)
+    rbox('bedroom ceiling', (16,14,.35), M.plastic('#555563', .52), (0,0,13), parent=root)
+    W.area('bedroom soft fill',tr((2,-4,8)),tr((-2,2,3)),5,460,'#CEDEFF')
+    bounce = W.area('morning reflected from sill',tr((.6,4.9,5.9)),tr((-2,-2,2)),
+                    3.1,0,'#FFB16A')
+    A.key_value(bounce.data,'energy',[(start,0),(start+1.15,50),(end,1350)])
     light = room['lights'][0].data
     A.key_value(light, 'energy', [(start, 65), (start+.65, 120), (end, 1900)])
     A.key_value(light, 'color', [(start, core.hexrgb('#7F9CC8')),
@@ -93,13 +102,13 @@ def dawn(info, start, end):
     tree.links.new(day.outputs['Color'], mix.inputs[2])
     tree.links.new(mix.outputs[0], shader.inputs['Emission Color'])
     A.key_socket(mix.inputs[0], [(start, 0), (start+.5, .08), (end, 1)])
-    A.key_socket(shader.inputs['Emission Strength'], [(start, .7), (end, 3.4)])
+    A.key_socket(shader.inputs['Emission Strength'], [(start, .7), (end, 1.6)])
     set_collection(collection('Lights'))
-    sun = W.spot('sun through window', tr((-1, 5.96, 5.9)),
-                 tr((-3.5, -.8, 1.5)), 0, '#FFD39B', angle=34, blend=.42)
-    A.key_value(sun.data, 'energy', [(start, 0), (start+1.2, 160), (end, 1500)])
-    cam('Leo looks at dawn', [(start,tr((-6.4,-4.7,6.2)),tr((-3,1.7,4.4)),37),
-                             (end,tr((-5.6,-3.6,5.9)),tr((-2.2,3.0,4.8)),34)], fstop=15)
+    sun = W.spot('sun through window', tr((-.15, 5.65, 6.4)),
+                 tr((-3.4, 1.15, 3.55)), 0, '#FFD39B', angle=48, blend=.53)
+    A.key_value(sun.data, 'energy', [(start, 0), (start+1.2, 160), (end, 4200)])
+    cam('Leo looks at dawn', [(start,tr((1.6,-8.7,5.95)),tr((-1.75,2.2,3.95)),31),
+                             (end,tr((1.85,-8.25,5.7)),tr((-.8,2.6,4.0)),31)], fstop=15)
     ch = info['chars']['leo']
     p = A.Performance(ch)
     p.add(start, ['sit','type'], expr='focused')
@@ -240,11 +249,11 @@ def build(profile):
         U.universe_lights('day')
         wide('life',a,18.05,start=(0,-132,104),end=(8,-125,94))
         life_sets.office(18.05,18.92)
-        cam('work', [(18.05,(-5.8,233.8,5.6),(0,238.8,3.25),24),
-                     (18.92,(-5.15,234.4,5.6),(0,239.1,3.3),24)], fstop=21)
+        cam('work', [(18.05,(4.7,232.4,6.85),(-.6,240.2,3.55),28),
+                     (18.92,(4.35,232.8,6.65),(-.5,240.1,3.5),28)], fstop=21)
         life_sets.lecture_hall(18.92,21.3)
-        cam('faculty', [(18.92,(7.4,479,10.7),(1,465,3.6),24),
-                        (21.3,(6.5,477.9,9.9),(0,465.2,3.65),24)], fstop=24)
+        cam('faculty', [(18.92,(1.8,485.5,10.7),(0,468,3.35),27),
+                        (21.3,(1.15,485.15,10.6),(0,467.6,3.5),27)], fstop=24)
         bridge_close(info,U.RING[0],'bridge fracture',21.3,24.2)
         wide('distance',24.2,b,start=(8,-125,94),end=(0,-150,113))
         animate_bridges(info,U.RING,21.55,25.75,building=False)

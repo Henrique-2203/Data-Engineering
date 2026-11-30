@@ -20,6 +20,6 @@ Com Blender 5.x, FFmpeg no PATH e os drivers AMD instalados, execute na pasta do
 .\tools\windows\RUN_FILM_DRAFT.bat -ValidateOnly
 ```
 
-O teste exige HIP e renderiza 14 quadros, incluindo o início e o fim do amanhecer, etapas da quebra e reconstrução e o envio da mensagem. A pasta `renders/p05_validation_v2/comp` recebe os quadros com as legendas e a assinatura final. `PREVIA_LOG.txt` e `gpu_probe.json` ficam um nível acima.
+O teste exige HIP e renderiza 14 quadros, incluindo o início e o fim do amanhecer, etapas da quebra e reconstrução e o envio da mensagem. A pasta `renders/p05_validation_v3/comp` recebe os quadros com as legendas e a assinatura final. `PREVIA_LOG.txt` e `gpu_probe.json` ficam um nível acima.
 
-Para avaliar o ritmo dos cortes, a continuidade do movimento e a sincronia da locução, execute o mesmo BAT sem argumentos em uma pasta curta como `C:\Resenha`. A prévia completa será gerada em `renders/p05draft_v2/PREVIA_COMPLETA.mp4`. Execute o mesmo comando novamente para retomar quadros que faltarem.
+Para avaliar o ritmo dos cortes, a continuidade do movimento e a sincronia da locução, execute o mesmo BAT sem argumentos em uma pasta curta como `C:\Resenha`. A prévia completa será gerada em `renders/p05draft_v3/PREVIA_COMPLETA.mp4`. Execute o mesmo comando novamente para retomar quadros que faltarem.

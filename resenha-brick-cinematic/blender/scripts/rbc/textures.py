@@ -451,6 +451,16 @@ def sky(path, mode='night', w=600, h=600):
             _ell(d, x, y, s, s, (230, 235, 255))
         _ell(d, w * 0.72, h * 0.26, 46, 46, (240, 240, 225))
         _ell(d, w * 0.75, h * 0.24, 42, 42, tuple(int(c) for c in (14, 20, 46)))
+    if mode == 'dawn':
+        import random
+        skyline = random.Random(38)
+        for layer, color in ((.78,(190,133,114)),(.90,(108,93,111))):
+            x = -10
+            while x < w:
+                width = skyline.randint(22,64)
+                roof = int(h*layer) - skyline.randint(15,78)
+                d.rectangle((x,roof,x+width,h), fill=color)
+                x += width + skyline.randint(1,9)
     img.save(path); return path
 
 
