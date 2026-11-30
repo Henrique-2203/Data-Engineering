@@ -1,9 +1,10 @@
-param([string]$Blender = "")
+param([string]$Blender = "", [switch]$ValidateOnly)
 $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Set-Location $Root
-if ($Root.Length -gt 100) { throw "Caminho muito longo. Extraia resenha-brick-cinematic em C:\Resenha antes de continuar." }
-$Out = Join-Path $Root "renders\p05draft_v1"
+if (-not $ValidateOnly -and $Root.Length -gt 100) { throw "Caminho muito longo. Extraia resenha-brick-cinematic em C:\Resenha antes de continuar." }
+$Mode = if ($ValidateOnly) { "p05_validation_v2" } else { "p05draft_v2" }
+$Out = Join-Path $Root "renders\$Mode"
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 Start-Transcript -Path (Join-Path $Out "PREVIA_LOG.txt") -Append | Out-Null
 try {
@@ -45,6 +46,23 @@ try {
         @{ id="S05"; module="s_phase05"; frames="970-1098" },
         @{ id="S06"; module="s_phase05"; frames="1099-1191" }
     )
+    if ($ValidateOnly) {
+        $samples = @{
+            S01=@(164); S02=@(187,258); S03=@(554,592,676,715)
+            S04=@(887,903,929); S05=@(971,1022,1092); S06=@(1150)
+        }
+        foreach ($shot in $shots) {
+            $env:RBC_SHOT = $shot.id
+            $dest = Join-Path $Out $shot.id
+            $frames = $samples[$shot.id] -join ","
+            & $Blender -b --python-exit-code 1 --python blender\render_shot.py -- $shot.module --profile film_draft --frames $frames --out $dest
+            if ($LASTEXITCODE -ne 0) { throw ("Falha na validacao de " + $shot.id) }
+        }
+        & $Py src\utils\assemble_film_draft.py $Out --validate-only
+        if ($LASTEXITCODE -ne 0) { throw "Falha na composicao da validacao." }
+        Write-Host "VALIDACAO HIP: $Out"
+        return
+    }
     foreach ($shot in $shots) {
         $env:RBC_SHOT = $shot.id
         Write-Host ("=== " + $shot.id + " " + $shot.frames + " ===") -ForegroundColor Green

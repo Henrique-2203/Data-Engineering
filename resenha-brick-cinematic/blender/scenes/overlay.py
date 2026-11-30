@@ -5,8 +5,12 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, os.path.join(ROOT, 'src', 'utils'))
-CFG = lambda n: json.load(open(os.path.join(ROOT, 'src', 'config', n)))
-BRAND, NARR, RENDER = CFG('brand.json'), CFG('narration.json'), CFG('render.json')
+def config(name):
+    with open(os.path.join(ROOT, 'src', 'config', name), encoding='utf-8') as file:
+        return json.load(file)
+
+
+BRAND, NARR, RENDER = config('brand.json'), config('narration.json'), config('render.json')
 COL = BRAND['colors']
 sys.path.insert(0, os.path.join(ROOT, 'blender', 'scripts'))
 from rbc.fonts import BOLD as F_BOLD, EXTRABOLD as F_XB, SEMIBOLD as F_SB, MEDIUM as F_MD

@@ -19,6 +19,7 @@ SIZE=(360,640)
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('run',type=Path)
+    ap.add_argument('--validate-only', action='store_true')
     a=ap.parse_args()
     run=a.run.resolve()
     comp=run/'comp'
@@ -37,7 +38,11 @@ def main():
         for event in meta['events']:
             if (start-1)/FPS<=event[0]<end/FPS:
                 events.append(event)
-        for n in range(start,end+1):
+        frames = range(start, end+1)
+        if a.validate_only:
+            frames = sorted(int(path.stem.removeprefix('frame_'))
+                            for path in (folder/'raw').glob('frame_*.png'))
+        for n in frames:
             path=folder/'raw'/f'frame_{n:04d}.png'
             with Image.open(path) as im:
                 pic=im.convert('RGBA').resize((1080,1920),Image.Resampling.LANCZOS)
@@ -52,9 +57,12 @@ def main():
     pic=Image.new('RGBA',(1080,1920),'#0B0D11')
     overlay.text_block(pic,['Resenha BR'],660,size=112,color='#3DDC97',shadow=False)
     overlay.text_block(pic,['Sua tropa. Seu lugar.','Suas histórias.'],850,size=62,shadow=False)
-    overlay.text_block(pic,['Manda pra tropa.','resenha-br.com.br'],1120,size=51,shadow=False)
+    overlay.text_block(pic,['Manda pra tropa.','resenhabr.com.br'],1120,size=51,shadow=False)
     overlay.text_block(pic,['PRÉVIA — ASSINATURA PROVISÓRIA'],300,size=29,shadow=False)
     pic=pic.resize(SIZE,Image.Resampling.LANCZOS).convert('RGB')
+    if a.validate_only:
+        pic.save(comp/'end_card.png')
+        return
     for n in range(1192,TOTAL+1):
         pic.save(comp/f'frame_{n:04d}.png')
     fx=run/'sfx.wav'

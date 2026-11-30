@@ -57,14 +57,14 @@ def build(state='together', sky=None, spread=None, frac=1.0, s0=1.0, variants=No
     outfits = outfits or {}
     acts = dict(ACTIONS['together']); acts.update(actions or {})
     info = {'islands': {}, 'chars': {}, 'bridges': {}, 'pos': {}}
-    for k in LAYOUT:
+    for index, k in enumerate(LAYOUT):
         pos, rz = island_pos(k, spread)
         info['pos'][k] = pos
         var = variants.get(k, 'gamer')
         on = lights.get(k, True)
         scr = 'off' if not on else ('call' if state in ('rebuild', 'final') else 'game')
         isl = rooms.build_island(k, variant=var, lights_on=on, sky=sky, screen=scr, loc=tuple(pos), rot_z=rz,
-                                 seed=hash(k) & 0xff, extra={'hour': 5.6 if state == 'together' else 2.0})
+                                 seed=index + 1, extra={'hour': 5.6 if state == 'together' else 2.0})
         info['islands'][k] = isl
         if chars and k not in hide_chars:
             set_collection(collection('Cast'))

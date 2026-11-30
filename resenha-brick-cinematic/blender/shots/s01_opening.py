@@ -187,21 +187,12 @@ def build(profile):
     perf.add(5.00, ['sit', 'type'], {'head': (-4, 0, 10)}, loc=SEAT, rot_z=-90, expr='grin', ease_kind='back')
     events += [(3.78, 'rustle', -16, {}), (4.25, 'click', -10, {'pitch': 0.75}), (4.27, 'click', -12, {'pitch': 0.9}),
                (4.52, 'click', -18, {}), (4.86, 'thump', -14, {'pitch': 1.6})]
-    # typing on the pose grid: alternating hands, a head bob, a laugh with the friends at 6.0
-    t = 5.0; k = 0
-    while t < DURATION:
-        laugh = 6.0 <= t < 6.7
-        up = k % 2
-        ex = {'shoulder_L': (-60 - 5 * up, -8, 0), 'elbow_L': (-50 + 8 * up, 0, 0),     # forearms clear the keys (QC)
-              'shoulder_R': (-58 - 5 * (1 - up), 8, 0), 'elbow_R': (-48 + 8 * (1 - up), 0, 0),
-              'head': (-4 + 3 * math.sin(k * 1.3), 0, 10 + 6 * math.sin(k * 0.7))}
-        if laugh:
-            ex.update({'spine': (-1, 0, 0), 'head': (-9, 0, 18), 'shoulder_R': (-30, 30, 0), 'elbow_R': (-80, 0, 0), 'shoulder_L': (-62, -20, 0), 'elbow_L': (-55, 0, 0)})
-        perf.add(t, ['sit', 'type'], ex, loc=SEAT, rot_z=-90, ease_kind='inout')
-        if not laugh and t > 5.05:
-            events.append((t + 0.03, 'key', -19 + random.Random(k).uniform(-3, 2), {}))
-        t += 2.0 / A.POSE_RATE; k += 1
-    perf.exprs += [(6.0, 'laugh'), (6.7, 'grin')]
+    perf.add(5.18, ['sit', 'type'], {'shoulder_R': (-64, 8, 0), 'head': (3, 0, 8)})
+    perf.add(5.38, ['sit', 'type'], {'shoulder_L': (-62, -8, 0), 'head': (1, 0, 4)})
+    perf.add(5.74, ['sit', 'type'], {'head': (-3, 0, 2)})
+    perf.add(6.0, ['sit', 'laugh_back'], {'head': (-9, 0, 18)}, expr='laugh')
+    perf.add(6.7, ['sit', 'type'], expr='grin')
+    events += [(5.18, 'key', -19, {}), (5.38, 'key', -22, {})]
     perf.blink(5.6, 'grin')
     perf.bake(DURATION)
     # Léo assembles from his parts (legs -> torso -> arms -> head), stop-motion pops

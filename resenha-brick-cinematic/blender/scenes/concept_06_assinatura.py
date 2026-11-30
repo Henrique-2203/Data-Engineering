@@ -39,7 +39,7 @@ def endcard(img):
     C = overlay.COL
     overlay.text_block(img, [[('Sua tropa. ', C['text_primary']), ('Seu lugar.', C['text_primary'])], [('Suas histórias.', C['green_primary'])]], 1250, size=58, font=overlay.F_XB)
     overlay.text_block(img, ['Manda pra tropa.'], 1405, size=40, font=overlay.F_SB, color=C['text_primary'])
-    overlay.text_block(img, ['resenha-br.com.br'], 1462, size=32, font=overlay.F_MD, color=C['text_secondary'])
+    overlay.text_block(img, ['resenhabr.com.br'], 1462, size=32, font=overlay.F_MD, color=C['text_secondary'])
     return img
 
 

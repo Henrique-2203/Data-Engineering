@@ -31,11 +31,17 @@ t_build = time.time()
 meta = mod.build(prof)
 t_build = time.time() - t_build
 s = bpy.context.scene
-out = a.out or os.path.join(ROOT, 'renders', a.profile, a.shot)
+out = os.path.abspath(a.out) if a.out else os.path.join(ROOT, 'renders', a.profile, a.shot)
 raw = os.path.join(out, 'raw'); os.makedirs(raw, exist_ok=True)
-f0, f1 = s.frame_start, s.frame_end
+frames = range(s.frame_start, s.frame_end + 1)
 if a.frames:
-    x, y = a.frames.split('-'); f0, f1 = int(x), int(y)
+    if '-' in a.frames:
+        start, end = map(int, a.frames.split('-'))
+        frames = range(start, end + 1)
+    else:
+        frames = [int(frame) for frame in a.frames.split(',')]
+    if not frames or min(frames) < s.frame_start or max(frames) > s.frame_end:
+        ap.error(f'frames must be inside {s.frame_start}-{s.frame_end}')
 
 
 def valid(p):
@@ -53,7 +59,7 @@ timings = {}
 tp = os.path.join(out, 'timings.json')
 if os.path.exists(tp):
     timings = json.load(open(tp))
-for f in range(f0, f1 + 1):
+for f in frames:
     p = os.path.join(raw, f'frame_{f:04d}.png')
     if valid(p):
         continue
@@ -65,8 +71,9 @@ for f in range(f0, f1 + 1):
     os.replace(tmp, p)
     timings[str(f)] = round(time.time() - t0, 2)
     json.dump(timings, open(tp, 'w'))
-    print(f'FRAME {f}/{f1} {timings[str(f)]}s', flush=True)
+    print(f'FRAME {f}/{max(frames)} {timings[str(f)]}s', flush=True)
 meta.update(dict(shot=a.shot, profile=a.profile, fps=s.render.fps, resolution=[s.render.resolution_x, s.render.resolution_y],
                  frames=[s.frame_start, s.frame_end], samples=prof['samples'], build_seconds=round(t_build, 1)))
-json.dump(meta, open(os.path.join(out, 'shot.json'), 'w'), ensure_ascii=False, indent=1)
+with open(os.path.join(out, 'shot.json'), 'w', encoding='utf-8') as file:
+    json.dump(meta, file, ensure_ascii=False, indent=1)
 print('SHOT DONE', out)

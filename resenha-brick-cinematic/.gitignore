@@ -8,3 +8,5 @@ renders/*/*/comp/
 renders/*/*/.tmp_*
 tools/windows/pydeps/
 renders/local_tests/
+renders/p05_validation_v2/
+renders/p05draft_v2/
