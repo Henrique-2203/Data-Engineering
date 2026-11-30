@@ -1,0 +1,76 @@
+"""Assemble the complete 47s workprint from global frame ranges.
+No optical flow; one uninterrupted narration track and a temporary text-only end card.
+"""
+import argparse, json, os, sys, subprocess
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT/'tools/windows/pydeps'))
+sys.path.insert(0, str(ROOT/'blender/scenes'))
+sys.path.insert(0, str(Path(__file__).parent))
+from PIL import Image
+import overlay, sfx
+
+RANGES = [('S01',1,180),('S02',181,459),('S03',460,783),
+          ('S04',784,969),('S05',970,1098),('S06',1099,1191)]
+FPS=30
+TOTAL=1410
+SIZE=(360,640)
+
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument('run',type=Path)
+    a=ap.parse_args()
+    run=a.run.resolve()
+    comp=run/'comp'
+    comp.mkdir(parents=True,exist_ok=True)
+    narr=overlay.NARR
+    off=narr['film_offset_s']
+    voice=ROOT/narr['file']
+    if not voice.is_file():
+        raise FileNotFoundError(voice)
+    events=[]
+    for sid,start,end in RANGES:
+        folder=run/sid
+        meta=json.loads((folder/'shot.json').read_text(encoding='utf-8'))
+        if meta['fps']!=FPS or tuple(meta['resolution'])!=SIZE:
+            raise ValueError(f'{sid}: incorrect render settings')
+        for event in meta['events']:
+            if (start-1)/FPS<=event[0]<end/FPS:
+                events.append(event)
+        for n in range(start,end+1):
+            path=folder/'raw'/f'frame_{n:04d}.png'
+            with Image.open(path) as im:
+                pic=im.convert('RGBA').resize((1080,1920),Image.Resampling.LANCZOS)
+            t=(n-1)/FPS
+            for phrase in narr['phrases']:
+                if phrase['start']+off-.08<=t<phrase['end']+off+.2:
+                    overlay.subtitle(pic,phrase['text'],phrase.get('highlight',[]))
+                    break
+            pic.resize(SIZE,Image.Resampling.LANCZOS).convert('RGB').save(comp/f'frame_{n:04d}.png')
+        print(f'COMPOSED {sid}',flush=True)
+    # Deliberately provisional, text only. The product demo, exact official mark and music are pending.
+    pic=Image.new('RGBA',(1080,1920),'#0B0D11')
+    overlay.text_block(pic,['Resenha BR'],660,size=112,color='#3DDC97',shadow=False)
+    overlay.text_block(pic,['Sua tropa. Seu lugar.','Suas histórias.'],850,size=62,shadow=False)
+    overlay.text_block(pic,['Manda pra tropa.','resenha-br.com.br'],1120,size=51,shadow=False)
+    overlay.text_block(pic,['PRÉVIA — ASSINATURA PROVISÓRIA'],300,size=29,shadow=False)
+    pic=pic.resize(SIZE,Image.Resampling.LANCZOS).convert('RGB')
+    for n in range(1192,TOTAL+1):
+        pic.save(comp/f'frame_{n:04d}.png')
+    fx=run/'sfx.wav'
+    sfx.mix(events,TOTAL/FPS,str(fx))
+    ms=round(off*1000)
+    filt=(f'[2:a]adelay={ms}:all=1,aresample=48000,pan=stereo|c0=c0|c1=c0[vo];'
+          '[1:a]volume=0.9[fx];[vo][fx]amix=inputs=2:duration=longest:normalize=0,'
+          'atrim=0:47,loudnorm=I=-14:TP=-1.5:LRA=11[aud]')
+    out=run/'PREVIA_COMPLETA.mp4'
+    subprocess.run(['ffmpeg','-y','-loglevel','error','-framerate','30','-start_number','1',
+                    '-i',str(comp/'frame_%04d.png'),'-i',str(fx),'-i',str(voice),
+                    '-filter_complex',filt,'-map','0:v','-map','[aud]',
+                    '-frames:v',str(TOTAL),'-c:v','libx264','-preset','fast','-crf','19',
+                    '-pix_fmt','yuv420p','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709',
+                    '-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','-t','47',str(out)],check=True)
+    print('WORKPRINT',out)
+
+if __name__=='__main__':
+    main()
