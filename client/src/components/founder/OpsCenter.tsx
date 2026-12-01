@@ -34,7 +34,7 @@ export function OpsCenter({ cards, loading, go, onOpenOccurrence }: { cards: Ops
               style={{ ['--pc' as string]: m.color }}
               aria-expanded={open === i}
               aria-controls="fc-ops-detail"
-              aria-label={`${NAME[i]}: ${isLoading ? 'consultando' : c.value === null ? 'indisponível' : `${c.value} ${c.state}`}. ${open === i ? 'Recolher' : 'Ver'} detalhes`}
+              aria-label={`${NAME[i]}: ${isLoading ? 'consultando' : c.value === null ? c.state : `${c.value} ${c.state}`}. ${open === i ? 'Recolher' : 'Ver'} detalhes`}
               onClick={() => setOpen(open === i ? null : (i as 0 | 1 | 2))}
             >
               <span className="fc-ops-label">
