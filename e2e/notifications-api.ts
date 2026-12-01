@@ -109,7 +109,11 @@ eq((await call('equipe', 'GET', '/notifications/unread-count')).body, { unread: 
 const mine = p1.body.items[0].id;
 eq((await call('fundador', 'GET', '/notifications?limit=50')).body.items.length, 30, 'outro membro da equipe vê SÓ as dele (30), nunca as da outra conta');
 ok(!(await call('fundador', 'GET', '/notifications?limit=50')).body.items.some((i: any) => allIds.includes(i.id)), 'nenhum id da outra conta aparece');
-eq((await call('ana', 'GET', '/notifications?limit=50')).body, { items: [], nextCursor: null, newestCursor: null, unread: 0 }, 'usuário comum: nada (e nem existe o que listar)');
+{
+  const b = (await call('ana', 'GET', '/notifications?limit=50')).body;
+  eq([b.items, b.direction, b.nextCursor, b.nextAfter, b.hasMore, b.unread], [[], 'desc', null, null, false, 0], 'usuário comum: nada (e nem existe o que listar)');
+  eq(Buffer.from(b.resumeCursor, 'base64url').toString(), '1970-01-01T00:00:00.000000Z|-', 'sem notificações, retoma do começo');
+}
 eq((await call('ana', 'GET', '/notifications/unread-count')).body, { unread: 0, byScope: { admin: 0, personal: 0 } }, 'usuário comum: contador zerado');
 eq((await call('fundador', 'GET', `/notifications/${mine}`)).status, 404, 'notificação de outra conta: 404 (nem confirma que existe)');
 eq((await call('ana', 'GET', `/notifications/${mine}`)).status, 404, 'usuário comum consultando notificação administrativa: 404');
@@ -137,15 +141,32 @@ eq((await call('equipe', 'POST', '/notifications/read', { all: false })).status,
 
 // ---- sincronização depois de reconexão ----
 const seen = (await call('equipe', 'GET', '/notifications?limit=1')).body;
-const cursor = seen.newestCursor;
-ok(cursor, 'a página informa o cursor do item mais novo');
-const offline = (await call('equipe', 'GET', `/notifications?after=${cursor}`)).body;
-eq(offline.items.length, 0, 'nada chegou enquanto estava conectado');
+const cursor = seen.resumeCursor;
+ok(cursor, 'a 1ª página informa o cursor de retomada');
+eq(seen.direction, 'desc', 'modo normal: do mais novo para o mais antigo');
+// a retomada tem 5 s de sobreposição (o cliente deduplica por id): o que já foi visto pode voltar, mas nada NOVO
+const knownIds = new Set((await call('equipe', 'GET', '/notifications?limit=50')).body.items.map((i: any) => i.id));
+// cliente de recuperação: segue as páginas (nextAfter) até hasMore=false, como o contrato manda
+const recover = async (who: string, from: string) => {
+  const items: any[] = [];
+  let cur = from, last: any = null;
+  for (let g = 0; g < 20; g++) {
+    last = (await call(who, 'GET', `/notifications?after=${cur}&limit=50`)).body;
+    items.push(...last.items);
+    if (!last.hasMore) break;
+    cur = last.nextAfter;
+  }
+  return { ...last, items };
+};
+const offline = await recover('equipe', cursor);
+eq(offline.direction, 'asc', 'recuperação: ordem crescente');
+eq(offline.items.filter((i: any) => !knownIds.has(i.id)).length, 0, 'nada NOVO chegou enquanto estava conectado');
 for (let i = 0; i < 3; i++) await engine!.publish({ type: 'support_new', dedupeKey: `offline:${i}`, entityId: `OFF${i}` });
-const back = (await call('equipe', 'GET', `/notifications?after=${cursor}`)).body;
-eq(back.items.length, 3, 'depois de reconectar, o cliente recupera EXATAMENTE as 3 que perdeu');
-eq(back.items.map((i: any) => i.entityId).sort(), ['OFF0', 'OFF1', 'OFF2'], 'são as certas');
-eq((await call('fundador', 'GET', `/notifications?after=${cursor}`)).body.items.length, 3, 'o mesmo cursor, em outra conta, devolve só as dela (3 dela)');
+const back = await recover('equipe', cursor);
+const fresh = (b: any) => b.items.filter((i: any) => !knownIds.has(i.id) && String(i.entityId).startsWith('OFF'));
+eq(fresh(back).length, 3, 'depois de reconectar, o cliente recupera EXATAMENTE as 3 que perdeu (os já vistos são deduplicados por id)');
+eq(fresh(back).map((i: any) => i.entityId).sort(), ['OFF0', 'OFF1', 'OFF2'], 'são as certas');
+eq(fresh(await recover('fundador', cursor)).length, 3, 'o mesmo cursor, em outra conta, devolve só as dela (3 dela)');
 eq((await call('ana', 'GET', `/notifications?after=${cursor}`)).body.items.length, 0, '...e usuário comum nada');
 
 // ---- revogação: tirar a conta da equipe corta o acesso futuro na hora ----

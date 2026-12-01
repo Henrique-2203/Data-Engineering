@@ -161,7 +161,9 @@ await scenario('P0-1 troca de conta entre tentativas: a inscrição que mudou de
   ok(!log.slice(1).flat().includes('dev-b'), 'a retentativa não vai para a inscrição que agora é de outra conta');
   const wp = (await db.query<any>("select status, outcome from notification_outbox where channel = 'webpush'"))[0];
   eq(wp.status, 'sent', 'a entrega fecha (sem pendências da conta original)');
-  eq(wp.outcome, 'partial', 'resultado parcial: a conta original só teve uma inscrição aceita');
+  eq(wp.outcome, 'total', 'sucesso total para as inscrições que AINDA são da conta (a que saiu não recebe: isolamento)');
+  const det = (await db.query<any>("select detail from notification_deliveries where channel = 'webpush' and status = 'provider_accepted'"))[0]?.detail ?? '';
+  ok(/saiu/.test(det), `o histórico registra que uma inscrição saiu da conta (${det})`);
 });
 
 await scenario('P0-1 inscrição apagada (revogada) entre tentativas: não recebe nem trava a fila', async () => {
@@ -186,7 +188,7 @@ await scenario('P0-1 inscrição apagada (revogada) entre tentativas: não receb
 await scenario('P0-2 worker lento NÃO sobrescreve o resultado do novo dono da reserva', async () => {
   await wipe();
   const slowCalls: string[] = [];
-  const A = mk({ lockSeconds: 1, adapters: { socket: async () => (slowCalls.push('A'), await sleep(2600), { result: 'retry' as const, detail: 'timeout tardio' }), webpush: async () => ({ result: 'accepted' as const }) } });
+  const A = mk({ lockSeconds: 1, adapterTimeoutMs: 10_000, adapters: { socket: async () => (slowCalls.push('A'), await sleep(2600), { result: 'retry' as const, detail: 'timeout tardio' }), webpush: async () => ({ result: 'accepted' as const }) } });
   const B = mk({ lockSeconds: 1, adapters: quick });
   await A.publish({ type: 'support_new', dedupeKey: 'l:1', entityId: 'L1', recipients: [admin] });
   const slow = A.processBatch(); // reserva as duas linhas; o socket demora 2,6 s (a reserva é de 1 s)
@@ -273,7 +275,8 @@ await scenario('P0-3 conta offline durante 120 notificações: a recuperação p
   // ponto de partida: o cliente já tinha visto uma notificação
   await apiEngine.publish({ type: 'support_new', dedupeKey: 's:start', entityId: 'START', recipients: [admin] });
   const first = (await get('equipe', '/notifications?limit=20')).body;
-  const start = first.resumeCursor ?? first.newestCursor; // N1: newestCursor; correção: resumeCursor
+  const start = first.resumeCursor;
+  ok(start && first.newestCursor === undefined, 'a 1ª página informa resumeCursor (e o newestCursor enganoso não existe mais)');
   // ...a conta fica offline e 120 notificações chegam (em lotes, como numa rajada)
   for (let i = 0; i < 6; i++) { await bulk(`burst${i}-`, 20); await sleep(5); }
   // cliente: segue o contrato (páginas em ordem, até acabar)
@@ -282,10 +285,8 @@ await scenario('P0-3 conta offline durante 120 notificações: a recuperação p
   for (let guard = 0; guard < 20; guard++) {
     const page: any = (await get('equipe', `/notifications?after=${cursor}&limit=50`)).body;
     for (const it of page.items) got.set(it.id, (got.get(it.id) ?? 0) + 1);
-    const next = page.nextAfter ?? page.newestCursor; // N1 (documentado): avançar para o item mais novo da página
-    if (!page.items.length || !next) break;
-    cursor = next;
-    if (page.hasMore === false) break;
+    if (!page.hasMore) break;
+    cursor = page.nextAfter;
   }
   const offline = [...got.keys()].filter((id) => id.startsWith('n-burst'));
   eq(offline.length, 120, `recuperou as 120 (veio ${offline.length}; antes: só a página mais nova de 50)`);
@@ -307,8 +308,8 @@ await scenario('P0-3 vários registros com o MESMO timestamp são paginados sem 
     const page: any = (await get('equipe', `/notifications?after=${cursor}&limit=50`)).body;
     for (const it of page.items) got.add(it.id);
     if (!page.items.length) break;
-    cursor = page.nextAfter ?? page.newestCursor;
-    if (page.hasMore === false) break;
+    if (!page.hasMore) break;
+    cursor = page.nextAfter;
   }
   eq(got.size, 130, `as 130 com o mesmo timestamp chegam (veio ${got.size})`);
 });

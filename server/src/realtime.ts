@@ -589,6 +589,11 @@ export class Realtime {
     };
   }
 
+  /** Quantos aparelhos desta pessoa estão conectados agora (visíveis ou não). Zero = ninguém para receber em tempo real. */
+  connectedCount(userId: string) {
+    return this.io.of('/').adapter.rooms.get(`user:${userId}`)?.size ?? 0;
+  }
+
   /** A pessoa está com o Resenha aberto e visível em algum aparelho agora. */
   isActive(userId: string) {
     return this.activeSockets.has(userId);

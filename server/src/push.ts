@@ -71,6 +71,8 @@ export interface PushOutcome {
   temporary: number;
   /** inscrições encerradas pelo aparelho/provedor (404/410) ou recusadas (4xx): não adianta repetir */
   permanent: number;
+  /** o resultado de CADA inscrição (id interno; nunca endpoint nem chaves), para o motor não reenviar a quem já aceitou */
+  results: { id: string; result: 'accepted' | 'temporary' | 'permanent' }[];
 }
 
 export const loadSubscriptions = (db: Db, userIds: string[]) =>
@@ -78,7 +80,7 @@ export const loadSubscriptions = (db: Db, userIds: string[]) =>
 
 /** Manda para as inscrições dadas e atualiza/limpa as inscrições (mesmas regras de sempre). */
 export async function sendToSubscriptions(db: Db, subs: PushSub[], payload: PushPayload): Promise<PushOutcome> {
-  const out: PushOutcome = { total: subs.length, accepted: 0, temporary: 0, permanent: 0 };
+  const out: PushOutcome = { total: subs.length, accepted: 0, temporary: 0, permanent: 0, results: [] };
   if (!subs.length) return out;
   await vapid(db);
   const body = JSON.stringify({ ...payload, title: payload.title.slice(0, 120), body: payload.body.slice(0, 240) });
@@ -87,17 +89,24 @@ export async function sendToSubscriptions(db: Db, subs: PushSub[], payload: Push
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 6 * 3600, urgency: 'high', timeout: 10_000 });
         out.accepted++;
+        out.results.push({ id: s.id, result: 'accepted' });
         await db.query('update push_subscriptions set last_used_at = now(), failures = 0 where id = $1', [s.id]);
       } catch (err) {
         const status = (err as { statusCode?: number }).statusCode;
         // inscrição cancelada no aparelho: apaga
         if (status === 404 || status === 410) {
           out.permanent++;
+          out.results.push({ id: s.id, result: 'permanent' });
           await db.query('delete from push_subscriptions where id = $1', [s.id]);
         } else {
           // 4xx (menos 429) é recusa do provedor; o resto (rede, 5xx, 429) vale tentar de novo
-          if (typeof status === 'number' && status >= 400 && status < 500 && status !== 429) out.permanent++;
-          else out.temporary++;
+          if (typeof status === 'number' && status >= 400 && status < 500 && status !== 429) {
+            out.permanent++;
+            out.results.push({ id: s.id, result: 'permanent' });
+          } else {
+            out.temporary++;
+            out.results.push({ id: s.id, result: 'temporary' });
+          }
           await db.query('update push_subscriptions set failures = failures + 1 where id = $1', [s.id]);
         }
       }

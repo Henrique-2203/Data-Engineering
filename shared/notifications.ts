@@ -50,16 +50,39 @@ export interface NotificationItem {
   expiresAt: string | null;
 }
 
+/**
+ * Página da listagem. Dois modos, e é o MODO que define a ordem:
+ *  - normal (sem `after`): do MAIS NOVO para o mais antigo; `nextCursor` leva às mais antigas (rolagem infinita);
+ *  - recuperação (`?after=<cursor>`): em ORDEM CRESCENTE (a mais antiga das novas primeiro), sem pular nada: siga `nextAfter`
+ *    enquanto `hasMore` for verdadeiro. Nunca avance para o item mais novo da página saltando o intervalo.
+ * Sempre deduplique por `id` (o Socket.IO e as páginas podem repetir itens).
+ */
 export interface NotificationPage {
   items: NotificationItem[];
-  /** cursor para a próxima página (mais antigas); null = acabou */
+  direction: 'desc' | 'asc';
+  /** modo normal: cursor da próxima página (mais antigas); null = acabou. Modo recuperação: sempre null */
   nextCursor: string | null;
+  /** modo recuperação: cursor da próxima página (use como `after`); com hasMore=false não há mais nada agora */
+  nextAfter: string | null;
+  hasMore: boolean;
   /**
-   * cursor do item MAIS NOVO desta página. Guarde o maior que já viu: depois de uma reconexão, GET /notifications?after=<este cursor>
-   * devolve só o que chegou enquanto o cliente estava offline (o Socket.IO nunca é a única fonte da verdade).
+   * Onde RETOMAR a recuperação na próxima reconexão. Só vem na primeira página do modo normal e na ÚLTIMA página do modo recuperação
+   * (null no meio: adotá-lo antes de acabar PULARIA itens). Fica 5 s antes do item mais novo, então um registro gravado fora de ordem
+   * por pouco tempo ainda é recuperado (o cliente deduplica por id).
    */
-  newestCursor: string | null;
+  resumeCursor: string | null;
+  /** onde retomar `GET /notifications/read-changes` (mesmas regras do resumeCursor) */
+  readCursor: string | null;
   unread: number;
+}
+
+/** Mudanças de leitura (feitas em outro aparelho) depois de `since`, em ordem crescente de leitura. */
+export interface ReadChangesPage {
+  items: { id: string; readAt: string }[];
+  hasMore: boolean;
+  /** use como `since` da próxima chamada enquanto hasMore; no fim, guarde `readCursor` */
+  next: string;
+  readCursor: string | null;
 }
 
 export interface NotificationPreference {

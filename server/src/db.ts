@@ -690,6 +690,35 @@ create table if not exists notification_deliveries (
 );
 create index if not exists notification_deliveries_at_idx on notification_deliveries(at);
 create index if not exists notification_deliveries_notification_idx on notification_deliveries(notification_id);
+-- v64: confiabilidade da N1 (revisão independente). Tudo idempotente: bancos que já têm as tabelas da N1 ganham só o que falta.
+-- reserva da fila: o resultado só vale para quem ainda é o dono da reserva (lease) daquela tentativa
+alter table notification_outbox add column if not exists lease text;
+-- resultado agregado da entrega: total | partial | emitted | none (o estado em si continua em status)
+alter table notification_outbox add column if not exists outcome text;
+-- o MÍNIMO por inscrição de Web Push (não é o gerenciamento de dispositivos da N4): quais inscrições já aceitaram, quais falharam
+-- (temporária/permanente) para uma entrega. Sem endpoint, chaves nem tokens: só o id interno da inscrição.
+create table if not exists notification_push_attempts (
+  outbox_id text not null references notification_outbox(id) on delete cascade,
+  subscription_id text not null,
+  status text not null check (status in ('accepted', 'temporary', 'permanent')),
+  attempts integer not null default 0,
+  last_error text,
+  updated_at timestamptz not null default now(),
+  primary key (outbox_id, subscription_id)
+);
+-- estados novos do histórico de entregas: emitted (Socket.IO), no_client (ninguém conectado) e partial (Web Push parcial)
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'notification_deliveries_status_v2') then
+    alter table notification_deliveries drop constraint if exists notification_deliveries_status_check;
+    alter table notification_deliveries add constraint notification_deliveries_status_v2
+      check (status in ('queued', 'processing', 'provider_accepted', 'temp_failed', 'failed', 'expired', 'client_confirmed', 'suppressed', 'emitted', 'no_client', 'partial'));
+  end if;
+end $$;
+-- a confirmação do cliente é idempotente: no máximo UMA por notificação e canal
+create unique index if not exists notification_deliveries_confirmed_uniq on notification_deliveries(notification_id, channel) where status = 'client_confirmed';
+-- sincronização do estado de leitura entre aparelhos (consulta por read_at)
+create index if not exists notifications_read_idx on notifications(user_id, read_at, id) where read_at is not null;
 
 `;
 

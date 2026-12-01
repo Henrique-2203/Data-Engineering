@@ -22,6 +22,8 @@ import { setEngine } from './hub.ts';
 export interface RealtimeLike {
   emitUser(userId: string, event: string, payload: unknown): void;
   isActive(userId: string): boolean;
+  /** quantos aparelhos da pessoa estão conectados (opcional: sem isto o motor não sabe e não afirma que ninguém ouviu) */
+  connectedCount?(userId: string): number;
 }
 
 export interface PublishInput {
@@ -53,7 +55,16 @@ export interface DeliveryContext {
   createdAt: string;
 }
 
-export type AdapterResult = { result: 'accepted' | 'retry' | 'failed' | 'suppressed'; detail?: string };
+/**
+ * Resultado de UMA tentativa de transporte (o que o transporte consegue afirmar de verdade):
+ *  - accepted: o provedor de push aceitou em TODAS as inscrições atuais (não é visualização);
+ *  - partial:  aceitou em algumas e as outras foram encerradas/recusadas de vez;
+ *  - emitted:  emitido ao Socket.IO para N clientes conectados (não é confirmação do cliente);
+ *  - no_client: ninguém conectado (a notificação continua persistida e é recuperada pela API);
+ *  - retry:    falha temporária (`accepted` = quantas inscrições já aceitaram, para fechar como parcial se esgotar);
+ *  - failed:   falha definitiva; suppressed: decidido não enviar (preferência, revogação, sem aparelho...).
+ */
+export type AdapterResult = { result: 'accepted' | 'partial' | 'emitted' | 'no_client' | 'retry' | 'failed' | 'suppressed'; detail?: string; accepted?: number };
 
 // ----------------------------------------------------------------------------------------------
 // Decisão de entrega: função PURA (testável sem banco)
@@ -153,9 +164,11 @@ export interface EngineOptions {
   testOutbox?: boolean;
   maxAttempts?: number;
   tickMs?: number;
-  /** quanto tempo uma linha "em processamento" fica reservada antes de outro worker poder retomar */
+  /** quanto tempo a reserva de um item vale antes de outro worker poder assumir (é renovada por item, logo antes de processá-lo) */
   lockSeconds?: number;
   batch?: number;
+  /** tempo máximo de UM transporte (padrão: 80% da reserva, no máximo 60 s). Só os testes mudam, para simular um worker travado. */
+  adapterTimeoutMs?: number;
   /** acorda o worker logo depois de publicar (padrão: sim; os testes desligam para controlar o momento do processamento) */
   autoKick?: boolean;
   /** troca o envio ao provedor de Web Push (testes: simula aceite parcial, falhas temporárias e permanentes por inscrição) */
@@ -358,25 +371,35 @@ export class NotificationEngine {
     return job;
   }
 
+  /** reservas perdidas (outro worker assumiu depois que a nossa venceu): quantas vezes um resultado tardio foi descartado */
+  leaseLost = 0;
+
   private async runBatch(): Promise<number> {
     const db = this.db;
     // 1) o que já passou do prazo não é mais entregue
     const expired = await db.query<{ id: string; notification_id: string; channel: string; attempts: number }>(
-      `update notification_outbox set status = 'expired', locked_until = null
+      `update notification_outbox set status = 'expired', locked_until = null, lease = null
        where expires_at < now() and (status in ('queued', 'retry') or (status = 'processing' and locked_until < now()))
        returning id, notification_id, channel, attempts`,
     );
     for (const e of expired) await this.record(e.id, e.notification_id, e.channel, 'expired', e.attempts, 'prazo vencido');
-    // 2) reserva um lote
+    // 1b) reserva vencida de quem JÁ gastou todas as tentativas: não reinicia entrega (senão reservas perdidas contornariam o máximo)
+    const spent = await db.query<{ id: string; notification_id: string; channel: string; attempts: number }>(
+      `select id, notification_id, channel, attempts from notification_outbox where status = 'processing' and locked_until < now() and attempts >= $1::int`,
+      [this.maxAttempts],
+    );
+    for (const x of spent) await this.settleExhausted(x.id, x.notification_id, x.channel, x.attempts, 0, 'tentativas esgotadas (reserva vencida)');
+    // 2) reserva um lote: cada linha ganha um TOKEN de reserva (lease); só quem tem o token grava o resultado
+    const lease = randomUUID();
     const claimed = await db.query<{ id: string; notification_id: string; user_id: string; channel: 'socket' | 'webpush'; attempts: number }>(
-      `update notification_outbox o set status = 'processing', attempts = o.attempts + 1, locked_until = now() + make_interval(secs => $2::int)
+      `update notification_outbox o set status = 'processing', attempts = o.attempts + 1, lease = $3::text, locked_until = now() + make_interval(secs => $2::double precision)
        where o.id in (
          select id from notification_outbox
-         where (status in ('queued', 'retry') and next_attempt_at <= now()) or (status = 'processing' and locked_until < now())
+         where (status in ('queued', 'retry') and next_attempt_at <= now()) or (status = 'processing' and locked_until < now() and attempts < $4::int)
          order by next_attempt_at, id limit $1::int for update skip locked
        )
        returning o.id, o.notification_id, o.user_id, o.channel, o.attempts`,
-      [this.batch, this.lockSeconds],
+      [this.batch, this.lockSeconds, lease, this.maxAttempts],
     );
     if (!claimed.length) return 0;
     const nids = [...new Set(claimed.map((c) => c.notification_id))];
@@ -407,11 +430,31 @@ export class NotificationEngine {
     const byId = new Map(notes.map((n) => [n.id, n]));
     const prefs = await db.query<{ user_id: string; category: string; mode: DeliveryMode }>('select user_id, category, mode from notification_preferences where user_id = any($1)', [[...new Set(notes.map((n) => n.user_id))]]);
     const prefOf = new Map(prefs.map((p) => [`${p.user_id}:${p.category}`, p.mode]));
-    for (const c of claimed) await this.record(c.id, c.notification_id, c.channel, 'processing', c.attempts);
-    for (const c of claimed) {
+    for (let i = 0; i < claimed.length; i++) {
+      const c = claimed[i];
+      // encerrando o servidor: devolve o que ainda não começou (sem gastar a tentativa) em vez de segurar a reserva
+      if (this.stopped) {
+        await this.release(claimed.slice(i), lease);
+        break;
+      }
+      // renova a reserva SÓ deste item, logo antes de processá-lo (um lote lento não vence a reserva dos últimos itens)
+      const mine = await db.query<{ expires_at: string }>(
+        `update notification_outbox set locked_until = now() + make_interval(secs => $3::double precision)
+         where id = $1 and lease = $2 and status = 'processing' returning (expires_at < now()) as expires_at`,
+        [c.id, lease, this.lockSeconds],
+      );
+      if (!mine.length) {
+        this.leaseLost++; // outro worker já assumiu este item: não começa outra entrega
+        continue;
+      }
+      if (mine[0].expires_at) {
+        await this.finish(c, lease, { result: 'suppressed', detail: 'prazo vencido' }, 'expired');
+        continue;
+      }
+      await this.record(c.id, c.notification_id, c.channel, 'processing', c.attempts);
       const n = byId.get(c.notification_id);
       if (!n) {
-        await this.finish(c.id, c.notification_id, c.channel, c.attempts, { result: 'failed', detail: 'notificação não existe mais' });
+        await this.finish(c, lease, { result: 'failed', detail: 'notificação não existe mais' });
         continue;
       }
       const decision = decide({
@@ -426,74 +469,160 @@ export class NotificationEngine {
         groupedRecently: n.grouped,
       });
       if (!decision.send) {
-        await this.finish(c.id, c.notification_id, c.channel, c.attempts, { result: 'suppressed', detail: decision.reason });
+        await this.finish(c, lease, { result: 'suppressed', detail: decision.reason });
         continue;
       }
       const ctx: DeliveryContext = { outboxId: c.id, notificationId: n.id, userId: n.user_id, username: n.username, channel: c.channel, attempts: c.attempts, scope: n.scope, category: n.category, priority: n.priority, title: n.title, body: n.body, target: n.target, createdAt: n.created_at };
       let res: AdapterResult;
       try {
-        res = await (this.opts.adapters?.[c.channel] ?? (c.channel === 'socket' ? this.socketAdapter : this.webpushAdapter))(ctx);
+        const adapter = this.opts.adapters?.[c.channel] ?? (c.channel === 'socket' ? this.socketAdapter : this.webpushAdapter);
+        // o transporte não pode passar da reserva (se passar, vira falha temporária; pode ter chegado ao provedor: a duplicidade é inevitável e o cliente deduplica por id)
+        const limitMs = this.opts.adapterTimeoutMs ?? Math.max(200, Math.min(this.lockSeconds * 800, 60_000));
+        res = await Promise.race([adapter(ctx), new Promise<AdapterResult>((r) => setTimeout(() => r({ result: 'retry', detail: 'tempo esgotado' }), limitMs).unref())]);
       } catch (err) {
         res = { result: 'retry', detail: sanitizeError(err) };
       }
-      await this.finish(c.id, c.notification_id, c.channel, c.attempts, res);
+      await this.finish(c, lease, res);
     }
     return claimed.length;
+  }
+
+  /** Devolve itens reservados e NÃO processados (a tentativa não conta). */
+  private async release(rows: { id: string }[], lease: string) {
+    if (!rows.length) return;
+    await this.db.query(
+      `update notification_outbox set status = case when attempts - 1 > 0 then 'retry' else 'queued' end, attempts = greatest(attempts - 1, 0), lease = null, locked_until = null, next_attempt_at = now()
+       where id = any($1) and lease = $2 and status = 'processing'`,
+      [rows.map((r) => r.id), lease],
+    );
   }
 
   private async record(outboxId: string, notificationId: string, channel: string, status: string, attempt: number, detail?: string) {
     await this.db.query('insert into notification_deliveries (outbox_id, notification_id, channel, status, attempt, detail) values ($1, $2, $3, $4, $5, $6)', [outboxId, notificationId, channel, status, attempt, detail ? sanitizeError(detail) : null]);
   }
 
-  /** Registra o resultado de uma tentativa e move a fila (sucesso, nova tentativa com espera, falha definitiva). */
-  private async finish(outboxId: string, notificationId: string, channel: string, attempts: number, res: AdapterResult) {
+  /** Esgotou as tentativas: com alguma inscrição já aceita fecha como PARCIAL (enviada, mas não a todas); sem nenhuma, falha definitiva. */
+  private async settleExhausted(outboxId: string, notificationId: string, channel: string, attempts: number, acceptedSoFar: number, detail: string) {
+    let accepted = acceptedSoFar;
+    if (!accepted && channel === 'webpush') accepted = (await this.db.query<{ n: number }>("select count(*)::int as n from notification_push_attempts where outbox_id = $1 and status = 'accepted'", [outboxId]))[0].n;
+    const partial = accepted > 0;
+    await this.db.query(`update notification_outbox set status = $2, outcome = $3, locked_until = null, lease = null, last_error = $4 where id = $1 and status = 'processing'`, [outboxId, partial ? 'sent' : 'failed', partial ? 'partial' : 'none', sanitizeError(detail)]);
+    await this.record(outboxId, notificationId, channel, partial ? 'partial' : 'failed', attempts, partial ? `parcial: aceito por ${accepted}; ${detail}` : detail);
+  }
+
+  /**
+   * Registra o resultado de uma tentativa e move a fila. A atualização é CONDICIONAL ao token de reserva: se outro worker assumiu o item
+   * depois que a nossa reserva venceu, o nosso resultado tardio é descartado (não sobrescreve o do novo dono nem entra no histórico).
+   */
+  private async finish(c: { id: string; notification_id: string; channel: string; attempts: number }, lease: string, res: AdapterResult, forceStatus?: 'expired') {
     const detail = res.detail ? sanitizeError(res.detail) : null;
-    if (res.result === 'accepted') {
-      await this.db.query("update notification_outbox set status = 'sent', locked_until = null, last_error = null where id = $1", [outboxId]);
-      return this.record(outboxId, notificationId, channel, 'provider_accepted', attempts, detail ?? undefined);
+    const own = (sql: string, ...p: unknown[]) => this.db.query<{ id: string }>(`${sql} where id = $1 and lease = $2 and status = 'processing' returning id`, [c.id, lease, ...p]);
+    const lost = () => void this.leaseLost++;
+    if (forceStatus === 'expired') {
+      if (!(await own("update notification_outbox set status = 'expired', locked_until = null, lease = null")).length) return lost();
+      return this.record(c.id, c.notification_id, c.channel, 'expired', c.attempts, 'prazo vencido');
     }
-    if (res.result === 'suppressed') {
-      await this.db.query("update notification_outbox set status = 'suppressed', locked_until = null, last_error = $2 where id = $1", [outboxId, detail]);
-      return this.record(outboxId, notificationId, channel, 'suppressed', attempts, detail ?? undefined);
+    const done = async (outcome: string, delivery: string) => {
+      if (!(await own('update notification_outbox set status = $3, outcome = $4, locked_until = null, lease = null, last_error = null', 'sent', outcome)).length) return lost();
+      return this.record(c.id, c.notification_id, c.channel, delivery, c.attempts, detail ?? undefined);
+    };
+    switch (res.result) {
+      case 'accepted':
+        return done('total', 'provider_accepted');
+      case 'partial':
+        return done('partial', 'partial');
+      case 'emitted':
+        return done('emitted', 'emitted');
+      case 'no_client':
+      case 'suppressed': {
+        const delivery = res.result === 'no_client' ? 'no_client' : 'suppressed';
+        if (!(await own("update notification_outbox set status = 'suppressed', outcome = 'none', locked_until = null, lease = null, last_error = $3", detail)).length) return lost();
+        return this.record(c.id, c.notification_id, c.channel, delivery, c.attempts, detail ?? undefined);
+      }
+      case 'retry':
+        if (c.attempts < this.maxAttempts) {
+          if (!(await own("update notification_outbox set status = 'retry', locked_until = null, lease = null, last_error = $3, next_attempt_at = now() + make_interval(secs => $4::double precision / 1000)", detail, backoffMs(c.attempts))).length) return lost();
+          return this.record(c.id, c.notification_id, c.channel, 'temp_failed', c.attempts, detail ?? undefined);
+        }
+        // esgotou: parcial se alguma inscrição já aceitou; senão falha definitiva
+        if (!(await this.db.query("select id from notification_outbox where id = $1 and lease = $2 and status = 'processing'", [c.id, lease])).length) return lost();
+        return this.settleExhausted(c.id, c.notification_id, c.channel, c.attempts, res.accepted ?? 0, detail ?? 'tentativas esgotadas');
+      default:
+        if (!(await own("update notification_outbox set status = 'failed', outcome = 'none', locked_until = null, lease = null, last_error = $3", detail)).length) return lost();
+        return this.record(c.id, c.notification_id, c.channel, 'failed', c.attempts, detail ?? undefined);
     }
-    if (res.result === 'retry' && attempts < this.maxAttempts) {
-      await this.db.query("update notification_outbox set status = 'retry', locked_until = null, last_error = $2, next_attempt_at = now() + make_interval(secs => $3::double precision / 1000) where id = $1", [outboxId, detail, backoffMs(attempts)]);
-      return this.record(outboxId, notificationId, channel, 'temp_failed', attempts, detail ?? undefined);
-    }
-    await this.db.query("update notification_outbox set status = 'failed', locked_until = null, last_error = $2 where id = $1", [outboxId, detail ?? (res.result === 'retry' ? 'tentativas esgotadas' : null)]);
-    return this.record(outboxId, notificationId, channel, 'failed', attempts, detail ?? (res.result === 'retry' ? 'tentativas esgotadas' : undefined));
   }
 
   // ---------- adaptadores ----------
 
-  /** Socket.IO: aviso em tempo real para quem está conectado. A persistência já existe; quem estava offline recupera pela API. */
+  /**
+   * Socket.IO: aviso em tempo real. O que dá para afirmar: "emitido para N clientes conectados" ou "ninguém conectado". Isso NÃO é
+   * confirmação de que o cliente mostrou (só o endpoint received prova isso). A persistência já existe; quem estava offline recupera pela API.
+   */
   private socketAdapter = async (ctx: DeliveryContext): Promise<AdapterResult> => {
+    const clients = this.opts.rt?.connectedCount?.(ctx.userId);
+    if (this.testMode) testOutbox.push({ channel: 'socket', userId: ctx.userId, nid: ctx.notificationId, title: ctx.title, body: ctx.body, priority: ctx.priority, target: ctx.target });
+    if (clients === 0) return { result: 'no_client', detail: 'nenhum cliente conectado (a notificação fica persistida)' };
     const [{ n }] = await this.db.query<{ n: number }>(
       `select count(*)::int as n from notifications where user_id = $1 and read_at is null and (scope = 'personal' or $2::boolean) and (expires_at is null or expires_at > now())`,
       [ctx.userId, this.isAdmin(ctx.username)],
     );
     const payload: NotificationSocketEvent = { id: ctx.notificationId, scope: ctx.scope, category: ctx.category, priority: ctx.priority, title: ctx.title, body: ctx.body, target: ctx.target, createdAt: ctx.createdAt, unread: n };
-    if (this.testMode) testOutbox.push({ channel: 'socket', userId: ctx.userId, nid: ctx.notificationId, title: ctx.title, body: ctx.body, priority: ctx.priority, target: ctx.target });
     this.opts.rt?.emitUser(ctx.userId, 'notification:new', payload);
-    return { result: 'accepted' };
+    return { result: 'emitted', detail: clients === undefined ? 'emitido (sem contagem de clientes)' : `emitido para ${clients} cliente(s)` };
   };
 
   /**
-   * Web Push existente (mesmas chaves VAPID, mesmas inscrições, mesma limpeza de inscrições mortas). NÃO usa a supressão por
-   * "pessoa ativa em qualquer aparelho" do sendPush: a decisão é de decide(). Só vai título/descrição genéricos e o id.
+   * Web Push existente (mesmas chaves VAPID, mesmas inscrições, mesma limpeza de inscrições mortas), agora POR INSCRIÇÃO:
+   *  - as inscrições são lidas de novo a cada tentativa (troca de conta/cancelamento: quem não é mais da conta NÃO recebe retentativas);
+   *  - quem já aceitou não é reenviado; só as pendentes (falha temporária) e as novas;
+   *  - o resultado é agregado: total, parcial, retentativa ou falha.
+   * NÃO usa a supressão por "pessoa ativa em qualquer aparelho" do sendPush: a decisão é de decide(). Só título/descrição genéricos e o id.
    */
   private webpushAdapter = async (ctx: DeliveryContext): Promise<AdapterResult> => {
     const subs = await loadSubscriptions(this.db, [ctx.userId]);
-    if (!subs.length) return { result: 'suppressed', detail: 'no_device' };
+    const prior = await this.db.query<{ subscription_id: string; status: 'accepted' | 'temporary' | 'permanent' }>('select subscription_id, status from notification_push_attempts where outbox_id = $1', [ctx.outboxId]);
+    if (!subs.length && !prior.some((p) => p.status === 'accepted')) return { result: 'suppressed', detail: 'no_device' };
+    const done = new Map(prior.map((p) => [p.subscription_id, p.status]));
+    const todo = subs.filter((s) => !done.has(s.id) || done.get(s.id) === 'temporary');
     const payload = { title: ctx.title, body: ctx.body, tag: `n:${ctx.notificationId}`, kind: 'engine' as const, nid: ctx.notificationId, priority: ctx.priority };
-    if (this.testMode) {
-      testOutbox.push({ channel: 'webpush', userId: ctx.userId, nid: ctx.notificationId, title: payload.title, body: payload.body, priority: ctx.priority, target: ctx.target, subscriptions: subs.length });
-      return { result: 'accepted', detail: `teste: ${subs.length} inscrição(ões)` };
+    const mark = async (id: string, status: 'accepted' | 'temporary' | 'permanent') =>
+      this.db.query(
+        `insert into notification_push_attempts (outbox_id, subscription_id, status, attempts, last_error) values ($1, $2, $3, 1, $4)
+         on conflict (outbox_id, subscription_id) do update set status = case when notification_push_attempts.status = 'accepted' then 'accepted' else excluded.status end,
+           attempts = notification_push_attempts.attempts + 1, last_error = excluded.last_error, updated_at = now()`,
+        [ctx.outboxId, id, status, status === 'accepted' ? null : status === 'temporary' ? 'falha temporária' : 'inscrição encerrada ou recusada'],
+      );
+    if (todo.length) {
+      if (this.testMode) {
+        testOutbox.push({ channel: 'webpush', userId: ctx.userId, nid: ctx.notificationId, title: payload.title, body: payload.body, priority: ctx.priority, target: ctx.target, subscriptions: todo.length });
+        for (const s of todo) await mark(s.id, 'accepted');
+      } else {
+        const out = await (this.opts.pushSender ?? sendToSubscriptions)(this.db, todo, payload);
+        // sem resultado por inscrição (remetente antigo/simulado): usa os totais, sem inventar quem foi quem
+        const results = out.results?.length ? out.results : todo.map((s, i) => ({ id: s.id, result: i < out.accepted ? ('accepted' as const) : i < out.accepted + out.temporary ? ('temporary' as const) : ('permanent' as const) }));
+        for (const r of results) await mark(r.id, r.result);
+      }
     }
-    const out = await (this.opts.pushSender ?? sendToSubscriptions)(this.db, subs, payload);
-    if (out.accepted > 0) return { result: 'accepted', detail: `aceito por ${out.accepted} de ${out.total}` };
-    if (out.temporary > 0) return { result: 'retry', detail: `falha temporária em ${out.temporary} de ${out.total}` };
-    return { result: 'failed', detail: 'inscrições encerradas ou recusadas pelo provedor' };
+    // agrega: aceitas (inclusive as de tentativas anteriores), pendentes que AINDA são da conta, encerradas; as que saíram da conta são ignoradas
+    const now = await this.db.query<{ subscription_id: string; status: 'accepted' | 'temporary' | 'permanent' }>('select subscription_id, status from notification_push_attempts where outbox_id = $1', [ctx.outboxId]);
+    const owned = new Set(subs.map((s) => s.id));
+    let acc = 0;
+    let tmp = 0;
+    let perm = 0;
+    let moved = 0;
+    for (const r of now) {
+      if (r.status === 'accepted') acc++;
+      else if (r.status === 'permanent') perm++;
+      else if (owned.has(r.subscription_id)) tmp++;
+      else moved++; // falhou temporariamente e depois saiu da conta (troca de conta/cancelamento): não recebe retentativa
+    }
+    const total = acc + tmp + perm;
+    const extra = moved ? `; ${moved} saiu(íram) da conta` : '';
+    if (tmp > 0) return { result: 'retry', accepted: acc, detail: `parcial: aceito por ${acc} de ${total}; ${tmp} com falha temporária${extra}` };
+    if (acc === 0) return perm > 0 ? { result: 'failed', detail: `todas as ${perm} inscrição(ões) encerradas ou recusadas${extra}` } : { result: 'suppressed', detail: 'no_device' };
+    if (perm > 0) return { result: 'partial', detail: `parcial: aceito por ${acc} de ${total}; ${perm} encerrada(s)${extra}` };
+    return { result: 'accepted', detail: `aceito por ${acc} de ${total} inscrição(ões)${extra}` };
   };
 
   // ---------- limpeza ----------

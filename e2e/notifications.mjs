@@ -228,7 +228,7 @@ try {
   step('preferências individuais e leitura: "só na central" vale, o contador acompanha e cada conta é independente');
 
   // ---------- sincronização depois de reconexão ----------
-  const newest = (await A('/notifications?limit=1', null, equipe.token)).newestCursor;
+  const newest = (await A('/notifications?limit=1', null, equipe.token)).resumeCursor;
   wEquipe.s.close();
   await A('/support', { category: 'bug', subject: 'Chamado offline', message: 'Chegou com a equipe desconectada' }, bia.token);
   await sleep(600);
