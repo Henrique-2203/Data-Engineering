@@ -330,6 +330,14 @@ await db.query(`update ops_occurrences set state = 'resolved', resolved_at = now
 await eng.cleanup();
 eq(await cnt('ops_occurrences'), 0, 'limpeza: resolvidas há mais de 90 dias saem (com o histórico)');
 
+// ============ 13. lista limitada nunca é apresentada como completa ============
+await wipe();
+await db.query(`insert into reports (id, reporter_id, target_type, target_id, reason) select 'RL' || g, $1, 'user', 'x' || g, 'spam' from generate_series(1, 205) g`, [ids.ana]);
+o = await overview();
+eq([o.items.length, o.total, o.limited], [200, 205, true], 'mais de 200 em aberto: a lista traz 200, informa o total real (205) e `limited`');
+eq(o.counts.open[2], 205, 'e os contadores usam o total REAL (não os 200 da lista)');
+eq((await overview('resolved')).limited, false, 'lista que cabe inteira: limited falso');
+
 http.close();
 await db.close();
 console.log(`\nOK: ${n} verificações da central de operações`);

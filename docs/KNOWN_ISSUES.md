@@ -44,6 +44,11 @@ Formato: **sintoma → o que se sabe → o que foi tentado → o que falta**. At
 ## Pendências abertas
 Ver `docs/ROADMAP.md` (P0 e P1) e `docs/HANDOFF.md` ("Aguardando o dono").
 
+## Suporte conversacional (N3.1)
+- Reabrir: no máximo 3 vezes por chamado e até 30 dias depois de encerrar; depois, só um chamado novo.
+- Rascunhos ficam só na memória da aba (não sobrevivem a recarregar a página).
+- A equipe só pode encerrar (não reabre pela pessoa); só a pessoa reabre. Notificação por push da resposta da equipe depende de a pessoa ter ligado as notificações (não validado em aparelho real).
+
 ## Central de operações (N3)
 - Monitoramento de P0 **parcial**: só backups (48 h + ≥ 2 falhas) e banco ≥ 95%. Sem detector para segurança, saúde das transmissões (métricas diárias, sem janela curta) e queda do servidor (exige monitoramento externo): "0 críticos" nunca é afirmado.
 - A conferência das fontes é sob demanda (≥ 15 s entre conferências); uma mudança numa entidade pelo fluxo real aparece na central na próxima abertura/atualização (o botão "Atualizar" força).

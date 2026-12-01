@@ -682,6 +682,9 @@ try {
     await m.locator('.fc-row', { hasText: 'Apoio aguardando conferência' }).click();
     await occDetail(m).locator('.fc-chipstate', { hasText: 'Resolvido' }).waitFor();
     assert(/resolvido na entidade real/.test(await occDetail(m).innerText()), 'estado resolvido mostra a origem (entidade real)');
+    const resolvedTxt = await occDetail(m).innerText();
+    assert(/impacto \(histórico\)/i.test(resolvedTxt) && /ação recomendada \(histórico\)/i.test(resolvedTxt) && /não é uma pendência atual/.test(resolvedTxt), 'resolvida: impacto e ação aparecem como HISTÓRICO, não como pendência atual');
+    assert((await occDetail(m).getByRole('button', { name: 'Ver na seção' }).count()) === 1 && (await occDetail(m).getByRole('button', { name: /resolver na seção/ }).count()) === 0, 'resolvida: rótulo de consulta ("Ver na seção"), nunca "Abrir e resolver"');
     await settle(m);
     await noOverflow(m, 'celular ocorrência resolvida');
     await m.screenshot({ path: `${shots}/n3/4-estado-resolvido-mobile.png` });
