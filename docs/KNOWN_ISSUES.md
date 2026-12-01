@@ -44,6 +44,12 @@ Formato: **sintoma → o que se sabe → o que foi tentado → o que falta**. At
 ## Pendências abertas
 Ver `docs/ROADMAP.md` (P0 e P1) e `docs/HANDOFF.md` ("Aguardando o dono").
 
+## Central de operações (N3)
+- Monitoramento de P0 **parcial**: só backups (48 h + ≥ 2 falhas) e banco ≥ 95%. Sem detector para segurança, saúde das transmissões (métricas diárias, sem janela curta) e queda do servidor (exige monitoramento externo): "0 críticos" nunca é afirmado.
+- A conferência das fontes é sob demanda (≥ 15 s entre conferências); uma mudança numa entidade pelo fluxo real aparece na central na próxima abertura/atualização (o botão "Atualizar" força).
+- O e-mail só vira ocorrência pelo limiar da N1 (3 falhas em 30 min); falhas isoladas ficam como "suspeita" na cobertura. A contagem de falhas de e-mail anteriores a um reinício do servidor não é recuperada (estado em memória).
+- A lista de ocorrências em aberto é limitada a 200 e não pagina.
+
 ## Founder Center (N2)
 - Críticos (P0) aparece como **indisponível**: não há detecção automática de incidentes críticos (N3). Só o laboratório gera P0 (evento de teste).
 - Sem estado operacional por alerta (reconhecer/resolver) nem histórico de investigação (N3); o detalhe só leva à seção real do painel.

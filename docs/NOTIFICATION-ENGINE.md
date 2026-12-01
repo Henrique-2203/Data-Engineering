@@ -183,3 +183,29 @@ Extensões **mínimas** do servidor feitas na N2 (o resto da API é a da N1.1):
 - A contagem "não lidas" **não** é incidente em aberto: os cartões da central de operações usam o estado real de chamados, denúncias, apoios, backup e e-mail (ver `FOUNDER-CENTER-DESIGN.md` §8.2).
 - **N2.1:** `GET /notifications/unread-count` devolve também `byPriority: { admin: [P0..P4], personal: [P0..P4] }` (contagem **exata**, escopo a escopo; o `unread` e `byScope` continuam iguais). A paginação por prioridade da central de alertas usa `GET /notifications?priority=N&cursor=...` e **não** interfere nos cursores de sincronização (§6.3).
 
+## 15. Central de operações (N3): ocorrências
+**Ocorrência = problema operacional ATIVO; notificação = aviso histórico.** Ler uma notificação não reconhece nem resolve uma ocorrência (e reconhecer não marca nada como lido). Código: `server/src/notifications/ops.ts`, contratos e textos fechados em `shared/ops.ts`, rotas em `routes.ts`.
+
+**Estrutura mínima:** `ops_occurrences` (chave determinística; no máximo **uma ativa por chave**, índice único parcial) e `ops_occurrence_events` (histórico = **trilha de auditoria**: ação, responsável, horário, motivo; evidências únicas por ocorrência, então a contagem é idempotente). Limpeza: resolvidas há mais de 90 dias.
+
+**Estados:** `pending` (Pendente) → `acknowledged` (Reconhecido) → `investigating` (Em investigação, com responsável) → `resolved`. Ações (`POST /ops/occurrences/:id/acknowledge|investigate|release|resolve`, só equipe **agora**, 404 para os demais, limite de taxa, transições condicionais no SQL, idempotentes): reconhecer, assumir (também tira de outra pessoa; fica no histórico), devolver (só quem assumiu) e **resolver (só incidente técnico, com motivo de 3 a 200 caracteres)**. `GET /ops/occurrences?state=open|resolved[&fresh=1]` e `GET /ops/occurrences/:id` (com histórico). Socket.IO: `ops:changed` (sem payload) avisa os aparelhos da equipe; **sem polling**: a conferência das fontes é sob demanda (intervalo mínimo de 15 s; `fresh=1` do botão "Atualizar" a força), ao abrir a central.
+
+**Fonte da verdade da resolução:** denúncia (`reports.status='open'`), chamado (`support_tickets.status='open'` = aguardando a equipe) e apoio (`supporters.status='pending'`) têm ocorrência por entidade (chaves `report:<id>`, `support:<id>`, `apoio:<uid>:<instante>`); **não existe segundo "resolvido"**: quando a entidade deixa de estar aberta a ocorrência vira "resolvida (entidade)" e a central **não oferece resolver** (só o link para o fluxo real). Se a entidade volta a abrir (nova resposta da pessoa), a mesma ocorrência **reabre** (`reopen_count`). Denúncia e chamado **nunca são P0** (denúncia grave = P1, as demais P2; chamado P2; apoio P2). Preferência de notificação desligada **não esconde** a pendência.
+
+**Agrupamento de incidentes técnicos** (por serviço e tipo de problema, nunca por título): `email:failing`, `backup:failed`, `capacity:<limite>` (o banco de dados usa o tipo `storage`). Cada evidência conta UMA vez (hora da falha de e-mail, id do backup, dia do limite). Registra primeira/última ocorrência, quantidade, severidade, estado, serviço, responsável, histórico e ação recomendada (catálogo).
+**Recorrência e cooldown:** depois de resolvida, nova falha em até **24 h reabre a mesma** ocorrência; depois disso abre **outra** (a antiga fica no histórico). A ocorrência **não cria avisos novos**: os produtores da N1 (e-mail, backup, capacidade) continuam únicos; só o P0 gera um aviso (`ops_critical`), **uma vez por geração** (`dedupeKey` = ocorrência + reaberturas), então reconferir não repete.
+
+**Detectores (todos reaproveitam fontes existentes):**
+| Detector | Regra | Estado |
+|---|---|---|
+| Denúncias, Suporte, Apoios | entidades abertas | ativo |
+| Backups | P1 = backup mais recente falhou; **P0 = nenhum backup bem-sucedido em 48 h E ≥ 2 falhas nesse período**; recuperação = backup concluído e conferido | ativo (indisponível sem `BACKUP_KEY`) |
+| E-mail | abre no limiar da N1 (3 falhas em 30 min); 1–2 falhas = **suspeita** (aparece na cobertura, não abre); recupera com envio bem-sucedido depois da última falha | ativo (indisponível sem provedor) |
+| Limites do plano / banco | ≥ 80% = P2; **banco ≥ 90% P1, ≥ 95% P0**; arquivos ≥ 95% P1; recuperação abaixo de 75% (histerese) | ativo (indisponível com banco embutido) |
+| Saúde das transmissões | **indisponível**: as métricas são somadas por dia, sem janela curta nem contagem de sessões distintas; nenhum alerta de FPS por amostra única | indisponível |
+| Incidentes de segurança | sem fonte confiável | indisponível |
+| Servidor fora do ar | exige monitoramento externo | fora do escopo |
+**Cobertura honesta:** a resposta traz `coverage` (ok / detectado / suspeita / indisponível, com o motivo, sem URLs nem segredos) e `criticalCoverageComplete`. Fonte que falha vira **indisponível** e **nunca** resolve ou "recupera" nada. Com cobertura incompleta, "0 críticos" é mostrado como "—" (cobertura parcial), nunca como zero.
+
+Rotas de laboratório (só `NOTIFICATION_TEST_OUTBOX=1`, fora de produção): `POST /notifications/test-ops {email:n}` injeta falhas de e-mail pelo caminho real do motor.
+

@@ -146,3 +146,12 @@ Linhas de ~56 px (faixa de prioridade, ícone, título, não lida, descrição d
 | Chamados "abertos" x "sem resposta" | **Verificado no servidor:** `/admin/support/count` conta `status = 'open'`; o chamado fica `open` quando a **pessoa** abre/responde e vira `answered` quando a equipe responde. Logo `open` = **aguardando a equipe**, e o rótulo passou a ser "Chamados aguardando a equipe". |
 | Sparkline de pessoas ativas | O número é de **pessoas únicas** na janela; o gráfico é de **ativos por dia** (a soma do gráfico seria maior). O gráfico tem a nota "ativos por dia" (título/aria-label) para não induzir a somar. |
 
+---
+
+## 10. Central de operações (N3) — mesmo design V2.1
+Sem redesenho. **Separação na interface:** *ocorrências em aberto* (problemas ativos, estado operacional real) · *notificações não lidas* (avisos) · *histórico de acontecimentos* (Atividades).
+- **Início:** os três cartões (Críticos, Urgentes, Pendências) agora contam **ocorrências** (motor ligado; com o motor desligado continua o modo das entidades da N2). O painel expandido lista as ocorrências (cada uma com seu estado) e, em Críticos, **o que é monitorado e o que não é**; com cobertura incompleta, Críticos mostra "—"/"parcial", nunca "0". O destaque é o problema **ativo** mais grave detectado (P0, depois P1); um aviso P0 sem ocorrência continua "aviso recebido". "Tudo em dia" só se P0–P2 = 0 e as fontes de entidade estão monitoradas; o texto diz o que é e o que não é monitorado.
+- **Alertas → Atenção** (padrão): ocorrências por severidade (P0 → P1 → P2) com chip de estado (Pendente · Reconhecido · Em investigação · Resolvido), serviço, nº de falhas agrupadas, responsável; subvisão "Em aberto | Resolvidas"; link "N notificações não lidas (separado das ocorrências)"; e "O que é monitorado" (cobertura). **Todas** e **Não lidas** continuam sendo visões de **notificações**.
+- **Detalhe da ocorrência** (painel/folha): prioridade e estado, impacto, ação recomendada, primeira/última ocorrência, falhas relacionadas, responsável, histórico (ação · quem · quando · motivo) e links. Ações só quando aplicáveis: Reconhecer, Assumir investigação, Devolver e (só incidente técnico) Marcar como resolvida com motivo; denúncia/chamado/apoio mostram apenas "Abrir e resolver na seção" e a explicação.
+- Outro aparelho da mesma conta atualiza por `ops:changed` (sem polling).
+

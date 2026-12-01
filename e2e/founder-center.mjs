@@ -13,8 +13,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const shots = path.resolve('e2e/screenshots/founder');
 mkdirSync(shots, { recursive: true });
-mkdirSync(`${shots}/carga`, { recursive: true });
-mkdirSync(`${shots}/avaliacao`, { recursive: true });
+mkdirSync(`${shots}/n3`, { recursive: true });
 const step = (m) => console.log(`✓ ${m}`);
 const assert = (c, m) => {
   if (!c) throw new Error(`FALHOU: ${m}`);
@@ -158,7 +157,6 @@ try {
   await waitBadge(p, await serverUnread(), 'o sino mostra o contador REAL do servidor');
   const ys = await p.evaluate(() => ({ ops: document.querySelector('#fc-ops-h').getBoundingClientRect().top, growth: document.querySelector('#fc-growth-h').getBoundingClientRect().top, recent: document.querySelector('#fc-recent-h').getBoundingClientRect().top }));
   assert(ys.ops < ys.growth && ys.growth < ys.recent, 'ordem: central de operações → crescimento → atividades recentes');
-  await p.screenshot({ path: `${shots}/desktop-1-inicio.png` });
   await noOverflow(p, 'desktop início');
   step('início: ordem da hierarquia respeitada e sino com o contador real do servidor');
 
@@ -166,35 +164,35 @@ try {
   const cardsBox = await p.locator('.fc-ops').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.height)]; }));
   assert(cardsBox.length === 3 && new Set(cardsBox.map((c) => c[1])).size === 1, 'os três cartões (Críticos, Urgentes, Pendências) estão na MESMA linha');
   assert(cardsBox.every((c) => c[2] < 130), `cartões compactos (altura ${cardsBox.map((c) => c[2])})`);
-  assert(/indisponível/.test(await p.locator('.fc-ops').first().innerText()), 'Críticos: indisponível (sem monitoramento automático), nunca "0 incidentes"');
+  assert(/parcial/.test(await p.locator('.fc-ops').first().innerText()) && /—/.test(await p.locator('.fc-ops').first().innerText()) && /cobertura parcial/.test((await p.locator('.fc-ops').first().getAttribute('aria-label')) ?? ''), 'Críticos: "—" com cobertura parcial (monitoramento incompleto), NUNCA "0 incidentes"');
   assert((await p.locator('.fc-ops-grid').innerText()).length < 120, 'os cartões não têm parágrafos explicativos (só nome, número e estado)');
   assert((await p.locator('#fc-ops-detail').count()) === 0, 'o detalhamento começa recolhido');
   await p.getByRole('button', { name: /^Pendências: / }).click();
   const detail = p.locator('#fc-ops-detail');
   await detail.waitFor();
   const dtxt = await detail.innerText();
-  assert(/Denúncias abertas\s*1/.test(dtxt) && /Chamados aguardando a equipe\s*2/.test(dtxt) && /Apoios para conferir\s*1/.test(dtxt), 'pendências operacionais vêm das entidades reais (rótulo = estado medido: aguardando a equipe)');
+  assert((await detail.locator('.fc-ops-occ li').count()) === 4 && /Chamado aguardando a equipe/.test(dtxt) && /Apoio aguardando conferência/.test(dtxt) && /Denúncia aguardando análise/.test(dtxt), 'pendências = OCORRÊNCIAS reais (2 chamados, 1 apoio, 1 denúncia) com o estado de cada uma');
+  assert((await detail.getByText('Pendente').count()) === 4, 'estado operacional de cada ocorrência (Pendente)');
   assert(/Ler um aviso não resolve nada/.test(dtxt) && /não lidos? desta prioridade/.test(dtxt), 'separa pendência operacional de notificações não lidas');
   assert((await p.getByRole('button', { name: /^Pendências: / }).getAttribute('aria-expanded')) === 'true', 'aria-expanded = true');
   await p.getByRole('button', { name: /^Urgentes: / }).click();
-  assert(/Denúncias graves abertas\s*1/.test(await p.locator('#fc-ops-detail').innerText()), 'tocar em outro cartão troca o detalhamento (Urgentes: denúncia grave)');
+  assert(/Denúncia aguardando análise/.test(await p.locator('#fc-ops-detail').innerText()), 'tocar em outro cartão troca o detalhamento (Urgentes: denúncia grave)');
+  await p.getByRole('button', { name: /^Críticos: / }).click();
+  const crit = await p.locator('#fc-ops-detail').innerText();
+  assert(/Monitorado: .*backup/i.test(crit) && /Sem monitoramento: .*(segurança|transmiss)/i.test(crit), 'Críticos: detalha o que é monitorado e o que NÃO é');
+  assert(/não prova/.test(crit), '...e que "nenhum detectado" não prova ausência de problema');
   await p.getByRole('button', { name: 'Recolher', exact: true }).click();
   assert((await p.locator('#fc-ops-detail').count()) === 0, 'recolher fecha o detalhamento');
   step('central de operações compacta: três cartões na mesma linha, detalhamento expansível e recolhível, pendência ≠ não lidas');
 
-  // destaque: P0 só existe como AVISO recebido (nunca "incidente ativo"); abrir marca como lida
-  const before = await serverUnread();
-  assert(/aviso recebido/.test(await p.locator('.fc-critical').innerText()), 'P0 aparece como "aviso recebido"');
-  await p.getByRole('button', { name: /Ver aviso/ }).click();
-  await p.getByRole('complementary', { name: 'Detalhes da notificação' }).waitFor();
-  await p.getByText('O que aconteceu').waitFor();
-  await waitBadge(p, before - 1, 'abrir o detalhe marca como lida (o contador cai 1)');
-  assert((await serverUnread()) === before - 1, 'e o servidor concorda');
-  await noOverflow(p, 'desktop detalhe');
-  assert((await p.getByRole('button', { name: /Marcar como lida/ }).count()) === 0, 'já lida: sem botão de marcar');
-  assert(/Ler este aviso não resolve nada/.test(await p.locator('.fc-detail').innerText()), 'o detalhe avisa que ler não resolve');
+  // destaque: com a central de operações, é o problema ATIVO mais grave (aqui: denúncia grave em aberto, detectada nas entidades reais)
+  assert(/em aberto agora/.test(await p.locator('.fc-critical').innerText()) && /Denúncia aguardando análise/.test(await p.locator('.fc-critical').innerText()), 'destaque = P1 ativo vindo da ocorrência real (não de uma notificação antiga)');
+  await p.getByRole('button', { name: /Analisar/ }).click();
+  await p.getByRole('complementary', { name: 'Detalhes da ocorrência' }).waitFor();
+  await p.getByText('Ação recomendada').waitFor();
+  await noOverflow(p, 'desktop detalhe da ocorrência');
   await p.getByRole('button', { name: 'Fechar detalhes' }).click();
-  step('destaque crítico = aviso recebido; "Ver aviso" abre o detalhe e marca como lida; nenhum botão fictício de resolver');
+  step('destaque = ocorrência ativa real; "Analisar" abre o detalhe da ocorrência');
   // status compacto: resumo + expansão com a explicação
   assert(/Serviço acessível/.test(await p.locator('.fc-status').innerText()) && /atualizado/.test(await p.locator('.fc-status').innerText()), 'status compacto: estado + hora da última atualização');
   assert(!/garante/.test(await p.locator('.fc-status').innerText()), 'a explicação longa fica escondida');
@@ -221,19 +219,13 @@ try {
   const apiCount = async (q) => (await apiAll(on, 'equipe', q)).length;
   await p.locator('.fc-sev').first().waitFor();
   const order = await p.locator('.fc-sev').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  assert(order[0].startsWith('Críticos') && order[1].startsWith('Urgentes') && order[2].startsWith('Pendências'), `ordem por severidade: ${order}`);
+  assert(order.length === 2 && order[0].startsWith('Urgentes') && order[1].startsWith('Pendências'), `Atenção = OCORRÊNCIAS em aberto por severidade: ${order}`);
   const sevRows = (label) => p.locator(`.fc-sev[aria-label^="${label}"] .fc-row`);
-  eq(await sevRows('Urgentes').count(), 20, 'Urgentes: primeira página de 20 (há 26)');
-  assert((await sevRows('Pendências').count()) > 0, 'Pendências aparecem MESMO com Urgentes ainda tendo páginas (cada severidade pagina sozinha no servidor)');
-  await p.locator('.fc-sev[aria-label^="Urgentes"]').getByRole('button', { name: /Carregar mais/ }).click();
-  await waitCount(p, '.fc-sev[aria-label^="Urgentes"] .fc-row', await apiCount('&priority=1'), 'Urgentes: página 2 completa o total do servidor');
-  const pendTotal = await apiCount('&priority=2');
-  for (let g = 0; g < 10 && (await p.locator('.fc-sev[aria-label^="Pendências"]').getByRole('button', { name: /Carregar mais/ }).count()); g++) {
-    await p.locator('.fc-sev[aria-label^="Pendências"]').getByRole('button', { name: /Carregar mais/ }).click();
-    await sleep(250);
-  }
-  await waitCount(p, '.fc-sev[aria-label^="Pendências"] .fc-row', pendTotal, 'Pendências: todas as páginas');
-  step('alertas "Atenção": P0 → P1 → P2, cada severidade paginada no servidor (ordem por prioridade vale para o histórico todo)');
+  eq([await sevRows('Urgentes').count(), await sevRows('Pendências').count()], [1, 4], 'Urgentes 1 (denúncia grave) e Pendências 4 (denúncia, 2 chamados, apoio): estado real, não notificações');
+  assert((await p.locator('.fc-attention .fc-row').filter({ hasText: 'Pendente' }).count()) === 5, 'cada linha mostra o estado operacional (Pendente)');
+  assert(/notificaç(ão|ões) não lidas?/.test(await p.locator('.fc-unread-link').innerText()) && /separado das ocorrências/.test(await p.locator('.fc-unread-link').innerText()), 'notificações não lidas aparecem SEPARADAS das ocorrências');
+  assert(/O que é monitorado/.test(await p.locator('.fc-coverage summary').innerText()), 'a cobertura do monitoramento está acessível');
+  step('alertas "Atenção": ocorrências em aberto por severidade (P1 → P2), com estado operacional; notificações e cobertura separadas');
 
   // filtros compactos: painel + etiquetas ativas sempre visíveis
   await openFilters(p);
@@ -271,7 +263,6 @@ try {
   }
   await p.getByText('Fim do histórico.').waitFor();
   eq(await rows(p).count(), infra, `o filtro "Infraestrutura" valeu para TODO o histórico (${infra} itens), não só para os 20 primeiros`);
-  await p.screenshot({ path: `${shots}/carga/desktop-120-alertas-todas.png` });
   step('alertas "Todas": filtro de categoria + paginação cobrem todo o histórico (120+ itens)');
   await p.getByRole('button', { name: /Remover filtro de categoria/ }).click();
   await p.getByRole('radio', { name: /Não lidas/ }).click();
@@ -284,7 +275,7 @@ try {
   await p.getByLabel('Filtrar por categoria').selectOption('support');
   await waitCount(p, '.fc-row', 2, 'suporte');
   await rows(p).first().click();
-  await p.getByRole('button', { name: 'Abrir Suporte' }).click();
+  await p.getByRole('button', { name: 'Abrir e resolver na seção' }).click();
   const panel = p.getByRole('dialog', { name: 'Painel da equipe' });
   await panel.waitFor();
   await panel.getByRole('tab', { name: /Suporte/ }).waitFor();
@@ -292,7 +283,7 @@ try {
   await p.keyboard.press('Escape');
   await p.getByRole('button', { name: /Founder Center/ }).first().click();
   await dialog(p).waitFor();
-  step('detalhe → ação "Abrir Suporte" leva ao painel completo (destino da lista fechada)');
+  step('detalhe da ocorrência → "Abrir e resolver na seção" leva ao painel completo (a resolução é do fluxo real)');
 
   // ---- atividades: cronológica, por dia, filtro de categoria numa linha só ----
   await nav(p, 'Atividades', false);
@@ -570,17 +561,19 @@ try {
     await m.getByText('Tudo em dia').waitFor({ timeout: 20000 });
     await m.getByText('Tudo em dia').scrollIntoViewIfNeeded();
     await settle(m);
-    await m.screenshot({ path: `${shots}/avaliacao/mobile-6-sem-pendencias.png` });
     await noOverflow(m, 'celular sem pendências');
     step('sem pendências: mensagem positiva só quando todas as fontes responderam');
     await m.context().close();
   }
 
   // =============================================================================================
-  // H. imagens de AVALIAÇÃO VISUAL: cenário representativo (cadastros, suporte, denúncias, apoio, lista de espera, backup)
+  // H. N3 — central de operações: ocorrências, ações, resolução, outro aparelho (cenário representativo; 4 screenshots)
   // =============================================================================================
   {
-    const open2 = async (vp, tab) => {
+    const tok = visual.users.equipe.token;
+    const list = async (state = 'open') => (await visual.api(`/ops/occurrences?state=${state}&fresh=1`, null, tok)).items;
+    const unreadV = async () => (await visual.api('/notifications/unread-count', null, tok)).byScope.admin;
+    const openV = async (vp, tab) => {
       const pg = await open(visual, 'equipe', vp, { dpr: 2 });
       const mobile = vp.width < 700;
       const entry = mobile ? pg.getByRole('button', { name: /Alertas da equipe/ }).first() : pg.getByRole('button', { name: /Founder Center/ }).first();
@@ -590,56 +583,115 @@ try {
       await nav(pg, tab, mobile);
       return pg;
     };
-    const m = await open2(PHONE, 'Início');
+    const occDetail = (pg) => pg.getByRole('complementary', { name: 'Detalhes da ocorrência' });
+
+    // ---- a lista de ocorrências: falhas agrupadas, entidades independentes ----
+    const d = await openV(DESKTOP, 'Alertas');
+    await d.locator('.fc-sev').first().waitFor();
+    const att = await d.locator('.fc-attention').innerText();
+    assert(/Envio de e-mails falhando/.test(att) && /6 falhas/.test(att), 'seis falhas de e-mail aparecem como UMA ocorrência (6 falhas agrupadas)');
+    eq((await list()).filter((o) => o.kind === 'email').length, 1, '(servidor) uma única ocorrência de e-mail');
+    eq((await list()).filter((o) => o.kind === 'report').length, 3, 'três denúncias = três ocorrências independentes (títulos iguais NÃO agrupam)');
+    assert(!(await list()).some((o) => o.priority === 0), 'nenhum P0 inventado no cenário');
+
+    // ---- detalhe, reconhecer (sem resolver e sem mexer nas notificações), assumir ----
+    await d.locator('.fc-row', { hasText: 'Envio de e-mails falhando' }).click();
+    const det = occDetail(d);
+    await det.waitFor();
+    await det.getByText(/ação recomendada/i).waitFor();
+    const dt = await det.innerText();
+    for (const t of ['Impacto', 'Ação recomendada', 'Primeira ocorrência', 'Última ocorrência', '6 falhas agrupadas', 'ninguém ainda', 'Ocorrência aberta', 'Pendente']) assert(dt.toLowerCase().includes(t.toLowerCase()), `detalhe mostra "${t}"`);
+    for (const b of ['Reconhecer', 'Assumir investigação', 'Marcar como resolvida', 'Abrir seção']) assert((await det.getByRole('button', { name: b }).count()) === 1, `ação disponível: ${b}`);
+    const snapshotStates = async () => JSON.stringify((await list()).map((o) => [o.id, o.state]).sort());
+    const unreadBefore = await unreadV();
+    const statesBefore = await snapshotStates();
+    await visual.api('/notifications/read', { all: true, scope: 'admin' }, tok); // LER todas as notificações
+    eq(await snapshotStates(), statesBefore, 'LER todas as notificações não reconhece nem resolve nenhuma ocorrência');
+    assert((await unreadV()) < unreadBefore, '(as notificações ficaram lidas)');
+    await visual.api('/notifications/test-event', { priority: 3, count: 2 }, tok); // volta a ter não lidas para provar o inverso
+    const unreadMid = await unreadV();
+    await det.getByRole('button', { name: 'Reconhecer' }).click();
+    await det.locator('.fc-chipstate', { hasText: 'Reconhecido' }).waitFor();
+    eq(await unreadV(), unreadMid, 'RECONHECER a ocorrência não marca nenhuma notificação como lida');
+    assert((await det.innerText()).includes('Reconhecida'), 'histórico registra o reconhecimento');
+    // segundo aparelho (mesma conta) atualiza sozinho, sem recarregar
+    const d2 = await openV(DESKTOP, 'Alertas');
+    await d2.locator('.fc-row', { hasText: 'Envio de e-mails falhando' }).locator('.fc-chipstate', { hasText: 'Reconhecido' }).waitFor();
+    await det.getByRole('button', { name: 'Assumir investigação' }).click();
+    await det.locator('.fc-chipstate', { hasText: 'Em investigação' }).waitFor();
+    await d2.locator('.fc-row', { hasText: 'Envio de e-mails falhando' }).locator('.fc-chipstate', { hasText: 'Em investigação' }).waitFor({ timeout: 15000 });
+    assert((await d2.locator('.fc-row', { hasText: 'Envio de e-mails falhando' }).innerText()).includes('@equipe'), 'o outro aparelho vê o responsável (atualizado pelo evento ops:changed, sem polling)');
+    await d2.context().close();
+    assert((await det.innerText()).includes('@equipe'), 'responsável no detalhe');
+    await noOverflow(d, 'desktop ocorrência');
+    await settle(d);
+    await d.screenshot({ path: `${shots}/n3/1-ocorrencia-desktop.png` });
+    step('ocorrência: detalhe completo, reconhecer/assumir sem tocar nas notificações, outro aparelho atualiza por evento');
+
+    // ---- entidade real: a central NÃO oferece "resolver"; resolver é no fluxo real ----
+    await d.getByRole('button', { name: 'Fechar detalhes' }).click();
+    await d.locator('.fc-row', { hasText: 'Denúncia aguardando análise' }).first().click();
+    await occDetail(d).waitFor();
+    await occDetail(d).getByText(/ação recomendada/i).waitFor();
+    eq(await occDetail(d).getByRole('button', { name: 'Marcar como resolvida' }).count(), 0, 'denúncia: SEM botão de resolver na central (nada de ação fictícia)');
+    assert(/se resolve sozinha quando a entidade deixa de estar aberta/.test(await occDetail(d).innerText()), '...e explica que a resolução é do fluxo real');
+    assert((await occDetail(d).getByRole('button', { name: 'Abrir e resolver na seção' }).count()) === 1, 'com o link autorizado para a seção');
+    await d.getByRole('button', { name: 'Fechar detalhes' }).click();
+    // confirmar um apoio pelo fluxo REAL resolve a ocorrência do apoio (estado da entidade)
+    const apoioOcc = (await list()).find((o) => o.kind === 'apoio');
+    await visual.api(`/admin/apoio/${apoioOcc.entityId}/confirm`, { amountCents: null }, tok);
+    const resolvedApoio = (await list('resolved')).find((o) => o.id === apoioOcc.id);
+    eq([resolvedApoio?.state, resolvedApoio?.resolvedSource], ['resolved', 'entity'], 'apoio confirmado no fluxo real = ocorrência resolvida PELA ENTIDADE');
+
+    // ---- incidente técnico: resolver com motivo (autorizado, registrado) ----
+    await d.locator('.fc-row', { hasText: 'Envio de e-mails falhando' }).click();
+    await occDetail(d).getByRole('button', { name: 'Marcar como resolvida' }).click();
+    await d.getByRole('textbox', { name: 'Por que está resolvida?' }).fill('troquei a chave do provedor');
+    await d.getByRole('button', { name: 'Resolver', exact: true }).click();
+    await occDetail(d).locator('.fc-chipstate', { hasText: 'Resolvido' }).waitFor();
+    const rt = await occDetail(d).innerText();
+    assert(/troquei a chave do provedor/.test(rt) && /manual/.test(rt) && /@equipe/.test(rt), 'resolução manual registra motivo, responsável e origem');
+    eq((await list()).filter((o) => o.kind === 'email').length, 0, 'sai das ocorrências em aberto');
+    eq((await list('resolved')).filter((o) => o.kind === 'email').length, 1, 'e aparece em "Resolvidas"');
+    // recorrência: novas falhas logo depois REABREM a mesma ocorrência (dentro de 24 h)
+    await visual.api('/notifications/test-ops', { email: 3 }, tok);
+    const reopened = (await list()).find((o) => o.kind === 'email');
+    eq([reopened?.state, reopened?.reopenCount], ['pending', 1], 'recorrência em até 24 h reabre a MESMA ocorrência');
+    await d.context().close();
+    step('entidade real resolve pelo fluxo real; incidente técnico resolve com motivo; recorrência reabre');
+
+    // ---- celular: ocorrência, central de operações e estado resolvido ----
+    const m = await openV(PHONE, 'Início');
     await m.locator('.fc-ops').first().waitFor();
-    await m.waitForFunction(() => document.querySelector('.fc-status-main .fc-muted')?.textContent?.includes('atualizado'));
-    await settle(m);
-    await m.screenshot({ path: `${shots}/avaliacao/mobile-1-inicio-sem-rolagem.png` });
-    await m.getByRole('button', { name: /^Pendências: / }).click();
-    await settle(m, 400);
-    await m.screenshot({ path: `${shots}/avaliacao/mobile-2-cartao-expandido.png` });
+    await m.getByRole('button', { name: /^Urgentes: / }).click();
+    await m.locator('#fc-ops-detail .fc-ops-occ li').first().waitFor();
+    await noOverflow(m, 'celular central de operações expandida');
+    await m.locator('#fc-ops-detail').scrollIntoViewIfNeeded();
+    await settle(m, 500);
+    await m.screenshot({ path: `${shots}/n3/3-central-operacoes-mobile.png` });
     await nav(m, 'Alertas', true);
     await m.locator('.fc-sev').first().waitFor();
+    await m.locator('.fc-row', { hasText: 'Denúncia aguardando análise' }).first().click();
+    await occDetail(m).waitFor();
     await settle(m);
-    await m.screenshot({ path: `${shots}/avaliacao/mobile-3-alertas.png` });
-    await rows(m).first().click();
-    await m.getByRole('complementary', { name: 'Detalhes da notificação' }).waitFor();
-    await settle(m);
-    await m.screenshot({ path: `${shots}/avaliacao/mobile-4-detalhe.png` });
+    await noOverflow(m, 'celular ocorrência');
+    await m.screenshot({ path: `${shots}/n3/2-ocorrencia-mobile.png` });
     await m.getByRole('button', { name: 'Voltar' }).click();
-    await nav(m, 'Atividades', true);
-    await m.locator('.fc-act').first().waitFor();
+    await m.getByRole('radio', { name: 'Resolvidas' }).click();
+    await m.locator('.fc-row', { hasText: 'Apoio aguardando conferência' }).waitFor();
+    await m.locator('.fc-row', { hasText: 'Apoio aguardando conferência' }).click();
+    await occDetail(m).locator('.fc-chipstate', { hasText: 'Resolvido' }).waitFor();
+    assert(/resolvido na entidade real/.test(await occDetail(m).innerText()), 'estado resolvido mostra a origem (entidade real)');
     await settle(m);
-    await m.screenshot({ path: `${shots}/avaliacao/mobile-5-atividades.png` });
-    await nav(m, 'Ajustes', true);
-    await m.locator('.fc-pref').first().waitFor();
-    await settle(m);
-    await m.screenshot({ path: `${shots}/avaliacao/mobile-5-preferencias.png` });
+    await noOverflow(m, 'celular ocorrência resolvida');
+    await m.screenshot({ path: `${shots}/n3/4-estado-resolvido-mobile.png` });
     await m.context().close();
-
-    const s320 = await open2({ width: 320, height: 640 }, 'Início');
-    await s320.locator('.fc-ops').first().waitFor();
-    await settle(s320);
-    await s320.screenshot({ path: `${shots}/avaliacao/mobile-7-320-inicio.png` });
-    await noOverflow(s320, '320 início (avaliação)');
-    await s320.context().close();
-
-    const d = await open2(DESKTOP, 'Início');
-    await d.locator('.fc-ops').first().waitFor();
-    await settle(d);
-    await d.screenshot({ path: `${shots}/avaliacao/desktop-1-inicio.png` });
-    await nav(d, 'Alertas', false);
-    await d.locator('.fc-sev').first().waitFor();
-    await rows(d).first().click();
-    await d.getByRole('complementary', { name: 'Detalhes da notificação' }).waitFor();
-    await settle(d);
-    await d.screenshot({ path: `${shots}/avaliacao/desktop-2-alertas.png` });
-    await nav(d, 'Ajustes', false);
-    await d.locator('.fc-pref').first().waitFor();
-    await settle(d);
-    await d.screenshot({ path: `${shots}/avaliacao/desktop-3-preferencias.png` });
-    await d.context().close();
-    step('imagens de avaliação visual geradas (cenário representativo, aguardando a estabilização das animações)');
+    const m320 = await openV({ width: 320, height: 700 }, 'Alertas');
+    await m320.locator('.fc-row', { hasText: 'Envio de e-mails falhando' }).click();
+    await occDetail(m320).waitFor();
+    await noOverflow(m320, '320px ocorrência');
+    await m320.context().close();
+    step('celular: ocorrência, central de operações e estado resolvido sem rolagem horizontal (320 e 390 px)');
   }
 
   console.log('\nTUDO CERTO (Founder Center no navegador)');

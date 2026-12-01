@@ -266,6 +266,31 @@ ok((un.data?.p2 ?? 0) > 50 && (un.data?.p1 ?? 0) > 50, '(pré-condição) as dua
 const cardsBig = O.buildCards({ ...calm0, unread: O.useOps.getState().unread });
 eq([cardsBig[1].unreadNotifications, cardsBig[2].unreadNotifications], [un.data?.p1, un.data?.p2], 'os cartões mostram o número exato, não "50"');
 
+// ============ 9. N3: cartões, destaque e "Tudo em dia" a partir das OCORRÊNCIAS (motor ligado) ============
+const occ = (priority: number, state = 'pending', kind = 'report', extra: object = {}) => ({ id: `o${Math.random()}`, kind, service: 's', category: 'reports', priority, state, confidence: 'detected', entityId: null, firstAt: '', lastAt: '', count: 1, reopenCount: 0, ackAt: null, ackBy: null, assignee: null, investigatingAt: null, resolvedAt: null, resolvedBy: null, resolvedSource: null, resolutionReason: null, ...extra });
+const cov = (over: Record<string, string> = {}) =>
+  [['reports', false], ['support', false], ['apoio', false], ['backup', true], ['email', false], ['capacity', true], ['stream_health', true], ['security', true], ['server', true]].map(([id, critical]) => ({ id, label: String(id), state: over[id as string] ?? (critical && ['stream_health', 'security', 'server'].includes(id as string) ? 'unavailable' : 'ok'), detail: null, critical }));
+const ov = (items: any[], c = cov(), complete = false) => ({ items, counts: { open: [0, 1, 2, 3, 4].map((p) => items.filter((i) => i.priority === p).length) as [number, number, number, number, number], pending: items.length, acknowledged: 0, investigating: 0 }, coverage: c, criticalCoverageComplete: complete, generatedAt: '' });
+const withOcc = (o: any) => ({ ...calm0, occ: okS(o) });
+const c0 = O.buildCards(withOcc(ov([])))[0];
+eq([c0.value, c0.state, c0.limited], [null, 'cobertura parcial', true], 'P0 = 0 com monitoramento INCOMPLETO: nunca "0", e sim "—" com cobertura parcial');
+ok(/não prova/.test(c0.note ?? ''), '...e a explicação diz que isso não prova ausência de problemas');
+eq(c0.coverage?.missing.sort(), ['security', 'server', 'stream_health'].sort(), 'cobertura: o que NÃO é monitorado aparece');
+const c1 = O.buildCards(withOcc(ov([occ(0, 'pending', 'backup'), occ(1), occ(2), occ(2)], cov(), false)));
+eq([c1[0].value, c1[0].state, c1[1].value, c1[2].value], [1, 'em aberto', 1, 2], 'com ocorrências: contadores por prioridade vêm do servidor (P0 detectado aparece como número)');
+eq(O.buildCards(withOcc(ov([], cov(), true)))[0].value, 0, 'só com cobertura COMPLETA o zero crítico é mostrado como zero');
+const cs = O.buildCards({ ...calm0, occ: { state: 'error', message: 'x', at: Date.now(), last: { data: ov([occ(1)]), at: Date.now() - 1000 } } });
+eq([cs[1].state, cs[1].stale, cs[1].value], ['desatualizado', true, 1], 'ocorrências com falha de atualização: "desatualizado" (valor antigo marcado)');
+eq(O.allClear(withOcc(ov([]))), true, 'nenhuma ocorrência P0–P2 e fontes de entidade monitoradas: "Tudo em dia"');
+eq(O.allClear(withOcc(ov([occ(2)]))), false, 'com uma pendência aberta: não');
+eq(O.allClear(withOcc(ov([], cov({ reports: 'unavailable' })))), false, 'fonte de entidade indisponível: não');
+eq(O.allClear({ ...calm0, occ: { state: 'error', message: 'x', at: Date.now(), last: { data: ov([]), at: Date.now() } } }), false, 'ocorrências desatualizadas: "Tudo em dia" não vale');
+const h1 = O.buildHighlight(withOcc(ov([occ(2), occ(1, 'acknowledged', 'email')])));
+eq([h1?.kind, h1?.priority, !!h1?.occurrenceId], ['active', 1, true], 'destaque: o problema ATIVO mais grave (P1 detectado), com a ocorrência para abrir');
+eq(O.buildHighlight(withOcc(ov([occ(0, 'pending', 'backup'), occ(1)])))?.priority, 0, 'P0 detectado vence o P1');
+eq(O.buildHighlight(withOcc(ov([occ(2)]))), null, 'só P2 aberto: sem destaque');
+eq(O.buildHighlight(withOcc(ov([])), { id: 'n', title: 'T', body: 'B' })?.kind, 'received', 'sem ocorrência ativa, um aviso P0 continua só "aviso recebido"');
+
 http.close();
 await db.close();
 console.log(`\nOK: ${n} verificações da camada de dados do Founder Center`);
