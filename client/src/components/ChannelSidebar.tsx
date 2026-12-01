@@ -26,12 +26,14 @@ import {
   Volume2,
   MoreHorizontal,
   Megaphone,
+  Gauge,
 } from 'lucide-react';
 import type { Channel, VoiceState } from '../../../shared/types';
 import { api } from '../lib/api';
 import { useNovoLayout } from '../lib/layoutMode';
 import { BackToServersButton, tabDrag } from './NovoLayout';
 import { findChannel, findMember, openModal, selectChannel, toast, updateGuildChannels, useApp } from '../store/app';
+import { useNotifications } from '../store/notifications';
 import { Perm, has, imageUrl, memberColor, myPermissions, usePerms } from '../lib/perms';
 import { refreshGuild } from '../lib/socket';
 import { presenceLine } from '../lib/presence';
@@ -586,10 +588,26 @@ function UserPanel({ onLogout: _onLogout }: { onLogout(): void }) {
         {deafened ? <HeadphoneOff size={20} /> : <Headphones size={20} />}
       </button>
       <AdminButton />
+      <FounderButton />
       <button className="icon-btn" title="Configurações" aria-label="Configurações" onClick={() => openModal({ kind: 'userSettings' })}>
         <Settings size={20} />
       </button>
     </div>
+  );
+}
+
+/** Só para a equipe: abre o Founder Center (a visão do fundador). O sino com o contador real aparece quando o motor de notificações está ligado. */
+function FounderButton() {
+  const admin = useApp((s) => s.isPlatformAdmin);
+  const engine = useNotifications((s) => s.engine);
+  const unread = useNotifications((s) => s.unreadAdmin);
+  if (!admin) return null;
+  const label = `Founder Center${engine === 'ready' && unread ? ` (${unread} não lida${unread === 1 ? '' : 's'})` : ''}`;
+  return (
+    <button className="icon-btn admin-btn fc-entry" title="Founder Center" aria-label={label} onClick={() => openModal({ kind: 'founder' })}>
+      <Gauge size={20} />
+      {engine === 'ready' && !!unread && <span className="admin-badge fc-entry-badge">{unread > 99 ? '99+' : unread}</span>}
+    </button>
   );
 }
 

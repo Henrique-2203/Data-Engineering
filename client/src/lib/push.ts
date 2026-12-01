@@ -100,10 +100,11 @@ export async function disablePush() {
 }
 
 /** Ao abrir o site: renova a inscrição (o navegador pode trocá-la) e escuta cliques nas notificações. */
-export function initPush(openChannel: (channelId: string) => void) {
+export function initPush(openChannel: (channelId: string) => void, openNotification?: (id: string) => void) {
   if (!pushSupported()) return;
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data?.type === 'resenha:open-channel' && typeof e.data.channelId === 'string') openChannel(e.data.channelId);
+    if (e.data?.type === 'resenha:open-notification' && typeof e.data.nid === 'string') openNotification?.(e.data.nid);
   });
   if (pushActive() && Notification.permission === 'granted') void enablePush();
   else if (pushActive()) setFlag(false);

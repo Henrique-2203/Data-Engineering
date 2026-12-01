@@ -7,6 +7,7 @@ import { findChannel, goHome, openModal, selectChannel, selectGuild, setDms, set
 import { disablePush, initPush, pushActive } from './lib/push';
 import { pendingChangelog } from './components/Changelog';
 import { initHealth } from './lib/health';
+import { isNotificationId, openNotificationById } from './store/notifications';
 
 let healthStarted = false;
 const initHealthOnce = () => {
@@ -44,6 +45,36 @@ const pendingChannel = { id: takeChannelFromUrl() };
 /** /app?camera=TOKEN: veio do QR Code da câmera do celular (em teste) */
 const pendingCamera = { token: new URLSearchParams(location.search).get('camera') };
 if (pendingCamera.token) history.replaceState(null, '', location.pathname);
+/**
+ * /app?n=ID: veio de um toque numa notificação da equipe. Guarda SÓ o id (validado) para retomar depois do login, se a sessão
+ * tiver expirado; nada mais fica guardado. Quem não é da equipe ignora (o servidor também recusa).
+ */
+const NID_KEY = 'resenha.pendingNotification';
+function takeNotificationFromUrl(): string | null {
+  const params = new URLSearchParams(location.search);
+  const id = params.get('n');
+  if (id !== null) {
+    params.delete('n');
+    const rest = params.toString();
+    history.replaceState(null, '', location.pathname + (rest ? `?${rest}` : ''));
+  }
+  try {
+    if (isNotificationId(id)) sessionStorage.setItem(NID_KEY, id);
+    const kept = sessionStorage.getItem(NID_KEY);
+    return isNotificationId(kept) ? kept : null;
+  } catch {
+    return isNotificationId(id) ? id : null;
+  }
+}
+const pendingNotification = { id: takeNotificationFromUrl() };
+const clearPendingNotification = () => {
+  pendingNotification.id = null;
+  try {
+    sessionStorage.removeItem(NID_KEY);
+  } catch {
+    /* sem armazenamento */
+  }
+};
 const pendingSupport = { open: new URLSearchParams(location.search).has('suporte') };
 if (pendingSupport.open) history.replaceState(null, '', location.pathname);
 
@@ -147,7 +178,7 @@ function MainApp() {
     connectSocket();
     // acabou de entrar no servidor oficial: avisa (uma vez)
     if (data.joinedOfficial) openModal({ kind: 'officialWelcome', guildId: data.joinedOfficial.guildId, name: data.joinedOfficial.name });
-    initPush(openChannelFromNotification);
+    initPush(openChannelFromNotification, openNotificationById);
     initHealthOnce();
     if (pendingInvite.code) {
       openModal({ kind: 'joinGuild', code: pendingInvite.code });
@@ -168,6 +199,11 @@ function MainApp() {
         /* sem armazenamento local */
       }
       if (Date.now() - asked > 24 * 3600_000) openModal({ kind: 'addEmail' });
+    }
+    // toque numa notificação da equipe: abre o detalhe (tem prioridade sobre os avisos acima)
+    if (pendingNotification.id) {
+      if (data.isPlatformAdmin) openNotificationById(pendingNotification.id);
+      clearPendingNotification();
     }
   }, []);
 

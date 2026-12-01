@@ -44,6 +44,7 @@ import { CameraModal } from './PhoneCam';
 import { ChatWallpaperModal } from './AppearanceSettings';
 import { slowLabel } from './AuditLog';
 import { askConfirm } from '../lib/ask';
+import { FounderCenter } from './founder/FounderCenter';
 
 const SLOWMODE_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21600];
 
@@ -102,7 +103,9 @@ export function Modals({ onLogout }: { onLogout(): void }) {
     case 'report':
       return <ReportModal target={modal.target} />;
     case 'adminReports':
-      return <AdminReports />;
+      return <AdminReports initialTab={modal.tab} />;
+    case 'founder':
+      return <FounderCenter tab={modal.tab} notificationId={modal.notificationId} filter={modal.filter} />;
     case 'createPoll':
       return <CreatePollModal channelId={modal.channelId} />;
     case 'support':

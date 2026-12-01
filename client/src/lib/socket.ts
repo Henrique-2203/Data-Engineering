@@ -24,6 +24,7 @@ import {
 import { useVoice } from '../store/voice';
 import { onIncomingMessage } from './notify';
 import { playSound } from './sounds';
+import { bindNotificationSocket, onNotificationSocketReady } from '../store/notifications';
 
 let socket: Socket | null = null;
 let onVisibility: (() => void) | null = null;
@@ -49,6 +50,7 @@ export function connectSocket() {
   onVisibility = () => s.emit('client:active', visible());
   document.addEventListener('visibilitychange', onVisibility);
 
+  bindNotificationSocket(s);
   s.on('connect', () => set({ connected: true, updating: false }));
   s.on('server:restarting', () => set({ updating: true }));
   s.on('disconnect', () => set({ connected: false, socketId: null }));
@@ -63,6 +65,7 @@ export function connectSocket() {
       maxVoicePeers: p.maxVoicePeers,
     });
     for (const fn of listeners) fn(s);
+    onNotificationSocketReady(); // equipe: recupera o que o Socket.IO não entregou (docs/NOTIFICATION-ENGINE.md §6.3)
   });
 
   // o Resenha Bot (DJ) entrou/saiu da call

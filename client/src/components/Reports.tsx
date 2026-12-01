@@ -190,8 +190,8 @@ const ADMIN_GROUPS: { title?: string; items: { id: AdminTab; label: string; icon
   },
 ];
 
-export function AdminReports() {
-  const [tab, setTab] = useState<AdminTab>(useApp.getState().openReports > 0 ? 'open' : useApp.getState().openSupport > 0 ? 'support' : 'overview');
+export function AdminReports({ initialTab }: { initialTab?: string } = {}) {
+  const [tab, setTab] = useState<AdminTab>(ADMIN_GROUPS.some((g) => g.items.some((i) => i.id === initialTab)) ? (initialTab as AdminTab) : useApp.getState().openReports > 0 ? 'open' : useApp.getState().openSupport > 0 ? 'support' : 'overview');
   const [waiting, setWaiting] = useState(0);
   useEffect(() => {
     void api<{ entries: { invitedAt: string | null }[] }>('/admin/waitlist').then((r) => setWaiting(r.entries.filter((e) => !e.invitedAt).length), () => {});

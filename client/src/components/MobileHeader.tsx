@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Menu, Users } from 'lucide-react';
 import { useApp } from '../store/app';
+import { NotificationBell } from './founder/NotificationBell';
 
 interface Props {
   title: ReactNode;
@@ -27,6 +28,7 @@ export function MobileHeader({ title, icon, showMembersButton, actions }: Props)
         <span className="ellipsis">{title}</span>
       </h2>
       <div className="header-actions">
+        <NotificationBell />
         {actions}
         {showMembersButton && (
           <button
