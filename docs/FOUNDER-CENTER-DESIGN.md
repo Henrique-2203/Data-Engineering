@@ -114,3 +114,35 @@ Barra inferior **Início · Alertas · Atividades · Ajustes** (alvos ≥ 44 px,
 ### 8.6 Limitações da N2 (reservadas para a N3)
 Sem estado operacional por alerta (reconhecer/acompanhar/resolver), sem histórico de investigação, sem detecção automática de P0, sem notificações pessoais, sem Resenha Daily (a opção "Resumo" ainda não gera nada), sem FCM/Android/Electron nativos. Agrupamento visual: a página Atividades agrupa **por dia só o que já foi carregado**; "Carregar mais antigas" busca o resto no servidor; nunca esconde P0/P1 em agrupamentos informativos.
 
+---
+
+## 9. Refinamento visual (N2.1) — mesma direção, mais densidade
+A paleta, a marca e a navegação (barra inferior / menu lateral) **não mudaram**. Mudanças, por tema:
+
+### 9.1 Abertura sem transparência
+**Reproduzido antes de corrigir:** a classe `.fc` animava `opacity` (`fade 0.12s`), então durante ~120 ms o **contêiner inteiro** ficava translúcido e a tela de amigos aparecia atrás (medido por quadro: opacidade 0 → 1). Era transitório (screenshots tiradas no meio da animação), não um problema de composição. **Correção:** o `.fc` tem fundo `#0b0d11` sólido e `opacity: 1` desde o primeiro quadro; só o **conteúdo interno** (`.fc-side`, `.fc-header`, `.fc-scroll`, `.fc-bottom`) entra com 160 ms, e `prefers-reduced-motion` desliga a animação. O teste mede todos os quadros (opacidade, cor e se os cantos/centro pertencem ao Founder Center) e as screenshots esperam a estabilização.
+
+### 9.2 Central de operações compacta
+Três cartões **na mesma linha em qualquer largura** (320 a 1920 px): nome + cor, número real (ou "—"), estado curto (`em aberto`, `indisponível`, `parcial`, `desatualizado`) e um chevron. Sem parágrafos. Tocar abre, **abaixo da grade**, o detalhamento **operacional** daquela prioridade: o que está em aberto (cada linha leva à seção do painel completo), explicação de fonte indisponível/desatualizada, e — separado — as notificações relacionadas (contagem exata de não lidas e botão "Ver alertas ..."). Recolhe pelo botão ou tocando de novo. Ler uma notificação nunca resolve a pendência (texto explícito no painel). No computador os cartões não herdam a altura do mais "explicado" (alinhados ao topo) e o crescimento sobe.
+
+### 9.3 Status e destaque honestos
+Status compacto: estado + indicador + "atualizado há ..." + atualizar + expandir (a explicação longa e a lista de problemas ficam na expansão). Estados: Serviço acessível, Problemas detectados, Consulta parcial, Dados desatualizados, Estado desconhecido. Sem jargão de desenvolvimento ("Monitoramento automático ainda indisponível" em vez de "chega com a N3").
+Destaque do Início: **(1)** aviso P0 não lido → "**aviso recebido**" (não se pode confirmar que continua aberto); **(2)** P1 **realmente aberto agora**, vindo das entidades com consulta **atual** (denúncia grave aberta, backup mais recente com falha, e-mail com erro depois do último sucesso) → "em aberto agora"; **(3)** nada → nenhum destaque. Dado antigo (consulta que falhou) **nunca** vira "incidente ativo".
+
+### 9.4 Alertas x Atividades
+- **Alertas** (severidade): visão padrão **Atenção** (P0 e P1 primeiro, depois P2, em seções por severidade, **cada uma paginada por prioridade no servidor** — a ordem por prioridade vale para todo o histórico, não só para os 20 primeiros), **Todas** e **Não lidas** (lista cronológica). Filtros de prioridade e categoria num painel compacto; os **filtros ativos aparecem sempre** como etiquetas removíveis. A paginação por prioridade **não** é o cursor de sincronização (o `resumeCursor`/`readCursor` seguem a §6.3 e não andam por causa de filtros).
+- **Atividades** (tempo): linha do tempo cronológica por dia, linhas leves (hora, ponto colorido, título, categoria), filtro de categoria + "Não lidas" numa **única linha** de controles.
+- No computador largo (≥ 1100 px) o painel de detalhes fica **sempre encaixado** à direita (com um aviso quando nada está selecionado) em vez de deixar a largura vazia.
+
+### 9.5 Linhas compactas e preferências
+Linhas de ~56 px (faixa de prioridade, ícone, título, não lida, descrição de 1–2 linhas, prioridade · categoria · horário; o texto completo está no detalhe). Preferências em **linhas compactas agrupadas por finalidade** (Segurança e sistema · Comunidade e suporte · Crescimento · Resumos) com **seletor** dos modos de `allowed`; Segurança e Infraestrutura aparecem **travadas** ("Sempre ativo", cadeado, estado Imediato), sem botão. "Salvo" só depois da API; erro por categoria; o Resenha Daily é descrito como ainda não disponível. A política de entrega não mudou.
+
+### 9.6 Confiabilidade dos indicadores (`founderOps.ts`)
+| Ponto da revisão | Como ficou |
+|---|---|
+| Não lidas por prioridade com limite 50 e `capped` único | `GET /notifications/unread-count` agora devolve `byPriority` (contagem **exata** P0–P4 por escopo, uma consulta). O cartão mostra o número exato (testado com 52 e 55, acima de 50). |
+| `okData()` sustentando dados antigos | Cada fonte tem visão `fresh` / `stale` (a última consulta falhou, existe dado antigo) / `missing` / `loading`. Só `fresh` sustenta "Tudo em dia" e "Serviço acessível"; `stale` vira cartão **desatualizado** (valor antigo marcado) e status **Dados desatualizados**. Contador de não lidas com falha = indisponível. Teste: sucesso seguido de falha. |
+| Apoios confirmados dependendo das datas das estatísticas | A janela vem do **relógio** no fuso `America/Sao_Paulo` (`lastSpDays`), independente das estatísticas. Estatísticas fora do ar → apoios ainda calculados; apoios fora do ar → indisponível (nunca 0). Testado na virada 23:30/00:30 de SP. |
+| Chamados "abertos" x "sem resposta" | **Verificado no servidor:** `/admin/support/count` conta `status = 'open'`; o chamado fica `open` quando a **pessoa** abre/responde e vira `answered` quando a equipe responde. Logo `open` = **aguardando a equipe**, e o rótulo passou a ser "Chamados aguardando a equipe". |
+| Sparkline de pessoas ativas | O número é de **pessoas únicas** na janela; o gráfico é de **ativos por dia** (a soma do gráfico seria maior). O gráfico tem a nota "ativos por dia" (título/aria-label) para não induzir a somar. |
+

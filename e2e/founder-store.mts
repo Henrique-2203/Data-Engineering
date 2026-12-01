@@ -187,7 +187,7 @@ engineOn = true;
 const L = { state: 'loading' } as const;
 const okS = <T,>(data: T) => ({ state: 'ok' as const, data, at: Date.now() });
 const bad = { state: 'error' as const, message: 'x', at: Date.now() };
-const cards = O.buildCards({ reports: okS({ open: 3, grave: 1 }), support: okS({ open: 2 }), apoio: okS({ totals: { pending: 1, confirmed: 4 }, supporters: [] }), capacity: okS({ cpu: { avgPct: 1, peakPct: 1, limitPct: 10 }, memory: { usedMb: 1, limitMb: 2 }, live: { online: 0, inVoice: 0, calls: 0, streaming: 0 }, warnings: ['x'] }), system: okS({ backups: [{ startedAt: '', ok: false }], email: { enabled: true, lastOkAt: null, lastError: null } }), unread: okS({ p0: 0, p1: 7, p2: 0, capped: false }) });
+const cards = O.buildCards({ reports: okS({ open: 3, grave: 1 }), support: okS({ open: 2 }), apoio: okS({ totals: { pending: 1, confirmed: 4 }, supporters: [] }), capacity: okS({ cpu: { avgPct: 1, peakPct: 1, limitPct: 10 }, memory: { usedMb: 1, limitMb: 2 }, live: { online: 0, inVoice: 0, calls: 0, streaming: 0 }, warnings: ['x'] }), system: okS({ backups: [{ startedAt: '', ok: false }], email: { enabled: true, lastOkAt: null, lastError: null } }), unread: okS({ p0: 0, p1: 7, p2: 0 }) });
 eq([cards[0].value, cards[0].limited], [null, true], 'P0: indisponível (sem detecção automática), nunca "0 incidentes"');
 eq(cards[1].value, 2, 'P1 = denúncia grave (1) + backup que falhou (1)');
 eq(cards[2].value, 2 + 2 + 1 + 1, 'P2 = denúncias comuns (3-1=2) + chamados (2) + apoio (1) + limite do plano (1); a grave não conta duas vezes');
@@ -203,7 +203,7 @@ eq(O.platformStatus(calm, Date.now() + 11 * 60_000).kind, 'stale', 'consulta com
 eq(O.platformStatus({ capacity: bad, system: calm.system }).kind, 'partial', 'uma fonte falhou: consulta incompleta');
 const days = Array.from({ length: 30 }, (_, i) => ({ day: `2026-11-${String(i + 1).padStart(2, '0')}`, signup: 1, active_user: 2, voice_join: i === 29 ? 5 : 0 }));
 const stats = { days, totals: { users: 99, waitlist: 0, invited: 0, active7: 11, active30: 25 } };
-const ind = (p: 'today' | '7' | '30') => Object.fromEntries(O.buildIndicators(stats, { totals: { pending: 3, confirmed: 1 }, supporters: [{ status: 'confirmed', confirmedAt: '2026-11-30T15:00:00Z' }, { status: 'confirmed', confirmedAt: '2026-10-01T12:00:00Z' }, { status: 'pending', confirmedAt: null }] }, p).map((i) => [i.id, i]));
+const ind = (p: 'today' | '7' | '30') => Object.fromEntries(O.buildIndicators(stats, { totals: { pending: 3, confirmed: 1 }, supporters: [{ status: 'confirmed', confirmedAt: '2026-11-30T15:00:00Z' }, { status: 'confirmed', confirmedAt: '2026-10-01T12:00:00Z' }, { status: 'pending', confirmedAt: null }] }, p, Date.parse('2026-11-30T18:00:00Z')).map((i) => [i.id, i]));
 eq([ind('today').signups.value, ind('7').signups.value, ind('30').signups.value], [1, 7, 30], 'novas contas: soma por período');
 eq([ind('today').active.value, ind('7').active.value, ind('30').active.value], [2, 11, 25], 'pessoas ativas = ÚNICAS (11 e 25 do servidor), não 2×7 nem 2×30');
 eq(ind('30').voice.value, 5, 'entradas em call = soma das entradas');
@@ -211,6 +211,60 @@ eq([ind('7').apoio.value, ind('today').apoio.value, ind('30').apoio.value], [1, 
 eq(ind('today').signups.spark, null, 'um único dia: sem gráfico inventado');
 eq(ind('7').voice.spark, [0, 0, 0, 0, 0, 0, 5], 'série real de 7 dias');
 eq(O.buildIndicators(undefined, undefined, '7').every((i) => i.value === null), true, 'sem consulta: indisponível (não zero)');
+
+// ============ 8. N2.1: dado antigo depois de falha, apoio sem estatísticas, contagens > 50, destaque, fuso ============
+const cap0 = { cpu: { avgPct: 1, peakPct: 1, limitPct: 10 }, memory: { usedMb: 1, limitMb: 2 }, live: { online: 0, inVoice: 0, calls: 0, streaming: 0 }, warnings: [] as string[] };
+const sys0 = { backups: [{ startedAt: '', ok: true }], email: { enabled: true, lastOkAt: null, lastError: null } };
+const rep0 = { open: 0, grave: 0 };
+const apo0 = { totals: { pending: 0, confirmed: 0 }, supporters: [] };
+const calm0 = { reports: okS(rep0), support: okS({ open: 0 }), apoio: okS(apo0), capacity: okS(cap0), system: okS(sys0), unread: okS({ p0: 0, p1: 0, p2: 0 }) };
+eq(O.allClear(calm0), true, 'todas as fontes com consulta ATUAL e nada aberto: "Tudo em dia"');
+// sucesso seguido de falha: a falha guarda o dado anterior (`last`), mas ele NÃO sustenta mais "Tudo em dia"
+const failedAfterOk = { state: 'error' as const, message: 'x', at: Date.now(), last: { data: rep0, at: Date.now() - 60_000 } };
+eq(O.allClear({ ...calm0, reports: failedAfterOk }), false, 'sucesso seguido de falha de uma fonte: o cache recente NÃO sustenta "Tudo em dia"');
+const cardsStale = O.buildCards({ ...calm0, reports: failedAfterOk });
+eq([cardsStale[2].stale, cardsStale[2].limited, cardsStale[2].state], [true, true, 'desatualizado'], 'o cartão passa a "desatualizado" e parcial (o número antigo continua visível, mas marcado)');
+eq(cardsStale[2].value, 0, '(o valor antigo é mantido para não sumir com a informação)');
+ok(/última atualização falhou/.test(cardsStale[2].note ?? ''), 'e a explicação diz que a atualização falhou');
+eq(O.platformStatus({ capacity: okS(cap0), system: { state: 'error', message: 'x', at: Date.now(), last: { data: sys0, at: Date.now() - 1000 } } }).kind, 'stale', 'status: falha depois de sucesso = "dados desatualizados", nunca "serviço acessível"');
+eq(O.allClear({ ...calm0, unread: { state: 'loading' } }), true, 'não lidas não entram na decisão de "Tudo em dia" (são outro número)');
+eq(O.buildCards({ ...calm0, unread: failedAfterOk as any })[1].unreadNotifications, null, 'contador de não lidas com falha: indisponível (um contador que muda não vale como cache)');
+// P1: dado antigo não vira "incidente ativo"
+const grave = { open: 2, grave: 1 };
+const hl = O.buildHighlight({ ...calm0, reports: okS(grave) });
+eq([hl?.kind, hl?.priority, hl?.tab], ['active', 1, 'open'], 'denúncia grave ABERTA (consulta atual) vira destaque P1 "ativo"');
+eq(O.buildHighlight({ ...calm0, reports: { state: 'error', message: 'x', at: Date.now(), last: { data: grave, at: Date.now() - 1000 } } }), null, 'dado antigo (consulta falhou) NÃO vira destaque de incidente ativo');
+const hp0 = O.buildHighlight(calm0, { id: 'n-1', title: 'T', body: 'B' });
+eq([hp0?.kind, hp0?.priority, hp0?.notificationId], ['received', 0, 'n-1'], 'P0 só existe como aviso: "aviso recebido", nunca "incidente ativo"');
+eq(O.buildHighlight({ ...calm0, system: okS({ backups: [{ startedAt: '', ok: false }], email: sys0.email }) })?.tab, 'system', 'backup com falha (consulta atual) vira destaque P1');
+eq(O.buildHighlight(calm0), null, 'sem nada em aberto: sem destaque (nada inventado)');
+
+// apoios confirmados NÃO dependem das estatísticas e usam o fuso de São Paulo
+const NOW = Date.parse('2026-12-01T12:00:00Z'); // 01/12 09:00 em São Paulo
+const apoSp = { totals: { pending: 0, confirmed: 2 }, supporters: [{ status: 'confirmed', confirmedAt: '2026-12-01T02:30:00Z' }, { status: 'confirmed', confirmedAt: '2026-12-01T03:30:00Z' }] }; // 30/11 23:30 e 01/12 00:30 em SP
+const byId = (l: ReturnType<typeof O.buildIndicators>) => Object.fromEntries(l.map((i) => [i.id, i]));
+const noStats = byId(O.buildIndicators(undefined, apoSp, 'today', NOW));
+eq(noStats.apoio.value, 1, 'estatísticas FORA do ar: apoios calculados do relógio (hoje, fuso SP = só o das 00:30)');
+eq(byId(O.buildIndicators(undefined, apoSp, '7', NOW)).apoio.value, 2, '...e em 7 dias entram os dois (o de 23:30 de ontem em SP também)');
+eq([noStats.signups.value, noStats.active.value, noStats.voice.value], [null, null, null], 'sem estatísticas: contas/ativos/calls indisponíveis (nunca 0)');
+eq(byId(O.buildIndicators({ days: [{ day: '2026-12-01', signup: 1, active_user: 1, voice_join: 0 }], totals: { users: 1, waitlist: 0, invited: 0, active7: 1, active30: 1 } }, undefined, '7', NOW)).apoio.value, null, 'apoios indisponíveis (consulta falhou): null, nunca 0');
+eq(O.lastSpDays(2, NOW), ['2026-12-01', '2026-11-30'], 'dias no fuso America/Sao_Paulo (hoje primeiro)');
+const act = O.buildIndicators({ days: Array.from({ length: 7 }, (_, i) => ({ day: `2026-11-${25 + i}`, signup: 0, active_user: i === 6 ? 3 : 2, voice_join: 0 })), totals: { users: 9, waitlist: 0, invited: 0, active7: 5, active30: 9 } }, undefined, '7', NOW).find((i) => i.id === 'active')!;
+eq([act.value, act.spark?.length], [5, 7], 'pessoas ativas: número = únicos (5); gráfico = ativos por dia (a soma do gráfico seria 15)');
+ok(/ativos por dia/.test(act.sparkNote ?? ''), 'e o gráfico avisa que representa ativos POR DIA (não induz a somar)');
+
+// contagem EXATA acima de 50 vinda do servidor (um indicador por prioridade, sem limite de página)
+login('equipe');
+await waitFor(() => st().engine === 'ready', 'conta da equipe pronta');
+await publish(55, 'p2big', ids.equipe, 2);
+await publish(52, 'p1big', ids.equipe, 1);
+await O.loadOps({ engine: true });
+const un = O.view(O.useOps.getState().unread);
+const dbCount = async (p: number) => (await db.query<{ n: number }>('select count(*)::int as n from notifications where user_id = $1 and read_at is null and priority = $2', [ids.equipe, p]))[0].n;
+eq([un.data?.p1, un.data?.p2], [await dbCount(1), await dbCount(2)], 'contagens por prioridade EXATAS (acima de 50), cada uma com o seu valor');
+ok((un.data?.p2 ?? 0) > 50 && (un.data?.p1 ?? 0) > 50, '(pré-condição) as duas passam de 50');
+const cardsBig = O.buildCards({ ...calm0, unread: O.useOps.getState().unread });
+eq([cardsBig[1].unreadNotifications, cardsBig[2].unreadNotifications], [un.data?.p1, un.data?.p2], 'os cartões mostram o número exato, não "50"');
 
 http.close();
 await db.close();

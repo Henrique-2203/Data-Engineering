@@ -101,3 +101,12 @@ Para gerar mais avisos no laboratório (conta `equipe` logada, console do navega
 - Ambos fazem parte de `npm run test:notifications` (e portanto de `test:security`); só `founder-store` roda no CI (o de navegador exige o build e o Chromium).
 **Não validado:** celular Android/iOS real, teclado virtual real, WebView Android, app fechado/bloqueado, Windows encerrado, Neon real.
 
+## 8. Refinamento N2.1: o que os testes cobrem (e como gerar as imagens)
+`node --import tsx e2e/founder-store.mts` (64 verificações) e `node e2e/founder-center.mjs` agora também cobrem:
+- **Sem transparência:** opacidade, cor de fundo e cobertura dos cantos/centro em **todos os quadros** da abertura (computador e celular) e `prefers-reduced-motion` sem animação.
+- **Três prioridades juntas** em 320, 360, 390 e 430 px: na mesma linha, inteiras acima da barra inferior **sem rolar**, alvos ≥ 44 px, nenhum texto cortado; detalhamento abre, troca de prioridade e recolhe.
+- **Dado antigo após falha** (sucesso seguido de falha não sustenta "Tudo em dia" nem destaque de incidente), **apoios sem estatísticas** (e o contrário), fuso de São Paulo, **contagens acima de 50** exatas, destaque (ativo x aviso recebido), pessoas ativas únicas x série diária.
+- **Ordem por prioridade com várias páginas** (Atenção: Urgentes tem 26 itens em 2 páginas e Pendências aparece mesmo assim), filtros compactos com etiquetas ativas, Atividades em linha do tempo com filtro em uma linha, preferências travadas sem botão, ausência de overflow horizontal em todas as larguras/resoluções da N2.
+- Servidor: `unread-count.byPriority` exato e confere com a listagem filtrada.
+**Imagens:** `e2e/screenshots/founder/avaliacao/` (cenário representativo: cadastros, chamados, denúncias de motivos diferentes, lista de espera, apoio pendente e confirmado e **backup real**, tudo pelos produtores reais; cenário `visual` do laboratório) e `e2e/screenshots/founder/carga/` (as 120+ notificações de teste, **separadas** das imagens de avaliação). Cada captura espera os esqueletos/animações terminarem. O laboratório local (`npm run lab:notifications`) continua igual (cenário `full`). **Viewport emulado: não é validação em Android real.**
+
