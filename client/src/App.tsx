@@ -75,7 +75,9 @@ const clearPendingNotification = () => {
     /* sem armazenamento */
   }
 };
-const pendingSupport = { open: new URLSearchParams(location.search).has('suporte') };
+/** /app?suporte (lista) ou /app?suporte=ID (toque numa notificação de resposta do suporte: abre direto o chamado; só o id, validado) */
+const supportParam = new URLSearchParams(location.search).get('suporte');
+const pendingSupport = { open: supportParam !== null, id: supportParam && /^[\w-]{1,64}$/.test(supportParam) ? supportParam : (undefined as string | undefined) };
 if (pendingSupport.open) history.replaceState(null, '', location.pathname);
 
 /** Abre o canal da notificação (se ainda tenho acesso). */
@@ -178,7 +180,7 @@ function MainApp() {
     connectSocket();
     // acabou de entrar no servidor oficial: avisa (uma vez)
     if (data.joinedOfficial) openModal({ kind: 'officialWelcome', guildId: data.joinedOfficial.guildId, name: data.joinedOfficial.name });
-    initPush(openChannelFromNotification, openNotificationById);
+    initPush(openChannelFromNotification, openNotificationById, (id) => /^[\w-]{1,64}$/.test(id) && openModal({ kind: 'support', ticketId: id }));
     initHealthOnce();
     if (pendingInvite.code) {
       openModal({ kind: 'joinGuild', code: pendingInvite.code });
@@ -186,7 +188,7 @@ function MainApp() {
     } else if (pendingSupport.open) {
       // veio do "Abrir um chamado" da página /suporte
       pendingSupport.open = false;
-      openModal({ kind: 'support' });
+      openModal({ kind: 'support', ticketId: pendingSupport.id });
     } else if (useApp.getState().pendingChangelog.length) {
       // novidades primeiro (o convite de e-mail fica para a próxima vez)
     }

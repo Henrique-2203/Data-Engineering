@@ -207,7 +207,11 @@ export function connectSocket() {
   });
 
   s.on('reports:count', ({ open }: { open: number }) => set({ openReports: open }));
+  // `open` = chamados aguardando a EQUIPE (os respondidos aguardam a pessoa e não contam como pendência)
   s.on('support:count', ({ open }: { open: number }) => set({ openSupport: open }));
+  // a equipe mexeu num chamado / a pessoa agiu em outro aparelho: as telas abertas atualizam (sem polling)
+  s.on('support:changed', () => window.dispatchEvent(new Event('resenha:support-admin-update')));
+  s.on('support:sync', () => window.dispatchEvent(new Event('resenha:support-sync')));
   s.on('apoio:count', ({ pending }: { pending: number }) => set({ pendingApoio: pending }));
   s.on('apoio:changed', () => window.dispatchEvent(new Event('resenha:apoio-update')));
   s.on('apoio:update', ({ status }: { status: string }) => {

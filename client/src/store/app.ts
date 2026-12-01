@@ -76,7 +76,7 @@ export type SidePanel =
   | { kind: 'pins'; channelId: string };
 
 export type ModalState =
-  | { kind: 'support' }
+  | { kind: 'support'; ticketId?: string }
   | { kind: 'apoio' }
   | { kind: 'explore' }
   | { kind: 'rules'; guildId: string }
@@ -109,7 +109,7 @@ export type ModalState =
   | { kind: 'status' }
   | { kind: 'guildProfile'; guildId: string }
   | { kind: 'report'; target: { type: 'message' | 'user' | 'guild'; id: string; label: string } }
-  | { kind: 'adminReports'; tab?: string }
+  | { kind: 'adminReports'; tab?: string; ticketId?: string }
   /** Founder Center (equipe): aba inicial e, opcionalmente, uma notificação para abrir (toque numa notificação) */
   | { kind: 'founder'; tab?: 'home' | 'alerts' | 'activity' | 'settings'; notificationId?: string; filter?: { priority?: 0 | 1 | 2; unread?: boolean } };
 

@@ -84,12 +84,13 @@ export function OccurrenceDetail({ id, onClose }: { id: string; onClose(): void 
               </div>
             </div>
             <section>
-              <h5>Impacto</h5>
+              <h5>{o.state === 'resolved' ? 'Impacto (histórico)' : 'Impacto'}</h5>
               <p>{k.impact}</p>
             </section>
             <section>
-              <h5>Ação recomendada</h5>
+              <h5>{o.state === 'resolved' ? 'Ação recomendada (histórico)' : 'Ação recomendada'}</h5>
               <p>{k.action}</p>
+              {o.state === 'resolved' && <p className="fc-muted">Informação do momento da ocorrência: não é uma pendência atual.</p>}
             </section>
             <dl className="fc-facts">
               <div>
@@ -154,8 +155,8 @@ export function OccurrenceDetail({ id, onClose }: { id: string; onClose(): void 
                   <Check size={16} /> Marcar como resolvida
                 </button>
               )}
-              <button className="fc-btn primary" onClick={() => openModal({ kind: 'adminReports', tab: k.tab })}>
-                <ExternalLink size={16} /> {k.source === 'entity' ? 'Abrir e resolver na seção' : 'Abrir seção'}
+              <button className="fc-btn primary" onClick={() => openModal({ kind: 'adminReports', tab: k.tab, ticketId: o.kind === 'support' && o.entityId ? o.entityId : undefined })}>
+                <ExternalLink size={16} /> {o.state === 'resolved' ? 'Ver na seção' : k.source === 'entity' ? 'Abrir e resolver na seção' : 'Abrir seção'}
               </button>
             </div>
             {k.source === 'entity' && o.state !== 'resolved' && (

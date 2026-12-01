@@ -190,7 +190,7 @@ const ADMIN_GROUPS: { title?: string; items: { id: AdminTab; label: string; icon
   },
 ];
 
-export function AdminReports({ initialTab }: { initialTab?: string } = {}) {
+export function AdminReports({ initialTab, ticketId }: { initialTab?: string; ticketId?: string } = {}) {
   const [tab, setTab] = useState<AdminTab>(ADMIN_GROUPS.some((g) => g.items.some((i) => i.id === initialTab)) ? (initialTab as AdminTab) : useApp.getState().openReports > 0 ? 'open' : useApp.getState().openSupport > 0 ? 'support' : 'overview');
   const [waiting, setWaiting] = useState(0);
   useEffect(() => {
@@ -264,7 +264,7 @@ export function AdminReports({ initialTab }: { initialTab?: string } = {}) {
           {tab === 'signups' && <SignupsAdmin />}
           {tab === 'waitlist' && <WaitlistAdmin />}
           {tab === 'invites' && <InviteCodesAdmin />}
-          {tab === 'support' && <AdminSupport />}
+          {tab === 'support' && <AdminSupport ticketId={ticketId} />}
           {tab === 'apoio' && <ApoioAdmin />}
           {tab === 'official' && <OfficialAdmin />}
           {tab === 'public' && <PublicGuildsAdmin />}

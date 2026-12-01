@@ -103,13 +103,13 @@ export function Modals({ onLogout }: { onLogout(): void }) {
     case 'report':
       return <ReportModal target={modal.target} />;
     case 'adminReports':
-      return <AdminReports initialTab={modal.tab} />;
+      return <AdminReports initialTab={modal.tab} ticketId={modal.ticketId} />;
     case 'founder':
       return <FounderCenter tab={modal.tab} notificationId={modal.notificationId} filter={modal.filter} />;
     case 'createPoll':
       return <CreatePollModal channelId={modal.channelId} />;
     case 'support':
-      return <SupportModal />;
+      return <SupportModal ticketId={modal.ticketId} />;
     case 'apoio':
       return <ApoioModal />;
     case 'explore':

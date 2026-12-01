@@ -126,7 +126,7 @@ export function AdminOverview({ go }: { go(t: AdminTab): void }) {
         ) : (
           <div className="ov-grid">
             <Card go={go} to="open" label="Denúncias abertas" value={openReports} tone={openReports ? 'bad' : 'ok'} hint={openReports ? 'abra e resolva' : 'nenhuma'} />
-            <Card go={go} to="support" label="Suporte aberto" value={openSupport} tone={openSupport ? 'warn' : 'ok'} hint={openSupport ? 'gente esperando resposta' : 'nenhum'} />
+            <Card go={go} to="support" label="Suporte aguardando a equipe" value={openSupport} tone={openSupport ? 'warn' : 'ok'} hint={openSupport ? 'gente esperando resposta' : 'nenhum'} />
             <Card
               go={go}
               to="waitlist"

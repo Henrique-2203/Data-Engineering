@@ -160,6 +160,11 @@ export function FounderAlerts({ initial, selectedId, selectedOccId, onOpen, onOp
             </StateBox>
           )}
           {cur.status === 'stale' && <StateBox tone="warn" title="Dados desatualizados">A última atualização falhou; a lista abaixo é de uma consulta anterior.</StateBox>}
+          {cur.data?.limited && (
+            <StateBox tone="warn" title="Lista limitada">
+              Mostrando {cur.data.items.length} de {cur.data.total} ocorrências{occView === 'resolved' ? ' resolvidas nos últimos 30 dias (as mais recentes)' : ' em aberto (limite da lista)'}. Os contadores da central de operações usam o total real; consulte o restante nas seções do painel.
+            </StateBox>
+          )}
           {cur.data && occView === 'open' && <OccurrenceSections items={occItems} now={now} selectedId={selectedOccId} onOpen={onOpenOccurrence} />}
           {cur.data && occView === 'resolved' && occItems.length > 0 && (
             <ul className="fc-list">

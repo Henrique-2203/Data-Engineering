@@ -66,9 +66,11 @@ export const targetLabel = (t: unknown) => TARGET_LABEL[isTarget(t) ? t : 'cente
 export const targetTab = (t: unknown) => LEGACY_TAB[isTarget(t) ? t : 'center'];
 
 /** Abre o painel completo na aba do destino (nunca uma URL: só a lista fechada). Destino desconhecido cai na central. */
-export function openTarget(n: Pick<NotificationItem, 'target'>) {
+export function openTarget(n: Pick<NotificationItem, 'target'> & { entityId?: string | null }) {
   const tab = targetTab(n.target);
-  if (tab) openModal({ kind: 'adminReports', tab });
+  // chamado: abre DIRETO a conversa do chamado relacionado (o servidor autoriza; id inválido é ignorado)
+  const ticketId = n.target === 'admin:support' && n.entityId && /^[\w-]{1,64}$/.test(n.entityId) ? n.entityId : undefined;
+  if (tab) openModal({ kind: 'adminReports', tab, ticketId });
   else openModal({ kind: 'founder', tab: 'alerts' });
 }
 

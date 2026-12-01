@@ -105,7 +105,7 @@ export function NotificationDetail({ id, onClose }: { id: string; onClose(): voi
               )}
             </dl>
             <div className="fc-d-actions">
-              <button className="fc-btn primary" onClick={() => openTarget({ target: isTarget(n.target) ? n.target : 'center' })}>
+              <button className="fc-btn primary" onClick={() => openTarget({ target: isTarget(n.target) ? n.target : 'center', entityId: n.entityId })}>
                 <ExternalLink size={16} /> {targetLabel(n.target)}
               </button>
               {!n.read && (
