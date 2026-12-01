@@ -132,5 +132,7 @@ export async function seedVisual(lab, equipe) {
     await api(`/admin/apoio/${u.hugo.user.id}/confirm`, { amountCents: null }, equipe.token);
   }
   await api('/admin/backups/run', {}, equipe.token);
+  // falhas de e-mail repetidas pelo caminho real do motor (agrupadas numa única ocorrência técnica)
+  await api('/notifications/test-ops', { email: 6 }, equipe.token);
   await sleep(500);
 }

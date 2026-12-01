@@ -7,6 +7,7 @@ import { LOCKED_CATEGORIES, type DeliveryMode, type NotificationCategory, type N
 import { DELIVERY_TTL_MS, EVENT_TYPES, type EventTypeName, isEventType } from './catalog.ts';
 import { setEngine } from './hub.ts';
 import { reconcileEvents } from './reconcile.ts';
+import { OpsService } from './ops.ts';
 
 /**
  * Notification Engine (fase N1).
@@ -207,7 +208,16 @@ export class NotificationEngine {
     this.maxAttempts = opts.maxAttempts ?? config.notificationEngine.maxAttempts;
     this.lockSeconds = opts.lockSeconds ?? 120;
     this.batch = opts.batch ?? 20;
+    // central de operações (N3): ocorrências ativas; o aviso P0 reaproveita o catálogo e a fila da N1 (uma vez por geração da ocorrência)
+    this.ops = new OpsService(db);
+    this.ops.sources = {
+      emailSuspected: () => this.emailFailures.length,
+      publishCritical: async (id, generation) => void (await this.publish({ type: 'ops_critical', dedupeKey: `ops-critical:${id}:${generation}`, entityType: 'occurrence', entityId: id })),
+    };
   }
+
+  /** Ocorrências operacionais (N3). */
+  readonly ops: OpsService;
 
   get testMode() {
     return this.opts.testOutbox ?? config.notificationEngine.testOutbox;
@@ -316,6 +326,8 @@ export class NotificationEngine {
   async noteEmailFailure(now = Date.now()) {
     this.emailFailures = this.emailFailures.filter((t) => now - t < 30 * 60_000);
     this.emailFailures.push(now);
+    // a ocorrência técnica agrupa as falhas (e conta a suspeita abaixo do limiar); o aviso P1 da N1 continua sendo o único produtor
+    await this.ops.noteEmailFailures([...this.emailFailures]).catch((e) => console.warn('[operações] e-mail', sanitizeError(e)));
     if (this.emailFailures.length < 3) return;
     await this.publish({ type: 'email_failing', dedupeKey: `email-failing:${Math.floor(now / (6 * 3600_000))}` });
   }
@@ -678,6 +690,7 @@ export class NotificationEngine {
     await del(`delete from notification_outbox where id in (select id from notification_outbox where status not in ('queued', 'retry', 'processing') and created_at < now() - interval '14 days' limit 500) returning 1 as n`);
     await del(`delete from notification_deliveries where id in (select id from notification_deliveries where at < now() - interval '14 days' limit 2000) returning 1 as n`);
     await del(`delete from notification_events where id in (select e.id from notification_events e where e.created_at < now() - interval '180 days' and not exists (select 1 from notifications n where n.event_id = e.id) limit 500) returning 1 as n`);
+    removed += await this.ops.cleanup().catch(() => 0);
     return removed;
   }
 }

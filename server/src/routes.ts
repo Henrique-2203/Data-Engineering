@@ -36,7 +36,8 @@ import {
   turnstileEnabled,
   verifyHuman,
 } from './account.ts';
-import { emailEnabled, maskEmail } from './email.ts';
+import { emailEnabled, emailStatus, maskEmail } from './email.ts';
+import { capacity, capacityUsage } from './capacity.ts';
 import type { Channel, Guild, Member, Message, PublicUser } from '../../shared/types.ts';
 import { HttpError, parse, wrap } from './http.ts';
 import { dmMemberIds, registerSocialRoutes } from './social.ts';
@@ -818,6 +819,22 @@ export function createRoutes(db: Db, rt: Realtime) {
   });
   registerPushRoutes(r, db, auth);
   r.use(notificationRoutes({ db, rt, auth, engine: getEngine }));
+  // central de operações (N3): fontes REAIS do servidor (nada novo é consultado fora da central aberta; sem timers)
+  const opsEngine = getEngine();
+  if (opsEngine) {
+    opsEngine.ops.sources = {
+      ...opsEngine.ops.sources,
+      capacity: async () => capacityUsage(await capacity(db, rt)),
+      email: () => (emailEnabled() ? { configured: true, lastOkAt: emailStatus().lastOkAt, lastError: emailStatus().lastError } : null),
+      backupConfigured: () => !!config.backupKey,
+    };
+    let opsTimer: ReturnType<typeof setTimeout> | undefined;
+    // avisa os aparelhos da equipe (Socket.IO) para atualizarem sozinhos depois de uma ação (agrupa rajadas)
+    opsEngine.ops.onChange = () => {
+      clearTimeout(opsTimer);
+      opsTimer = setTimeout(() => void opsEngine.adminRecipients().then((a) => a.forEach((u) => rt.emitUser(u.id, 'ops:changed', {}))).catch(() => {}), 400);
+    };
+  }
   registerSupportRoutes(r, db, rt, auth);
   registerApoioRoutes(r, db, rt, auth);
   registerAndroidRoutes(r);

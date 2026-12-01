@@ -720,6 +720,52 @@ create unique index if not exists notification_deliveries_confirmed_uniq on noti
 -- sincronização do estado de leitura entre aparelhos (consulta por read_at)
 create index if not exists notifications_read_idx on notifications(user_id, read_at, id) where read_at is not null;
 
+-- v64: central de operações (N3). Ocorrência = problema operacional ATIVO (a notificação é só o aviso histórico).
+-- Para chamados, denúncias e apoios a RESOLUÇÃO continua sendo da entidade real (aqui só o acompanhamento); incidentes técnicos
+-- (e-mail, backup, capacidade) não têm entidade, então a ocorrência é o registro. O histórico é a trilha de auditoria (quem, quando, por quê).
+create table if not exists ops_occurrences (
+  id text primary key,
+  key text not null,
+  kind text not null,
+  service text not null,
+  category text not null,
+  priority smallint not null check (priority between 0 and 4),
+  entity_id text,
+  state text not null default 'pending' check (state in ('pending', 'acknowledged', 'investigating', 'resolved')),
+  confidence text not null default 'detected' check (confidence in ('detected', 'suspected')),
+  first_at timestamptz not null default now(),
+  last_at timestamptz not null default now(),
+  count integer not null default 0,
+  reopen_count integer not null default 0,
+  ack_at timestamptz,
+  ack_by text references users(id) on delete set null,
+  assignee text references users(id) on delete set null,
+  investigating_at timestamptz,
+  resolved_at timestamptz,
+  resolved_by text references users(id) on delete set null,
+  resolved_source text check (resolved_source in ('manual', 'entity', 'recovery')),
+  resolution_reason text,
+  updated_at timestamptz not null default now()
+);
+-- no máximo UMA ocorrência ATIVA por chave determinística (idempotência e proteção contra concorrência)
+create unique index if not exists ops_occurrences_active_key on ops_occurrences(key) where state <> 'resolved';
+create index if not exists ops_occurrences_state_idx on ops_occurrences(state, priority, last_at desc);
+create index if not exists ops_occurrences_key_idx on ops_occurrences(key, resolved_at desc);
+create table if not exists ops_occurrence_events (
+  id bigserial primary key,
+  occurrence_id text not null references ops_occurrences(id) on delete cascade,
+  at timestamptz not null default now(),
+  actor text references users(id) on delete set null,
+  action text not null check (action in ('opened', 'failure', 'acknowledged', 'investigating', 'released', 'resolved', 'reopened', 'recovered', 'escalated')),
+  from_state text,
+  to_state text,
+  reason text,
+  evidence text
+);
+-- cada evidência (id de backup, hora de falha de e-mail, dia de limite...) conta UMA vez: contagem idempotente
+create unique index if not exists ops_occurrence_events_evidence_uniq on ops_occurrence_events(occurrence_id, evidence) where evidence is not null;
+create index if not exists ops_occurrence_events_occ_idx on ops_occurrence_events(occurrence_id, at desc);
+
 `;
 
 export async function createDb(): Promise<Db> {

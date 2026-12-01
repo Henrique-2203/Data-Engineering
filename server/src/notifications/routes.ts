@@ -4,6 +4,7 @@ import type { Db } from '../db.ts';
 import { config } from '../config.ts';
 import { HttpError, parse, wrap } from '../http.ts';
 import { limit } from '../security.ts';
+import { OpsError } from './ops.ts';
 import { ADMIN_CATEGORIES, DELIVERY_MODES, LOCKED_CATEGORIES, type DeliveryMode, type NotificationCategory, type NotificationItem, type NotificationPage, type NotificationPriority, type NotificationPreference, type ReadChangesPage } from '../../../shared/notifications.ts';
 import { type NotificationEngine, type RealtimeLike, clearTestOutbox, getTestOutbox } from './engine.ts';
 
@@ -188,6 +189,56 @@ export function notificationRoutes({ db, rt, auth, engine }: RouteDeps): Router 
     }),
   );
 
+  // ---- central de operações (N3): ocorrências ativas, acompanhamento e histórico. TODA ação é checada no servidor (equipe agora). ----
+  const opsCall = async <T>(fn: () => Promise<T>) => {
+    try {
+      return await fn();
+    } catch (e) {
+      if (e instanceof OpsError) throw new HttpError(e.status, e.message);
+      throw e;
+    }
+  };
+  r.get(
+    '/ops/occurrences',
+    auth,
+    wrap(async (req) => {
+      eng();
+      staffOnly(req);
+      limit(`ops-read:${req.user!.id}`, 120, 60_000);
+      // fresh=1: o botão "Atualizar" da pessoa força a conferência das fontes (senão vale o intervalo mínimo de 15 s)
+      const q = parse(z.object({ state: z.enum(['open', 'resolved']).default('open'), fresh: z.enum(['1']).optional() }), req.query);
+      return opsCall(() => eng().ops.overview(q.state, q.fresh === '1'));
+    }),
+  );
+  r.get(
+    '/ops/occurrences/:id',
+    auth,
+    wrap(async (req) => {
+      eng();
+      staffOnly(req);
+      limit(`ops-read:${req.user!.id}`, 120, 60_000);
+      const id = String(req.params.id);
+      if (!/^[\w-]{1,64}$/.test(id)) throw new HttpError(404, 'Ocorrência não encontrada.');
+      const o = await eng().ops.get(id);
+      if (!o) throw new HttpError(404, 'Ocorrência não encontrada.');
+      return { occurrence: o };
+    }),
+  );
+  r.post(
+    '/ops/occurrences/:id/:action',
+    auth,
+    wrap(async (req) => {
+      eng();
+      staffOnly(req);
+      limit(`ops-write:${req.user!.id}`, 60, 60_000);
+      const id = String(req.params.id);
+      if (!/^[\w-]{1,64}$/.test(id)) throw new HttpError(404, 'Ocorrência não encontrada.');
+      const { action } = parse(z.object({ action: z.enum(['acknowledge', 'investigate', 'release', 'resolve']) }), { action: req.params.action });
+      const { reason } = parse(z.object({ reason: z.string().max(200).optional() }), req.body ?? {});
+      return { occurrence: await opsCall(() => eng().ops.act(id, req.user!.id, action, reason)) };
+    }),
+  );
+
   // ---- só para testes locais: bloqueadas em produção (NODE_ENV=production) e sempre só para a equipe ----
   r.get(
     '/notifications/test-outbox',
@@ -203,6 +254,18 @@ export function notificationRoutes({ db, rt, auth, engine }: RouteDeps): Router 
     wrap(async (req) => {
       testOnly(req);
       clearTestOutbox();
+    }),
+  );
+  // simula falhas de e-mail pelo CAMINHO REAL (motor → ocorrência), só no laboratório
+  r.post(
+    '/notifications/test-ops',
+    auth,
+    wrap(async (req) => {
+      testOnly(req);
+      limit(`notif-test:${req.user!.id}`, 20, 60_000);
+      const { email } = parse(z.object({ email: z.number().int().min(1).max(20) }), req.body ?? {});
+      for (let i = 0; i < email; i++) await eng().noteEmailFailure(Date.now() + i);
+      return { ok: true };
     }),
   );
   r.post(

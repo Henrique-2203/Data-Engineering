@@ -36,6 +36,8 @@ export const EVENT_TYPES = {
   // ---- infraestrutura ----
   email_failing: { category: 'infra', scope: 'admin', priority: 1, title: 'Envio de e-mails falhando', body: 'O envio de e-mails falhou várias vezes seguidas.', target: 'admin:system', keepDays: 30 },
   capacity_warning: { category: 'infra', scope: 'admin', priority: 2, title: 'Perto do limite do plano', body: 'Um limite do plano passou de 80%.', target: 'admin:system', keepDays: 30 },
+  // ---- operações (N3): único produtor de P0, só com evidência objetiva (docs/NOTIFICATION-ENGINE.md §15) ----
+  ops_critical: { category: 'infra', scope: 'admin', priority: 0, title: 'Incidente crítico detectado', body: 'Um monitor detectou um problema crítico. Abra o Founder Center.', target: 'center', keepDays: 30 },
   backup_failed: { category: 'backups', scope: 'admin', priority: 1, title: 'Falha no backup', body: 'O último backup não foi concluído.', target: 'admin:backups', keepDays: 30 },
   backup_ok: { category: 'backups', scope: 'admin', priority: 4, title: 'Backup concluído', body: 'O backup foi concluído e conferido.', target: 'admin:backups', keepDays: 14 },
   // ---- somente testes (o endpoint de teste é bloqueado em produção) ----

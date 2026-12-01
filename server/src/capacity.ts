@@ -77,6 +77,22 @@ export async function capacity(db: Db, rt: Realtime): Promise<Capacity> {
   };
 }
 
+/** Uso de cada limite medido (fração de 0 a 1+), para a central de operações. Banco embutido (testes) não diz nada sobre o site: null. */
+export function capacityUsage(c: Capacity): { key: string; pct: number }[] | null {
+  if (c.embeddedDb) return null;
+  const p = (used: number, limit: number | null) => (limit ? used / limit : null);
+  const all: [string, number | null][] = [
+    ['cpu', p(c.cpu.avgPct, c.cpu.limitPct)],
+    ['memory', p(c.memory.usedMb, c.memory.limitMb)],
+    ['database', p(c.database.usedMb, c.database.limitMb)],
+    ['files', p(c.files.usedMb, c.files.limitMb)],
+    ['bandwidth', c.bandwidth.alertMb ? p(c.bandwidth.monthMb, c.bandwidth.alertMb) : null],
+    ['turn', c.turn.quotaMb ? p(c.turn.monthMb, c.turn.quotaMb) : null],
+    ['turn-cf', c.turn.cloudflareLimitMb ? p(c.turn.monthMb, c.turn.cloudflareLimitMb) : null],
+  ];
+  return all.filter((x): x is [string, number] => x[1] !== null).map(([key, pct]) => ({ key, pct }));
+}
+
 /** Quais limites estão acima de 80% (com o texto do aviso). */
 export function overLimits(c: Capacity): { key: string; text: string }[] {
   const out: { key: string; text: string }[] = [];
