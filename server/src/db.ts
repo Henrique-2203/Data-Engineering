@@ -617,6 +617,80 @@ create table if not exists bot_app_commands (
   usage text not null default '',
   primary key (bot_id, name)
 );
+-- v63: Notification Engine (fase N1). Fonte da verdade das notificações no servidor: evento -> notificação por conta -> fila de entrega.
+-- Textos sempre genéricos (sem dados de terceiros). Incidentes administrativos NÃO ganham tabela aqui: chamados, denúncias e apoios
+-- já têm o próprio estado de resolução (support_tickets.status, reports.status, supporters.status); duplicá-lo criaria dois "resolvidos".
+create table if not exists notification_events (
+  id text primary key,
+  type text not null,
+  category text not null,
+  scope text not null check (scope in ('admin', 'personal')),
+  priority smallint not null check (priority between 0 and 4),
+  entity_type text,
+  entity_id text,
+  dedupe_key text not null unique,
+  created_at timestamptz not null default now()
+);
+create index if not exists notification_events_created_idx on notification_events(created_at);
+create table if not exists notifications (
+  id text primary key,
+  event_id text not null references notification_events(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  scope text not null check (scope in ('admin', 'personal')),
+  category text not null,
+  priority smallint not null check (priority between 0 and 4),
+  title text not null,
+  body text not null,
+  target text not null,
+  entity_id text,
+  group_key text,
+  read_at timestamptz,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz,
+  unique (event_id, user_id)
+);
+create index if not exists notifications_user_idx on notifications(user_id, created_at desc, id desc);
+create index if not exists notifications_unread_idx on notifications(user_id, created_at desc) where read_at is null;
+create index if not exists notifications_group_idx on notifications(user_id, group_key, created_at desc) where group_key is not null;
+create index if not exists notifications_expires_idx on notifications(expires_at) where expires_at is not null;
+create table if not exists notification_preferences (
+  user_id text not null references users(id) on delete cascade,
+  category text not null,
+  mode text not null check (mode in ('immediate', 'digest', 'center', 'off')),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, category)
+);
+create table if not exists notification_outbox (
+  id text primary key,
+  notification_id text not null references notifications(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  channel text not null check (channel in ('socket', 'webpush')),
+  -- reservado para a fase N4 (entrega por dispositivo); hoje o canal webpush atende todos os aparelhos inscritos da conta
+  device_id text,
+  status text not null default 'queued' check (status in ('queued', 'processing', 'retry', 'sent', 'failed', 'expired', 'suppressed')),
+  attempts integer not null default 0,
+  next_attempt_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  locked_until timestamptz,
+  last_error text,
+  created_at timestamptz not null default now(),
+  unique (notification_id, channel)
+);
+create index if not exists notification_outbox_due_idx on notification_outbox(next_attempt_at) where status in ('queued', 'retry', 'processing');
+create index if not exists notification_outbox_done_idx on notification_outbox(created_at) where status not in ('queued', 'retry', 'processing');
+create table if not exists notification_deliveries (
+  id bigserial primary key,
+  outbox_id text not null,
+  notification_id text not null,
+  channel text not null,
+  status text not null check (status in ('queued', 'processing', 'provider_accepted', 'temp_failed', 'failed', 'expired', 'client_confirmed', 'suppressed')),
+  attempt integer not null default 0,
+  detail text,
+  at timestamptz not null default now()
+);
+create index if not exists notification_deliveries_at_idx on notification_deliveries(at);
+create index if not exists notification_deliveries_notification_idx on notification_deliveries(notification_id);
+
 `;
 
 export async function createDb(): Promise<Db> {

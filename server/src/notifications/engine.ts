@@ -1,0 +1,479 @@
+import { randomUUID } from 'node:crypto';
+import type { Db } from '../db.ts';
+import { config } from '../config.ts';
+import { isPlatformAdmin } from '../reports.ts';
+import { loadSubscriptions, sendToSubscriptions } from '../push.ts';
+import { LOCKED_CATEGORIES, type DeliveryMode, type NotificationCategory, type NotificationPriority, type NotificationScope, type NotificationSocketEvent, type NotificationTarget } from '../../../shared/notifications.ts';
+import { DELIVERY_TTL_MS, EVENT_TYPES, type EventTypeName, isEventType } from './catalog.ts';
+import { setEngine } from './hub.ts';
+
+/**
+ * Notification Engine (fase N1).
+ *
+ * evento de negócio -> publish() -> [um único comando SQL: evento + notificações + fila] -> worker -> adaptadores (Socket.IO, Web Push)
+ *
+ * - A fonte da verdade é o banco: o histórico existe mesmo com todos os aparelhos offline.
+ * - Idempotente (chave de deduplicação única) e atômico (evento, notificações e fila nascem na MESMA instrução).
+ * - Nunca bloqueia o fluxo de negócio: publish() não lança erro. Nada de rede dentro da criação.
+ * - Entrega pelo menos uma vez, com repetição possível: não existe "exatamente uma vez" com provedores externos.
+ * - Quem é da equipe é conferido de novo na leitura E na entrega (revogar o privilégio corta o que ainda não saiu).
+ */
+
+export interface RealtimeLike {
+  emitUser(userId: string, event: string, payload: unknown): void;
+  isActive(userId: string): boolean;
+}
+
+export interface PublishInput {
+  type: EventTypeName;
+  /** chave de deduplicação: o mesmo acontecimento publicado duas vezes vira uma notificação só */
+  dedupeKey: string;
+  /** id seguro da entidade (chamado, denúncia, conta...), só para abrir o detalhe depois de autorizar */
+  entityId?: string | null;
+  entityType?: string | null;
+  /** só vale se o tipo permitir (priorityRange); fora do limite é ignorado */
+  priority?: NotificationPriority;
+  /** só para testes/uso interno: destinatários explícitos (ids). Padrão: a equipe atual */
+  recipients?: string[];
+}
+
+export interface DeliveryContext {
+  outboxId: string;
+  notificationId: string;
+  userId: string;
+  username: string;
+  channel: 'socket' | 'webpush';
+  attempts: number;
+  scope: NotificationScope;
+  category: NotificationCategory;
+  priority: NotificationPriority;
+  title: string;
+  body: string;
+  target: NotificationTarget;
+  createdAt: string;
+}
+
+export type AdapterResult = { result: 'accepted' | 'retry' | 'failed' | 'suppressed'; detail?: string };
+
+// ----------------------------------------------------------------------------------------------
+// Decisão de entrega: função PURA (testável sem banco)
+// ----------------------------------------------------------------------------------------------
+
+export interface DecideInput {
+  scope: NotificationScope;
+  category: NotificationCategory;
+  priority: NotificationPriority;
+  channel: 'socket' | 'webpush';
+  /** modo escolhido pela pessoa para a categoria (null = padrão: imediato) */
+  mode: DeliveryMode | null;
+  /** a pessoa AINDA é da equipe? (conferido agora, não quando a notificação nasceu) */
+  isAdminNow: boolean;
+  alreadyRead: boolean;
+  /** a pessoa está com o Resenha aberto e visível em algum aparelho (por pessoa, NÃO por aparelho) */
+  userActive: boolean;
+  /** já existe outra notificação do mesmo grupo dentro da janela */
+  groupedRecently: boolean;
+}
+export type Decision = { send: true } | { send: false; reason: string };
+
+/**
+ * Regras:
+ *  - privilégio revogado: nada de notificação administrativa, em nenhum canal;
+ *  - já lida: não avisa de novo;
+ *  - segurança e infraestrutura (categorias travadas) e P0: sempre imediato, ignoram preferências;
+ *  - P1: "só na central" é respeitado; resumo/desligado viram imediato (P1 nunca some);
+ *  - P2–P4: seguem a preferência (imediato / resumo / só central);
+ *  - Web Push: presença NÃO suprime P0–P2 (um computador aberto não pode calar o celular); só o P3 some quando a pessoa está ativa
+ *    (o Socket.IO já avisou), e o P3 repetido no mesmo grupo é agrupado.
+ */
+export function decide(i: DecideInput): Decision {
+  if (i.scope === 'admin' && !i.isAdminNow) return { send: false, reason: 'revoked' };
+  if (i.alreadyRead) return { send: false, reason: 'already_read' };
+  const locked = (LOCKED_CATEGORIES as readonly string[]).includes(i.category);
+  const mode: DeliveryMode = locked || i.priority === 0 ? 'immediate' : (i.mode ?? 'immediate');
+  if (i.priority === 1) {
+    if (mode === 'center') return { send: false, reason: 'center_only' };
+  } else if (mode === 'center') return { send: false, reason: 'center_only' };
+  else if (mode === 'digest') return { send: false, reason: 'digest_pending' };
+  else if (mode === 'off') return { send: false, reason: 'off' };
+  if (i.channel === 'webpush') {
+    if (i.priority >= 3 && i.userActive) return { send: false, reason: 'user_active' };
+    if (i.priority >= 3 && i.groupedRecently) return { send: false, reason: 'coalesced' };
+  }
+  return { send: true };
+}
+
+/** Espera antes da próxima tentativa: exponencial com jitter (30 s, 1 min, 2 min... teto de 1 h). */
+export function backoffMs(attempts: number, rand: () => number = Math.random): number {
+  const base = Math.min(30_000 * 2 ** Math.max(0, attempts - 1), 3_600_000);
+  return Math.round(base * (0.5 + rand() * 0.5));
+}
+
+/** Texto de erro SEM URLs, e-mails, IPs nem sequências longas de números/letras (poderiam ser dados de alguém). */
+export function sanitizeError(e: unknown): string {
+  return String((e as { message?: string })?.message ?? e)
+    .replace(/https?:\/\/\S+/g, '[url]')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]')
+    .replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, '[ip]')
+    .replace(/[A-Za-z0-9_-]{24,}/g, '[id]')
+    .slice(0, 200);
+}
+
+const GROUP_WINDOW_MIN: Record<string, number> = Object.fromEntries(
+  Object.values(EVENT_TYPES).flatMap((t) => ('group' in t && t.group ? [[t.group.key, t.group.windowMin] as const] : [])),
+);
+
+// ----------------------------------------------------------------------------------------------
+// Caixa de testes (nada é enviado de verdade)
+// ----------------------------------------------------------------------------------------------
+
+export interface TestOutboxItem {
+  channel: 'socket' | 'webpush';
+  userId: string;
+  nid: string;
+  title: string;
+  body: string;
+  priority: number;
+  target: string;
+  /** quantas inscrições de Web Push receberiam (webpush) */
+  subscriptions?: number;
+}
+const testOutbox: TestOutboxItem[] = [];
+export const getTestOutbox = () => testOutbox.slice();
+export const clearTestOutbox = () => void (testOutbox.length = 0);
+
+// ----------------------------------------------------------------------------------------------
+
+export interface EngineOptions {
+  rt?: RealtimeLike;
+  /** quem é da equipe AGORA (padrão: PLATFORM_ADMINS) */
+  isAdmin?: (username: string) => boolean;
+  /** nomes de usuário da equipe (padrão: PLATFORM_ADMINS) */
+  adminUsernames?: () => string[];
+  testOutbox?: boolean;
+  maxAttempts?: number;
+  tickMs?: number;
+  /** quanto tempo uma linha "em processamento" fica reservada antes de outro worker poder retomar */
+  lockSeconds?: number;
+  batch?: number;
+  /** acorda o worker logo depois de publicar (padrão: sim; os testes desligam para controlar o momento do processamento) */
+  autoKick?: boolean;
+  /** troca os transportes (testes) */
+  adapters?: Partial<Record<'socket' | 'webpush', (ctx: DeliveryContext) => Promise<AdapterResult>>>;
+}
+
+export class NotificationEngine {
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private cleanTimer: ReturnType<typeof setInterval> | null = null;
+  private running: Promise<number> | null = null;
+  private stopped = false;
+  private readonly isAdmin: (u: string) => boolean;
+  private readonly admins: () => string[];
+  private readonly maxAttempts: number;
+  private readonly lockSeconds: number;
+  private readonly batch: number;
+  private emailFailures: number[] = [];
+
+  constructor(
+    readonly db: Db,
+    private readonly opts: EngineOptions = {},
+  ) {
+    this.isAdmin = opts.isAdmin ?? isPlatformAdmin;
+    this.admins = opts.adminUsernames ?? (() => config.platformAdmins);
+    this.maxAttempts = opts.maxAttempts ?? config.notificationEngine.maxAttempts;
+    this.lockSeconds = opts.lockSeconds ?? 120;
+    this.batch = opts.batch ?? 20;
+  }
+
+  get testMode() {
+    return this.opts.testOutbox ?? config.notificationEngine.testOutbox;
+  }
+
+  isAdminNow(username: string) {
+    return this.isAdmin(username);
+  }
+
+  // ---------- publicar ----------
+
+  /** Destinatários administrativos: a equipe atual que existe no banco. */
+  async adminRecipients(): Promise<{ id: string; username: string }[]> {
+    const names = this.admins();
+    if (!names.length) return [];
+    const rows = await this.db.query<{ id: string; username: string }>('select id, username from users where username = any($1) and not is_bot', [names]);
+    return rows.filter((r) => this.isAdmin(r.username));
+  }
+
+  /**
+   * Cria evento + notificações + fila numa ÚNICA instrução SQL (atômica no Postgres e no PGlite). Idempotente por dedupeKey.
+   * Nunca lança erro: uma falha aqui não pode quebrar cadastro, suporte, denúncia etc.
+   */
+  async publish(input: PublishInput): Promise<{ created: number; duplicate: boolean } | null> {
+    if (this.stopped) return null;
+    try {
+      if (!isEventType(input.type)) return null;
+      const t = EVENT_TYPES[input.type] as import('./catalog.ts').EventType;
+      let priority: NotificationPriority = t.priority;
+      if (input.priority !== undefined && t.priorityRange && input.priority >= t.priorityRange[0] && input.priority <= t.priorityRange[1]) priority = input.priority;
+      let users: string[];
+      if (input.recipients) users = [...new Set(input.recipients)];
+      else if (t.scope === 'admin') users = (await this.adminRecipients()).map((a) => a.id);
+      else return null; // pessoais (fase N5) sempre com destinatários explícitos
+      if (!users.length) return { created: 0, duplicate: false };
+      const eventId = randomUUID();
+      const ids = users.map(() => randomUUID());
+      const [r] = await this.db.query<{ events: number; created: number }>(
+        `with ev as (
+           insert into notification_events (id, type, category, scope, priority, entity_type, entity_id, dedupe_key)
+           values ($1::text, $2::text, $3::text, $4::text, $5::smallint, $6::text, $7::text, $8::text)
+           on conflict (dedupe_key) do nothing returning id
+         ), rec as (
+           -- "desligado" só vale de P2 para baixo: P0 e P1 nunca são descartados pela preferência
+           select r.nid, r.uid from unnest($9::text[], $10::text[]) as r(nid, uid)
+           where not exists (select 1 from notification_preferences p where p.user_id = r.uid and p.category = $3::text and p.mode = 'off' and $5::smallint >= 2)
+         ), ins as (
+           insert into notifications (id, event_id, user_id, scope, category, priority, title, body, target, entity_id, group_key, expires_at)
+           select rec.nid, ev.id, rec.uid, $4::text, $3::text, $5::smallint, $11::text, $12::text, $13::text, $7::text, $14::text, now() + make_interval(days => $15::int)
+           from ev, rec
+           returning id, user_id, priority
+         ), ob as (
+           insert into notification_outbox (id, notification_id, user_id, channel, expires_at)
+           select ins.id || ':' || ch, ins.id, ins.user_id, ch, now() + make_interval(secs => $16::double precision / 1000)
+           from ins cross join unnest(array['socket', 'webpush']) as ch
+           where ins.priority <= 3
+           returning id, notification_id, channel
+         ), dl as (
+           insert into notification_deliveries (outbox_id, notification_id, channel, status)
+           select id, notification_id, channel, 'queued' from ob
+           returning 1
+         )
+         select (select count(*) from ev)::int as events, (select count(*) from ins)::int as created`,
+        [eventId, input.type, t.category, t.scope, priority, input.entityType ?? null, input.entityId ?? null, input.dedupeKey, ids, users, t.title, t.body, t.target, t.group?.key ?? null, t.keepDays, DELIVERY_TTL_MS[priority]],
+      );
+      if (r.created > 0) this.kick();
+      return { created: r.created, duplicate: r.events === 0 };
+    } catch (err) {
+      console.warn('[notificações] não foi possível publicar', sanitizeError(err));
+      return null;
+    }
+  }
+
+  /**
+   * Falha de envio de e-mail: UMA falha isolada não vira notificação. Três ou mais em 30 minutos viram UM aviso P1 (a cada 6 h no máximo).
+   */
+  async noteEmailFailure(now = Date.now()) {
+    this.emailFailures = this.emailFailures.filter((t) => now - t < 30 * 60_000);
+    this.emailFailures.push(now);
+    if (this.emailFailures.length < 3) return;
+    await this.publish({ type: 'email_failing', dedupeKey: `email-failing:${Math.floor(now / (6 * 3600_000))}` });
+  }
+
+  // ---------- worker ----------
+
+  start() {
+    if (this.timer) return;
+    this.stopped = false;
+    const every = this.opts.tickMs ?? config.notificationEngine.tickMs;
+    this.timer = setInterval(() => void this.processBatch().catch((e) => console.warn('[notificações] lote', sanitizeError(e))), every);
+    this.timer.unref();
+    this.cleanTimer = setInterval(() => void this.cleanup().catch((e) => console.warn('[notificações] limpeza', sanitizeError(e))), 3600_000);
+    this.cleanTimer.unref();
+    setTimeout(() => void this.cleanup().catch(() => {}), 60_000).unref();
+    // recuperação depois de reiniciar: processa o que ficou na fila
+    void this.processBatch().catch(() => {});
+  }
+
+  /** Para o worker e ESPERA o lote em andamento terminar (encerramento limpo do servidor). */
+  async stop() {
+    this.stopped = true;
+    if (this.timer) clearInterval(this.timer);
+    if (this.cleanTimer) clearInterval(this.cleanTimer);
+    this.timer = this.cleanTimer = null;
+    await this.running?.catch(() => {});
+  }
+
+  /** Acorda o worker logo (sem esperar o próximo intervalo), sem bloquear quem publicou. */
+  private kick() {
+    if (this.stopped || this.running || this.opts.autoKick === false) return;
+    setTimeout(() => void this.processBatch().catch(() => {}), 0).unref();
+  }
+
+  /**
+   * Processa até `batch` itens vencidos. Seguro com vários workers ao mesmo tempo: cada linha é reservada por um UPDATE com
+   * `for update skip locked`; uma linha "em processamento" cuja reserva venceu (servidor caiu no meio) volta a ser elegível.
+   */
+  processBatch(): Promise<number> {
+    if (this.running) return this.running;
+    const job = this.runBatch().finally(() => (this.running = null));
+    this.running = job;
+    return job;
+  }
+
+  private async runBatch(): Promise<number> {
+    const db = this.db;
+    // 1) o que já passou do prazo não é mais entregue
+    const expired = await db.query<{ id: string; notification_id: string; channel: string; attempts: number }>(
+      `update notification_outbox set status = 'expired', locked_until = null
+       where expires_at < now() and (status in ('queued', 'retry') or (status = 'processing' and locked_until < now()))
+       returning id, notification_id, channel, attempts`,
+    );
+    for (const e of expired) await this.record(e.id, e.notification_id, e.channel, 'expired', e.attempts, 'prazo vencido');
+    // 2) reserva um lote
+    const claimed = await db.query<{ id: string; notification_id: string; user_id: string; channel: 'socket' | 'webpush'; attempts: number }>(
+      `update notification_outbox o set status = 'processing', attempts = o.attempts + 1, locked_until = now() + make_interval(secs => $2::int)
+       where o.id in (
+         select id from notification_outbox
+         where (status in ('queued', 'retry') and next_attempt_at <= now()) or (status = 'processing' and locked_until < now())
+         order by next_attempt_at, id limit $1::int for update skip locked
+       )
+       returning o.id, o.notification_id, o.user_id, o.channel, o.attempts`,
+      [this.batch, this.lockSeconds],
+    );
+    if (!claimed.length) return 0;
+    const nids = [...new Set(claimed.map((c) => c.notification_id))];
+    const notes = await db.query<{
+      id: string;
+      user_id: string;
+      username: string;
+      scope: NotificationScope;
+      category: NotificationCategory;
+      priority: NotificationPriority;
+      title: string;
+      body: string;
+      target: NotificationTarget;
+      group_key: string | null;
+      read: boolean;
+      created_at: string;
+      grouped: boolean;
+    }>(
+      `select n.id, n.user_id, u.username, n.scope, n.category, n.priority::int as priority, n.title, n.body, n.target, n.group_key, (n.read_at is not null) as read,
+              to_char(n.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_at,
+              (n.group_key is not null and exists (
+                 select 1 from notifications o where o.user_id = n.user_id and o.group_key = n.group_key and o.id <> n.id
+                   and o.created_at < n.created_at and o.created_at > n.created_at - make_interval(mins => coalesce(($2::jsonb ->> n.group_key)::int, 0))
+              )) as grouped
+       from notifications n join users u on u.id = n.user_id where n.id = any($1)`,
+      [nids, JSON.stringify(GROUP_WINDOW_MIN)],
+    );
+    const byId = new Map(notes.map((n) => [n.id, n]));
+    const prefs = await db.query<{ user_id: string; category: string; mode: DeliveryMode }>('select user_id, category, mode from notification_preferences where user_id = any($1)', [[...new Set(notes.map((n) => n.user_id))]]);
+    const prefOf = new Map(prefs.map((p) => [`${p.user_id}:${p.category}`, p.mode]));
+    for (const c of claimed) await this.record(c.id, c.notification_id, c.channel, 'processing', c.attempts);
+    for (const c of claimed) {
+      const n = byId.get(c.notification_id);
+      if (!n) {
+        await this.finish(c.id, c.notification_id, c.channel, c.attempts, { result: 'failed', detail: 'notificação não existe mais' });
+        continue;
+      }
+      const decision = decide({
+        scope: n.scope,
+        category: n.category,
+        priority: n.priority,
+        channel: c.channel,
+        mode: prefOf.get(`${n.user_id}:${n.category}`) ?? null,
+        isAdminNow: this.isAdmin(n.username),
+        alreadyRead: n.read,
+        userActive: this.opts.rt?.isActive(n.user_id) ?? false,
+        groupedRecently: n.grouped,
+      });
+      if (!decision.send) {
+        await this.finish(c.id, c.notification_id, c.channel, c.attempts, { result: 'suppressed', detail: decision.reason });
+        continue;
+      }
+      const ctx: DeliveryContext = { outboxId: c.id, notificationId: n.id, userId: n.user_id, username: n.username, channel: c.channel, attempts: c.attempts, scope: n.scope, category: n.category, priority: n.priority, title: n.title, body: n.body, target: n.target, createdAt: n.created_at };
+      let res: AdapterResult;
+      try {
+        res = await (this.opts.adapters?.[c.channel] ?? (c.channel === 'socket' ? this.socketAdapter : this.webpushAdapter))(ctx);
+      } catch (err) {
+        res = { result: 'retry', detail: sanitizeError(err) };
+      }
+      await this.finish(c.id, c.notification_id, c.channel, c.attempts, res);
+    }
+    return claimed.length;
+  }
+
+  private async record(outboxId: string, notificationId: string, channel: string, status: string, attempt: number, detail?: string) {
+    await this.db.query('insert into notification_deliveries (outbox_id, notification_id, channel, status, attempt, detail) values ($1, $2, $3, $4, $5, $6)', [outboxId, notificationId, channel, status, attempt, detail ? sanitizeError(detail) : null]);
+  }
+
+  /** Registra o resultado de uma tentativa e move a fila (sucesso, nova tentativa com espera, falha definitiva). */
+  private async finish(outboxId: string, notificationId: string, channel: string, attempts: number, res: AdapterResult) {
+    const detail = res.detail ? sanitizeError(res.detail) : null;
+    if (res.result === 'accepted') {
+      await this.db.query("update notification_outbox set status = 'sent', locked_until = null, last_error = null where id = $1", [outboxId]);
+      return this.record(outboxId, notificationId, channel, 'provider_accepted', attempts, detail ?? undefined);
+    }
+    if (res.result === 'suppressed') {
+      await this.db.query("update notification_outbox set status = 'suppressed', locked_until = null, last_error = $2 where id = $1", [outboxId, detail]);
+      return this.record(outboxId, notificationId, channel, 'suppressed', attempts, detail ?? undefined);
+    }
+    if (res.result === 'retry' && attempts < this.maxAttempts) {
+      await this.db.query("update notification_outbox set status = 'retry', locked_until = null, last_error = $2, next_attempt_at = now() + make_interval(secs => $3::double precision / 1000) where id = $1", [outboxId, detail, backoffMs(attempts)]);
+      return this.record(outboxId, notificationId, channel, 'temp_failed', attempts, detail ?? undefined);
+    }
+    await this.db.query("update notification_outbox set status = 'failed', locked_until = null, last_error = $2 where id = $1", [outboxId, detail ?? (res.result === 'retry' ? 'tentativas esgotadas' : null)]);
+    return this.record(outboxId, notificationId, channel, 'failed', attempts, detail ?? (res.result === 'retry' ? 'tentativas esgotadas' : undefined));
+  }
+
+  // ---------- adaptadores ----------
+
+  /** Socket.IO: aviso em tempo real para quem está conectado. A persistência já existe; quem estava offline recupera pela API. */
+  private socketAdapter = async (ctx: DeliveryContext): Promise<AdapterResult> => {
+    const [{ n }] = await this.db.query<{ n: number }>(
+      `select count(*)::int as n from notifications where user_id = $1 and read_at is null and (scope = 'personal' or $2::boolean) and (expires_at is null or expires_at > now())`,
+      [ctx.userId, this.isAdmin(ctx.username)],
+    );
+    const payload: NotificationSocketEvent = { id: ctx.notificationId, scope: ctx.scope, category: ctx.category, priority: ctx.priority, title: ctx.title, body: ctx.body, target: ctx.target, createdAt: ctx.createdAt, unread: n };
+    if (this.testMode) testOutbox.push({ channel: 'socket', userId: ctx.userId, nid: ctx.notificationId, title: ctx.title, body: ctx.body, priority: ctx.priority, target: ctx.target });
+    this.opts.rt?.emitUser(ctx.userId, 'notification:new', payload);
+    return { result: 'accepted' };
+  };
+
+  /**
+   * Web Push existente (mesmas chaves VAPID, mesmas inscrições, mesma limpeza de inscrições mortas). NÃO usa a supressão por
+   * "pessoa ativa em qualquer aparelho" do sendPush: a decisão é de decide(). Só vai título/descrição genéricos e o id.
+   */
+  private webpushAdapter = async (ctx: DeliveryContext): Promise<AdapterResult> => {
+    const subs = await loadSubscriptions(this.db, [ctx.userId]);
+    if (!subs.length) return { result: 'suppressed', detail: 'no_device' };
+    const payload = { title: ctx.title, body: ctx.body, tag: `n:${ctx.notificationId}`, kind: 'engine' as const, nid: ctx.notificationId, priority: ctx.priority };
+    if (this.testMode) {
+      testOutbox.push({ channel: 'webpush', userId: ctx.userId, nid: ctx.notificationId, title: payload.title, body: payload.body, priority: ctx.priority, target: ctx.target, subscriptions: subs.length });
+      return { result: 'accepted', detail: `teste: ${subs.length} inscrição(ões)` };
+    }
+    const out = await sendToSubscriptions(this.db, subs, payload);
+    if (out.accepted > 0) return { result: 'accepted', detail: `aceito por ${out.accepted} de ${out.total}` };
+    if (out.temporary > 0) return { result: 'retry', detail: `falha temporária em ${out.temporary} de ${out.total}` };
+    return { result: 'failed', detail: 'inscrições encerradas ou recusadas pelo provedor' };
+  };
+
+  // ---------- limpeza ----------
+
+  /** Remove dados antigos em lotes pequenos (nunca trava o banco). Devolve quantas linhas saíram. */
+  async cleanup(): Promise<number> {
+    const q = this.db.query.bind(this.db);
+    let removed = 0;
+    const del = async (sql: string) => (removed += (await q<{ n: number }>(sql)).length);
+    await del(`delete from notifications where id in (select id from notifications where expires_at < now() limit 500) returning 1 as n`);
+    await del(`delete from notifications where id in (select id from notifications where read_at < now() - interval '90 days' limit 500) returning 1 as n`);
+    await del(`delete from notification_outbox where id in (select id from notification_outbox where status not in ('queued', 'retry', 'processing') and created_at < now() - interval '14 days' limit 500) returning 1 as n`);
+    await del(`delete from notification_deliveries where id in (select id from notification_deliveries where at < now() - interval '14 days' limit 2000) returning 1 as n`);
+    await del(`delete from notification_events where id in (select e.id from notification_events e where e.created_at < now() - interval '180 days' and not exists (select 1 from notifications n where n.event_id = e.id) limit 500) returning 1 as n`);
+    return removed;
+  }
+}
+
+// ----------------------------------------------------------------------------------------------
+// Instância única do servidor (os produtores só chamam notify())
+// ----------------------------------------------------------------------------------------------
+
+export function startNotificationEngine(db: Db, rt: RealtimeLike): NotificationEngine | null {
+  if (!config.notificationEngine.enabled) {
+    setEngine(null);
+    return null;
+  }
+  const engine = new NotificationEngine(db, { rt });
+  setEngine(engine);
+  engine.start();
+  console.log(`[notificações] motor ligado${config.notificationEngine.testOutbox ? ' (caixa de TESTE: nada é enviado de verdade)' : ''}`);
+  return engine;
+}

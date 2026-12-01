@@ -49,7 +49,63 @@ export interface PushPayload {
   channelId?: string | null;
   guildId?: string | null;
   tag?: string;
-  kind?: 'test';
+  kind?: 'test' | 'engine';
+  /** Notification Engine: id da notificação (o service worker abre /app?n=<id>; nunca uma URL) e prioridade */
+  nid?: string;
+  priority?: number;
+}
+
+export interface PushSub {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+/** Resultado de uma rodada de envio: aceito pelo provedor NÃO quer dizer que a pessoa viu. */
+export interface PushOutcome {
+  total: number;
+  accepted: number;
+  /** falhas que valem nova tentativa (rede, 5xx, 429) */
+  temporary: number;
+  /** inscrições encerradas pelo aparelho/provedor (404/410) ou recusadas (4xx): não adianta repetir */
+  permanent: number;
+}
+
+export const loadSubscriptions = (db: Db, userIds: string[]) =>
+  db.query<PushSub>('select id, user_id, endpoint, p256dh, auth from push_subscriptions where user_id = any($1)', [userIds]);
+
+/** Manda para as inscrições dadas e atualiza/limpa as inscrições (mesmas regras de sempre). */
+export async function sendToSubscriptions(db: Db, subs: PushSub[], payload: PushPayload): Promise<PushOutcome> {
+  const out: PushOutcome = { total: subs.length, accepted: 0, temporary: 0, permanent: 0 };
+  if (!subs.length) return out;
+  await vapid(db);
+  const body = JSON.stringify({ ...payload, title: payload.title.slice(0, 120), body: payload.body.slice(0, 240) });
+  await Promise.all(
+    subs.map(async (s) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 6 * 3600, urgency: 'high', timeout: 10_000 });
+        out.accepted++;
+        await db.query('update push_subscriptions set last_used_at = now(), failures = 0 where id = $1', [s.id]);
+      } catch (err) {
+        const status = (err as { statusCode?: number }).statusCode;
+        // inscrição cancelada no aparelho: apaga
+        if (status === 404 || status === 410) {
+          out.permanent++;
+          await db.query('delete from push_subscriptions where id = $1', [s.id]);
+        } else {
+          // 4xx (menos 429) é recusa do provedor; o resto (rede, 5xx, 429) vale tentar de novo
+          if (typeof status === 'number' && status >= 400 && status < 500 && status !== 429) out.permanent++;
+          else out.temporary++;
+          await db.query('update push_subscriptions set failures = failures + 1 where id = $1', [s.id]);
+        }
+      }
+    }),
+  );
+  // aparelhos que falham sempre (sem internet há muito tempo, app desinstalado...)
+  await db.query('delete from push_subscriptions where failures >= 20');
+  return out;
 }
 
 /**
@@ -59,35 +115,13 @@ export interface PushPayload {
 export async function sendPush(db: Db, userIds: string[], payload: PushPayload, opts: { onlyAway?: { isActive(userId: string): boolean } } = {}) {
   const targets = [...new Set(userIds)].filter((id) => !opts.onlyAway?.isActive(id));
   if (!targets.length) return 0;
-  const subs = await db.query<{ id: string; user_id: string; endpoint: string; p256dh: string; auth: string }>(
-    'select id, user_id, endpoint, p256dh, auth from push_subscriptions where user_id = any($1)',
-    [targets],
-  );
+  const subs = await loadSubscriptions(db, targets);
   if (!subs.length) return 0;
   if (process.env.PUSH_TEST_OUTBOX === '1') {
     for (const s of subs) testOutbox.push({ userId: s.user_id, payload });
     return subs.length;
   }
-  await vapid(db);
-  const body = JSON.stringify({ ...payload, title: payload.title.slice(0, 120), body: payload.body.slice(0, 240) });
-  let sent = 0;
-  await Promise.all(
-    subs.map(async (s) => {
-      try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 6 * 3600, urgency: 'high', timeout: 10_000 });
-        sent++;
-        await db.query('update push_subscriptions set last_used_at = now(), failures = 0 where id = $1', [s.id]);
-      } catch (err) {
-        const status = (err as { statusCode?: number }).statusCode;
-        // inscrição cancelada no aparelho: apaga
-        if (status === 404 || status === 410) await db.query('delete from push_subscriptions where id = $1', [s.id]);
-        else await db.query('update push_subscriptions set failures = failures + 1 where id = $1', [s.id]);
-      }
-    }),
-  );
-  // aparelhos que falham sempre (sem internet há muito tempo, app desinstalado...)
-  await db.query('delete from push_subscriptions where failures >= 20');
-  return sent;
+  return (await sendToSubscriptions(db, subs, payload)).accepted;
 }
 
 export function registerPushRoutes(r: Router, db: Db, auth: ReturnType<typeof requireAuth>) {

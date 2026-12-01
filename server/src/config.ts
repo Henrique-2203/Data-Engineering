@@ -18,6 +18,18 @@ export const config = {
   privacyContact: process.env.PRIVACY_CONTACT || 'resenha.brasilgames@gmail.com',
   /** equipe do Resenha (nomes de usuário, separados por vírgula): recebe e trata as denúncias */
   platformAdmins: list(process.env.PLATFORM_ADMINS).map((u) => u.toLowerCase().replace(/^@/, '')),
+  /**
+   * Notification Engine (fase N1). DESLIGADO por padrão: sem NOTIFICATION_ENGINE_ENABLED=1 nada é gravado nem enviado e as rotas
+   * respondem 404. testOutbox (NOTIFICATION_TEST_OUTBOX=1) guarda o que SERIA enviado em vez de mandar; é ignorado em produção
+   * (NODE_ENV=production, como no Dockerfile do Render).
+   */
+  notificationEngine: {
+    enabled: process.env.NOTIFICATION_ENGINE_ENABLED === '1',
+    testOutbox: process.env.NOTIFICATION_TEST_OUTBOX === '1' && process.env.NODE_ENV !== 'production',
+    /** intervalo do processador da fila (ms) */
+    tickMs: Number(process.env.NOTIFICATION_TICK_MS) || 5000,
+    maxAttempts: Number(process.env.NOTIFICATION_MAX_ATTEMPTS) || 6,
+  },
   /** ADMIN_REQUIRE_2FA=1: o painel da equipe só abre para quem ativou a verificação em duas etapas */
   adminRequire2fa: process.env.ADMIN_REQUIRE_2FA === '1',
   maxVoicePeers: Number(process.env.MAX_VOICE_PEERS ?? 10),
