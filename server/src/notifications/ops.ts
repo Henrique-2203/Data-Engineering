@@ -199,7 +199,11 @@ export class OpsService {
   private async detectSupport(): Promise<DetectorState> {
     const open = await this.q<{ id: string; at: number }>(`select id, ${ms('created_at')} as at from support_tickets where status = 'open' order by created_at limit 500`);
     for (const t of open) await this.open({ key: `support:${t.id}`, kind: 'support', priority: 2, entityId: t.id, firstAtMs: t.at, count: 1, reopenWindowMs: null });
-    await this.resolveWhere(['support'], `not exists (select 1 from support_tickets t where t.id = o.entity_id and t.status = 'open')`, 'entity', 'A equipe respondeu ou o chamado foi encerrado.');
+    // "respondido" NÃO é "resolvido": o chamado sai da fila da EQUIPE (aguarda a pessoa), mas continua consultável no Suporte; o encerramento
+    // efetivo (a pessoa confirmou, ou a equipe encerrou) é distinguível pelo motivo registrado. Nova mensagem da pessoa = a ocorrência reabre.
+    await this.resolveWhere(['support'], `exists (select 1 from support_tickets t where t.id = o.entity_id and t.status = 'closed')`, 'entity', 'Chamado encerrado (resolução efetiva).');
+    await this.resolveWhere(['support'], `exists (select 1 from support_tickets t where t.id = o.entity_id and t.status = 'answered')`, 'entity', 'A equipe respondeu: aguardando a pessoa (ainda não está encerrado).');
+    await this.resolveWhere(['support'], `not exists (select 1 from support_tickets t where t.id = o.entity_id and t.status = 'open')`, 'entity', 'O chamado deixou de estar aberto.');
     return open.length ? 'detected' : 'ok';
   }
 
@@ -344,6 +348,7 @@ export class OpsService {
         ? `select ${COLS} ${JOINS} where o.state <> 'resolved' order by o.priority, case o.state when 'pending' then 0 when 'acknowledged' then 1 else 2 end, o.last_at desc limit 200`
         : `select ${COLS} ${JOINS} where o.state = 'resolved' and o.resolved_at > now() - interval '30 days' order by o.resolved_at desc limit 50`,
     );
+    const [{ total }] = await this.q<{ total: number }>(state === 'open' ? `select count(*)::int as total from ops_occurrences where state <> 'resolved'` : `select count(*)::int as total from ops_occurrences where state = 'resolved' and resolved_at > now() - interval '30 days'`);
     const rows = await this.q<{ priority: number; state: string; n: number }>(`select priority::int as priority, state, count(*)::int as n from ops_occurrences where state <> 'resolved' group by priority, state`);
     const open: OpsOverview['counts']['open'] = [0, 0, 0, 0, 0];
     const by = { pending: 0, acknowledged: 0, investigating: 0 };
@@ -351,7 +356,7 @@ export class OpsService {
       open[r.priority] += r.n;
       by[r.state as keyof typeof by] += r.n;
     }
-    return { items, counts: { open, ...by }, coverage, criticalCoverageComplete: coverage.filter((d) => d.critical).every((d) => d.state !== 'unavailable'), generatedAt: new Date(this.now()).toISOString() };
+    return { items, total, limited: total > items.length, counts: { open, ...by }, coverage, criticalCoverageComplete: coverage.filter((d) => d.critical).every((d) => d.state !== 'unavailable'), generatedAt: new Date(this.now()).toISOString() };
   }
 
   async get(id: string): Promise<OccurrenceDetail | null> {

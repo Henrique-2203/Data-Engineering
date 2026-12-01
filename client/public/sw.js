@@ -26,7 +26,7 @@ self.addEventListener('push', (event) => {
         tag: data.tag || data.channelId || 'resenha',
         renotify: true,
         // nid: só um id (letras, números, _ e -); nunca uma URL vinda do payload
-        data: { channelId: data.channelId || null, guildId: data.guildId || null, nid: typeof data.nid === 'string' && /^[\w-]{1,64}$/.test(data.nid) ? data.nid : null },
+        data: { channelId: data.channelId || null, guildId: data.guildId || null, nid: typeof data.nid === 'string' && /^[\w-]{1,64}$/.test(data.nid) ? data.nid : null, sid: typeof data.sid === 'string' && /^[\w-]{1,64}$/.test(data.sid) ? data.sid : null },
       });
     })(),
   );
@@ -34,7 +34,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const { channelId, nid } = event.notification.data || {};
+  const { channelId, nid, sid } = event.notification.data || {};
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -42,10 +42,11 @@ self.addEventListener('notificationclick', (event) => {
       if (win) {
         await win.focus();
         if (channelId) win.postMessage({ type: 'resenha:open-channel', channelId });
+        else if (sid) win.postMessage({ type: 'resenha:open-support', sid });
         else if (nid) win.postMessage({ type: 'resenha:open-notification', nid });
         return;
       }
-      await self.clients.openWindow(channelId ? `/app?canal=${encodeURIComponent(channelId)}` : nid ? `/app?n=${encodeURIComponent(nid)}` : '/app');
+      await self.clients.openWindow(channelId ? `/app?canal=${encodeURIComponent(channelId)}` : sid ? `/app?suporte=${encodeURIComponent(sid)}` : nid ? `/app?n=${encodeURIComponent(nid)}` : '/app');
     })(),
   );
 });

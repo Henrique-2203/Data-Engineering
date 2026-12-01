@@ -192,13 +192,21 @@ export interface SupportTicket {
   id: string;
   category: SupportCategory;
   subject: string;
+  /** open = aguardando a EQUIPE · answered = a equipe respondeu, aguardando a PESSOA · closed = encerrado */
   status: 'open' | 'answered' | 'closed';
   /** a equipe respondeu e a pessoa ainda não leu */
   unread: boolean;
   createdAt: string;
   updatedAt: string;
   user: PublicUser;
-  messages: { id: string; fromTeam: boolean; body: string; createdAt: string }[];
+  /** `kind`: conversa (`message`) ou evento da conversa (Funcionou, Ainda preciso de ajuda, reaberto, encerrado pela equipe) */
+  messages: { id: string; fromTeam: boolean; body: string; createdAt: string; kind: 'message' | 'solved' | 'still_needs_help' | 'reopened' | 'closed_by_team' }[];
+  /** encerramento efetivo: quem encerrou e quando (nulo se não está encerrado) */
+  closedBy?: 'user' | 'team' | null;
+  closedAt?: string | null;
+  reopenCount?: number;
+  /** a pessoa ainda pode reabrir (limite de reaberturas e de dias) */
+  canReopen?: boolean;
   /** "Relatar problema da call": números da call no momento (ver client/src/voice/diagnostics.ts) */
   diagnostics?: unknown;
 }

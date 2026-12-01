@@ -720,6 +720,14 @@ create unique index if not exists notification_deliveries_confirmed_uniq on noti
 -- sincronização do estado de leitura entre aparelhos (consulta por read_at)
 create index if not exists notifications_read_idx on notifications(user_id, read_at, id) where read_at is not null;
 
+-- v65: suporte conversacional (N3.1): o chamado continua sendo support_tickets + support_messages. Acrescenta quem encerrou e quando
+-- (encerramento efetivo x simples resposta), limite de reaberturas, tipo de cada mensagem (conversa x evento) e id do cliente (envio sem duplicar).
+alter table support_tickets add column if not exists closed_by text check (closed_by in ('user', 'team'));
+alter table support_tickets add column if not exists closed_at timestamptz;
+alter table support_tickets add column if not exists reopen_count smallint not null default 0;
+alter table support_messages add column if not exists kind text not null default 'message' check (kind in ('message', 'solved', 'still_needs_help', 'reopened', 'closed_by_team'));
+alter table support_messages add column if not exists client_id text;
+create unique index if not exists support_messages_client_uniq on support_messages(ticket_id, client_id) where client_id is not null;
 -- v64: central de operações (N3). Ocorrência = problema operacional ATIVO (a notificação é só o aviso histórico).
 -- Para chamados, denúncias e apoios a RESOLUÇÃO continua sendo da entidade real (aqui só o acompanhamento); incidentes técnicos
 -- (e-mail, backup, capacidade) não têm entidade, então a ocorrência é o registro. O histórico é a trilha de auditoria (quem, quando, por quê).

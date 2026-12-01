@@ -53,6 +53,8 @@ export interface PushPayload {
   /** Notification Engine: id da notificação (o service worker abre /app?n=<id>; nunca uma URL) e prioridade */
   nid?: string;
   priority?: number;
+  /** suporte: id do chamado (o service worker abre /app?suporte=<id>; nunca uma URL) */
+  sid?: string;
 }
 
 export interface PushSub {

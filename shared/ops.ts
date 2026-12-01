@@ -104,6 +104,9 @@ export interface Detector {
 }
 export interface OpsOverview {
   items: Occurrence[];
+  /** total que existe no servidor e se a lista veio LIMITADA (200 em aberto; 50 resolvidas nos últimos 30 dias): nunca apresentar como completa */
+  total: number;
+  limited: boolean;
   counts: { open: [number, number, number, number, number]; pending: number; acknowledged: number; investigating: number };
   coverage: Detector[];
   /** todos os detectores que poderiam gerar P0 estão ativos? (false = cobertura parcial) */
