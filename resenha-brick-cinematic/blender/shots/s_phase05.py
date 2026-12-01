@@ -200,9 +200,9 @@ def send_message(info, ch, start):
     p.add(start, ['sit','slump'], expr='sad')
     p.add(27.4, ['sit','slump'], {'head': (23,0,10)})
     p.add(28.5, ['sit'], hold, expr='focused')
-    p.add(29.45, ['sit'], hold)
-    p.add(29.63, ['sit'], {**hold, 'wrist_L':(34,0,6)})
-    p.add(30.24, ['sit'], hold, expr='grin')
+    p.add(30.50, ['sit'], hold)
+    p.add(30.82, ['sit'], {**hold, 'wrist_L':(34,0,6)})
+    p.add(31.08, ['sit'], hold, expr='grin')
     p.bake(32.3)
 
     # The desk accessory sits on the original phone sightline.
@@ -251,14 +251,14 @@ def send_message(info, ch, start):
     for part in (obj for obj in phone.children if obj != sent_screen):
         visibility = [(start,True),(27.48,False)]
         if part == glass:
-            visibility.append((29.63,True))
+            visibility.append((30.82,True))
         A.key_value(part,'hide_render',visibility,interp='CONSTANT')
-    A.key_value(sent_screen,'hide_render',[(start,True),(29.63,False)],interp='CONSTANT')
-    bpy.context.scene.frame_set(A.frame(29.63))
+    A.key_value(sent_screen,'hide_render',[(start,True),(30.82,False)],interp='CONSTANT')
+    bpy.context.scene.frame_set(A.frame(30.82))
     source = phone.matrix_world @ Vector((.51,.06,0))
     pos = source + Vector((-1.2,-1.6,2.25))
     W.area('phone close fill',pos+Vector((0,0,2)),source,2,110,'#AECEFA')
-    cam('group chat',[(28.5,pos,source,47),(30.15,pos,source,49)],fstop=15)
+    cam('group chat',[(28.5,pos,source,47),(31.04,pos,source,49)],fstop=15)
 
     tile = empty('envelope tile', source)
     rbox('envelope plate', (1.75,.24,1.09), M.glow_plastic('#B9FFDD', 2.4),
@@ -268,14 +268,14 @@ def send_message(info, ch, start):
         rbox('embossed flap', (1.0,.055,.09), ink, (.39*side,-.136,.16),
              (0,-25*side,0), parent=tile, base=False)
     for part in tile.children:
-        A.key_value(part, 'hide_render', [(start,True), (30.15,False)], interp='CONSTANT')
+        A.key_value(part, 'hide_render', [(start,True), (31.04,False)], interp='CONSTANT')
     dest = info['pos']['dudu'] + Vector((0,0,5.2))
     lift = source + Vector((2,-1,5))
-    A.key_value(tile, 'location', [(30.15,source), (30.55,lift), (32.25,dest)])
-    A.key_value(tile, 'rotation_euler', [(30.15,(0,0,0)), (32.25,(.15,-.17,.28))])
+    A.key_value(tile, 'location', [(31.04,source), (31.36,lift), (32.25,dest)])
+    A.key_value(tile, 'rotation_euler', [(31.04,(0,0,0)), (32.25,(.15,-.17,.28))])
     offset = Vector((1,-8,3))
-    cam('envelope flight', [(30.15,source+offset,source,35),
-                            (30.55,lift+offset,lift,35),
+    cam('envelope flight', [(31.04,source+offset,source,35),
+                            (31.36,lift+offset,lift,35),
                             (32.25,dest+offset,dest,35)], fstop=16)
 
 
@@ -300,9 +300,9 @@ def build(profile):
         info=U.build('together', sky='night')
         U.universe_lights('night');horizon(.8)
         dawn(info, a, 9.55)
-        close(info,'tavinho','laugh',9.55,10.80,start=(-5.5,-4.8,5.8),end=(-6.4,-3.2,5.8),lens=34)
-        close(info,'rafa','game',10.80,12.55,start=(-4.55,-4.1,5.7),end=(-4.25,-3.7,5.58),lens=34)
-        close(info,'biel','conversation',12.55,b,start=(-6.2,-4.1,5.8),end=(-6.3,-3.4,5.6))
+        close(info,'tavinho','laugh',9.55,11.07,start=(-5.5,-4.8,5.8),end=(-6.4,-3.2,5.8),lens=34)
+        close(info,'rafa','game',11.07,12.59,start=(-4.55,-4.1,5.7),end=(-4.25,-3.7,5.58),lens=34)
+        close(info,'biel','conversation',12.59,b,start=(-6.2,-4.1,5.8),end=(-6.3,-3.4,5.6))
         for k,ch in info['chars'].items():
             if k == 'leo':
                 continue
@@ -318,16 +318,23 @@ def build(profile):
                      lights={'leo':False,'tavinho':False,'rafa':False},
                      actions={k:(['sit','slump'],'tired',{}) for k in CAST})
         U.universe_lights('day')
-        wide('life',a,18.05,start=(0,-132,104),end=(8,-125,94))
-        isolated_set(life_sets.office,18.05,18.92)
-        cam('work', [(18.05,(4.7,232.4,6.85),(-.6,240.2,3.55),28),
-                     (18.92,(4.35,232.8,6.65),(-.5,240.1,3.5),28)], fstop=21)
-        isolated_set(life_sets.lecture_hall,18.92,21.3)
-        cam('faculty', [(18.92,(1.8,485.5,10.7),(0,468,3.35),27),
+        wide('life',a,16.21,start=(0,-132,104),end=(8,-125,94))
+        isolated_set(life_sets.office,16.21,17.51)
+        cam('work', [(16.21,(4.7,232.4,6.85),(-.6,240.2,3.55),28),
+                     (17.51,(4.35,232.8,6.65),(-.5,240.1,3.5),28)], fstop=21)
+        isolated_set(life_sets.lecture_hall,17.51,21.3)
+        cam('faculty', [(17.51,(1.8,485.5,10.7),(0,468,3.35),27),
                         (21.3,(1.15,485.15,10.6),(0,467.6,3.5),27)], fstop=24)
-        bridge_close(info,U.RING[0],'bridge fracture',21.3,24.2)
-        wide('distance',24.2,b,start=(8,-125,94),end=(0,-150,113))
-        animate_bridges(info,U.RING,21.55,25.75,building=False)
+        close(info,'rafa','tomorrow',21.3,23.05,start=(-4.95,-4.4,5.85),
+              end=(-4.7,-4.15,5.7),lens=34,fill=420)
+        rafa = A.Performance(info['chars']['rafa'])
+        rafa.add(21.30,['sit','type'],{'head':(5,0,8)},expr='smile')
+        rafa.add(21.62,['sit','gesture'],{'head':(2,0,15)},expr='laugh')
+        rafa.add(22.4,['sit','type'],{'head':(7,0,10)},expr='smile')
+        rafa.bake(23.05)
+        bridge_close(info,U.RING[0],'bridge fracture',23.05,24.65)
+        wide('distance',24.65,b,start=(8,-125,94),end=(0,-150,113))
+        animate_bridges(info,U.RING,23.06,25.95,building=False)
         events += [(22.1,'click',-22,{}),(23.1,'click',-22,{}),(24.5,'thump',-24,{})]
     elif sid=='S04':
         info=U.build('apart',spread=1.18,lights={k:k=='leo' for k in CAST},
@@ -341,7 +348,7 @@ def build(profile):
         screen.data.materials.clear()
         screen.data.materials.append(M.screen(None, strength=0.0, off=True))
         send_message(info, info['chars']['leo'], a)
-        events += [(29.63,'blip',-8,{}),(30.22,'whoosh',-18,{'dur':1.2})]
+        events += [(30.82,'blip',-8,{}),(31.14,'whoosh',-18,{'dur':1.05})]
     elif sid=='S05':
         info=U.build('final',spread=1.18,sky='dawn')
         U.universe_lights('dawn');horizon(.65)

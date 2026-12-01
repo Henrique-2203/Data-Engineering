@@ -1,7 +1,7 @@
 """Assemble the complete 47s workprint from global frame ranges.
-No optical flow; one uninterrupted narration track and a temporary text-only end card.
+Supports the legacy end card and the rendered Resenha symbol.
 """
-import argparse, json, os, sys, subprocess
+import argparse, json, shutil, sys, subprocess
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'tools/windows/pydeps'))
@@ -21,6 +21,8 @@ def main():
     ap.add_argument('--validate-only', action='store_true')
     ap.add_argument('--profile', choices=('film_draft','final'), default='film_draft')
     ap.add_argument('--narration', type=Path, help='UTF-8 narration JSON with file, film_offset_s and phrases')
+    ap.add_argument('--signature-frames', type=Path,
+                    help='Directory with rendered s07 frames 1192 through 1331')
     a=ap.parse_args()
     settings = json.loads((ROOT/'src/config/render.json').read_text(encoding='utf-8'))
     size = tuple(settings['profiles'][a.profile]['resolution'])
@@ -32,6 +34,7 @@ def main():
     voice = (a.narration.resolve().parent if a.narration else ROOT)/narr['file']
     if not voice.is_file():
         raise FileNotFoundError(voice)
+    lead, linger = (0, 0) if a.narration else (.08, .2)
     events=[]
     for sid,start,end in RANGES:
         folder=run/sid
@@ -51,30 +54,44 @@ def main():
                 pic=im.convert('RGBA').resize((1080,1920),Image.Resampling.LANCZOS)
             t=(n-1)/FPS
             for phrase in narr['phrases']:
-                if phrase['start']+off-.08<=t<phrase['end']+off+.2:
+                if phrase['start']+off-lead<=t<phrase['end']+off+linger:
                     overlay.subtitle(pic,phrase['text'],phrase.get('highlight',[]))
                     break
             pic.resize(size,Image.Resampling.LANCZOS).convert('RGB').save(comp/f'frame_{n:04d}.png')
         print(f'COMPOSED {sid}',flush=True)
-    pic=Image.new('RGBA',(1080,1920),'#0B0D11')
-    overlay.text_block(pic,['Resenha BR'],660,size=112,color='#3DDC97',shadow=False)
-    overlay.text_block(pic,['Sua tropa. Seu lugar.','Suas histórias.'],850,size=62,shadow=False)
-    overlay.text_block(pic,['Manda pra tropa.','resenhabr.com.br'],1120,size=51,shadow=False)
-    if a.profile == 'film_draft':
-        overlay.text_block(pic,['PRÉVIA — ASSINATURA PROVISÓRIA'],300,size=29,shadow=False)
-    pic=pic.resize(size,Image.Resampling.LANCZOS).convert('RGBA')
-    if a.validate_only:
-        pic.save(comp/'end_card.png')
-        return
-    for n in range(1192,TOTAL+1):
-        card = pic.copy()
-        if a.narration:
-            t = (n-1)/FPS
-            for phrase in narr['phrases']:
-                if phrase['start']+off <= t < phrase['end']+off:
-                    overlay.subtitle(card,phrase['text'],phrase.get('highlight',[]),y_center=1580)
-                    break
-        card.convert('RGB').save(comp/f'frame_{n:04d}.png')
+    if a.signature_frames:
+        names = [f'frame_{n:04d}.png' for n in range(1192, 1332)]
+        for name in names:
+            with Image.open(a.signature_frames/name) as frame:
+                if frame.size != size:
+                    raise ValueError(f'{name}: assinatura deve ter resolução {size}')
+                frame.verify()
+        if a.validate_only:
+            shutil.copyfile(a.signature_frames/names[-1], comp/'end_card.png')
+            return
+        for n in range(1192, TOTAL + 1):
+            source = a.signature_frames/f'frame_{min(n,1331):04d}.png'
+            shutil.copyfile(source, comp/f'frame_{n:04d}.png')
+    else:
+        pic=Image.new('RGBA',(1080,1920),'#0B0D11')
+        overlay.text_block(pic,['Resenha' if a.profile == 'final' else 'Resenha BR'],660,size=112,color='#3DDC97',shadow=False)
+        overlay.text_block(pic,['Sua tropa. Seu lugar.','Suas histórias.'],850,size=62,shadow=False)
+        overlay.text_block(pic,['Manda pra tropa.','resenhabr.com.br'],1120,size=51,shadow=False)
+        if a.profile == 'film_draft':
+            overlay.text_block(pic,['PRÉVIA — ASSINATURA PROVISÓRIA'],300,size=29,shadow=False)
+        pic=pic.resize(size,Image.Resampling.LANCZOS).convert('RGBA')
+        if a.validate_only:
+            pic.save(comp/'end_card.png')
+            return
+        for n in range(1192,TOTAL+1):
+            card = pic.copy()
+            if a.narration:
+                t = (n-1)/FPS
+                for phrase in narr['phrases']:
+                    if phrase['start']+off <= t < phrase['end']+off:
+                        overlay.subtitle(card,phrase['text'],phrase.get('highlight',[]),y_center=1580)
+                        break
+            card.convert('RGB').save(comp/f'frame_{n:04d}.png')
     fx=run/'sfx.wav'
     sfx.mix(events,TOTAL/FPS,str(fx))
     ms=round(off*1000)
