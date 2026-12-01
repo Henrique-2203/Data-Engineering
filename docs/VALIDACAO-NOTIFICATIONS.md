@@ -1,0 +1,71 @@
+# Validação do Notification Engine (N1)
+
+Tudo abaixo roda **localmente, sem enviar nenhuma notificação real, sem credenciais de produção**. O Notification Engine **não** foi validado com app fechado, Windows encerrado ou celular bloqueado.
+
+## 1. Rodar os testes (Windows ou Linux)
+Pré-requisito: Node 22 e `npm ci` na raiz. No **PowerShell**, na pasta do projeto:
+```
+npm ci
+npm run typecheck
+npm run build
+npm run security:scan
+npm run test:notifications
+```
+`test:notifications` executa, em sequência:
+1. `node --import tsx e2e/notifications-engine.ts`: núcleo em processo (PGlite temporário): idempotência, deduplicação, concorrência, retentativas, expiração, reinício, revogação, preferências, agrupamento, limpeza, parada limpa, ausência de dados sensíveis.
+2. `node --import tsx e2e/notifications-api.ts`: API: paginação e filtros, isolamento entre contas, leitura, revogação, preferências, sincronização após reconexão, diagnóstico e rotas de teste.
+3. `node e2e/notifications.mjs`: **servidor real** com os produtores existentes, Socket.IO, Web Push existente, troca de conta, preferências e a **flag desligada**.
+
+Suíte completa de segurança (inclui as notificações): `npm run test:security`. Rode **sequencialmente** (testes em paralelo disputam CPU).
+
+Cobertura dos 20 itens pedidos: 1 criação persistente · 2 idempotência · 3 deduplicação · 4 destinatários autorizados · 5 exclusão de usuário comum · 6 preferências · 7 leitura individual · 8 paginação e filtros · 9 sincronização após reconexão · 10 fila após reinício · 11 retentativas · 12 expiração · 13 falha definitiva · 14 concorrência sem perda · 15 revogação · 16 troca de conta/isolamento · 17 payloads sem dados sensíveis · 18 compatibilidade com o Web Push existente · 19 flag desligada · 20 regressões (cadastro, suporte, denúncias, lista de espera e push funcionam com o motor ligado e desligado; mensagens e chamadas nas suítes existentes).
+
+## 2. Validar sem enviar notificações reais
+Suba um servidor **local** (banco PGlite temporário) com o motor e a caixa de teste:
+```
+$env:NOTIFICATION_ENGINE_ENABLED = "1"
+$env:NOTIFICATION_TEST_OUTBOX = "1"
+$env:PLATFORM_ADMINS = "equipe"
+$env:DATA_DIR = "$env:TEMP\resenha-notif-lab"
+npm run dev
+```
+(ou `npm run build` e `npm start`). Use contas **de teste** (`equipe` = administrador). Depois:
+1. Entre como `equipe` e como uma conta comum.
+2. Gere um evento de teste: `POST /api/notifications/test-event` (só equipe; vai só para quem pediu).
+3. Veja o que **seria** enviado: `GET /api/notifications/test-outbox` (itens `socket` e `webpush`, sem rede).
+4. Veja o histórico: `GET /api/notifications` (e `unread-count`). A conta comum recebe `[]`.
+5. Veja a saúde da fila: `GET /api/notifications/diagnostics`.
+6. Provoque eventos reais de teste (abrir chamado, denunciar entre duas contas de teste, cadastrar conta) e confira que os textos são **genéricos**.
+O endpoint de teste e a caixa **não existem** com `NODE_ENV=production` (como no Render) e exigem conta da equipe.
+
+**Atenção ao banco do Resenha LAB:** use um `DATA_DIR` separado para estes testes. Não aponte para o banco do LAB nem para `DATABASE_URL` de produção. As tabelas novas são criadas sozinhas e de forma idempotente no boot (sem migração manual); com a flag desligada ficam vazias.
+
+## 3. Checklist de aprovação (revisão independente)
+- [ ] `npm run typecheck`, `build`, `security:scan` verdes.
+- [ ] `npm run test:notifications` e `npm run test:security` verdes.
+- [ ] Flag desligada: `/api/notifications/status` = `{enabled:false}`; demais rotas 404; cadastro, suporte, denúncias e push como antes.
+- [ ] Nenhum texto de notificação contém assunto, detalhes, nomes, e-mails, IPs ou tokens.
+- [ ] Usuário comum não consulta nem altera nada administrativo; revogação corta o acesso e as entregas futuras.
+- [ ] Nenhum endpoint de teste acessível com `NODE_ENV=production`.
+- [ ] Web Push existente (`/push/key`, `/push/subscribe`, `/push/test`) funciona; chaves VAPID e inscrições intactas.
+
+## 4. Não testado / limites
+- Entrega real por Web Push a um navegador/celular (somente caixa de teste e a lógica de resultado por inscrição); **nada com app fechado, Windows encerrado ou celular bloqueado**.
+- Android (sem FCM), Electron (usa Socket.IO) e iOS: fases N4/N7.
+- Carga: o estado estável foi estimado (docs/NOTIFICATION-ENGINE.md §13), não medido em produção.
+- Banco Postgres real (Neon): o SQL é padrão e roda no PGlite; **não foi executado contra Neon** nesta fase.
+
+## 5. Observações de operação
+- Para ligar no ambiente de **teste** (staging), defina `NOTIFICATION_ENGINE_ENABLED=1` **só lá**. Para produção, só depois da auditoria e da autorização do dono. Desligar é só remover a variável (as tabelas ficam; nada é apagado).
+- Conferir que `PLATFORM_ADMINS` lista exatamente a equipe: é ela que define quem recebe notificações administrativas.
+
+## 6. Plano das próximas fases
+| Fase | Entrega | Depende de |
+|---|---|---|
+| N2 | Founder Center responsivo (`docs/FOUNDER-CENTER-DESIGN.md`) consumindo esta API | N1 aprovada |
+| N3 | Central de operações e ciclo de vida do incidente, **apontando** para chamado/denúncia/apoio (sem duplicar estados); estado operacional e ação recomendada | N2 |
+| N4 | Entrega nativa: FCM no Android, canais de notificação, Electron/bandeja, Web Push/iOS, abertura direta da ocorrência, `device_id` e presença por aparelho | N1; decisão de usar Firebase (conta e política) |
+| N5 | Notificações pessoais (mensagens, menções, chamadas, amizades, convites...) migrando `sendPush` sem duplicar | N4 |
+| N6 | Resenha Daily (resumo diário, horário configurável, sem IA paga) | N1, preferências `digest` |
+| N7 | Validação em aparelhos reais e publicação controlada | N2–N6 |
+**Decisão arquitetural pendente (fora do escopo):** adotar Firebase Cloud Messaging (afeta Android, política de privacidade e chaves) ou manter só Web Push.

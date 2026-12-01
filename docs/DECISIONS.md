@@ -49,3 +49,10 @@ Cada item: **decisão** · por quê · alternativas descartadas. Antes de mudar 
 ## Processo
 - **Um commit por assunto; testes de abuso que falham sem a correção; auditoria em `SECURITY_AUDIT.md`.** Teste novo de segurança entra no CI.
 - **Docs de continuidade** (`CLAUDE.md`, `docs/HANDOFF.md`...) devem ser atualizados a cada mudança de estado, sem nomes reais, e-mails ou segredos (repositório público).
+
+## Notification Engine (N1)
+- **Fonte da verdade no banco; Socket.IO e Web Push são só transporte.** Evento + notificações + fila nascem numa **única instrução SQL** (sem transação longa nem Redis/Kafka). Entrega **pelo menos uma vez**; nunca prometer "exatamente uma vez".
+- **Sem tabela de incidentes na N1:** chamados, denúncias e apoios já têm estado de resolução; prioridade, leitura e estado operacional são coisas separadas. O ciclo de vida do incidente (N3) deve apontar para essas entidades.
+- **Texto das notificações é fixo e genérico** (catálogo fechado) e os destinos são uma lista fechada; detalhes só dentro do app, autenticado e autorizado.
+- **Worker orientado a eventos** (ocioso = zero consultas) para o Neon poder dormir, alinhado à regra existente de relógios de 30 min.
+- **Privilégio de equipe conferido na leitura e na entrega** (`PLATFORM_ADMINS` é a fonte; revogar corta as entregas ainda na fila).

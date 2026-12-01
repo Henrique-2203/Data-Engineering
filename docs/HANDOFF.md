@@ -14,6 +14,12 @@ Atualizado no fim da sessão de 27/11/2026. Regras permanentes: `CLAUDE.md`. Est
 - Última rodada de testes (segurança, bots, voz, câmera, moderação, avisos): **verde**. Regressão ampla foi rodada na auditoria de segurança; depois disso rodamos só as suítes dos assuntos tocados.
 - Sequência recente de entregas (da mais antiga à mais nova): auditoria de segurança completa → chaves de emergência → bloqueio de pessoas → DJ só áudio com "Ouvir" → correções do relatório externo de bots (erros 424, DNS ao salvar, texto invisível, id por bot) → prazo total no cliente HTTP de bots → filtro de nomes com homóglifos → confirmações/avisos próprios (sem `confirm()` nativo) → câmera do celular (virar várias vezes) e volume até 200% → sites liberados na moderação automática → câmera direta no celular → tela "sem conexão" no Android.
 
+## Notification Engine (fase N1, em auditoria independente)
+- Branch **`claude/notification-engine`**, criada da produção (`02fed44`), **fora do deploy** e independente das branches de captura. Motor **desligado por padrão** (`NOTIFICATION_ENGINE_ENABLED=1`). Documentos: `docs/NOTIFICATION-ENGINE.md` (arquitetura, modelo, prioridades, permissões, limites), `docs/FOUNDER-CENTER-DESIGN.md` (design **V2 aprovado**), `docs/VALIDACAO-NOTIFICATIONS.md` (testes, validação sem envio real, plano N2–N7).
+- Entregue: 5 tabelas, fila persistente com retentativas, preferências, API autenticada, Socket.IO e Web Push existente como adaptadores, integrações administrativas (chamados, denúncias, apoio pendente, contas novas, lista de espera, e-mail repetido, backup, limite do plano). **Interface = N2.**
+- **Não testado:** app fechado, Windows encerrado, celular bloqueado, Android (não há FCM), Neon real. Decisão pendente: adotar ou não o Firebase (N4).
+- Próximo passo: revisão independente; depois N2 (Founder Center responsivo).
+
 ## Aguardando o dono (não dá para o Claude fazer)
 - **Segurança de contas/infra:** MFA em GitHub/Render/Neon/Cloudflare/registrador/e-mail/Brevo; definir `SECRETS_KEY` e `ADMIN_REQUIRE_2FA=1`; secret scanning + push protection + proteção da `main`; senha nova no Neon; SPF/DKIM/DMARC; rodar Observatory/SSL Labs. (Passo a passo já foi entregue; ver `docs/ROADMAP.md` P0.)
 - **Decisões:** liberar bots "Para todos"; reescrever histórico do git (nome de usuário antigo); convites com validade; "quem pode me chamar"; idade mínima/verificação (advogado); site de teste separado (custo).

@@ -35,3 +35,9 @@ Veja `docs/ROADMAP.md`. Em resumo: ações do dono (MFA, chaves, GitHub, DNS de 
 
 ## Pendências que dependem do dono
 Ver `docs/HANDOFF.md` ("Aguardando o dono") e `SECURITY_AUDIT.md` seção 6.
+
+## Notification Engine (fase N1, branch `claude/notification-engine`, fora do deploy)
+- ✅ Núcleo persistente (eventos, notificações, preferências, fila, histórico de entregas), API autenticada, adaptadores Socket.IO e Web Push existente, integrações administrativas e testes (`npm run test:notifications`, também em `test:security` e no CI). Documentação em `docs/NOTIFICATION-ENGINE.md`.
+- 🧪 **Desligado por padrão** (`NOTIFICATION_ENGINE_ENABLED=1`); só experimental até a auditoria independente.
+- ⚠️ **Não validado em aparelho/serviço real:** entrega com app fechado, Windows encerrado ou celular bloqueado; Android (sem FCM); banco Neon real.
+- 📋 N2 interface (Founder Center V2 já aprovado), N3 incidentes, N4 entrega nativa, N5 pessoais, N6 Resenha Daily, N7 validação em aparelhos.

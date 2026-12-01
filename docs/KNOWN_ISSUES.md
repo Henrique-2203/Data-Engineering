@@ -43,3 +43,10 @@ Formato: **sintoma → o que se sabe → o que foi tentado → o que falta**. At
 
 ## Pendências abertas
 Ver `docs/ROADMAP.md` (P0 e P1) e `docs/HANDOFF.md` ("Aguardando o dono").
+
+## Notification Engine (N1)
+- Push por **conta**, não por aparelho (`push_subscriptions` não identifica o dispositivo): a presença é por pessoa; P0–P2 nunca são calados por ela, P3 sim. Evolução em N4.
+- A preferência "resumo" ainda não gera o resumo (N6). Eventos sem origem confiável ficaram pendentes (incidentes de segurança P0, saúde das transmissões como alerta ativo).
+- O motor **não detecta a própria queda total**: isso exige monitoramento externo.
+- Aceitação pelo provedor não é visualização: nenhum cliente envia ainda a confirmação (`client_confirmed`).
+- SQL padrão testado no PGlite; **não executado contra o Neon** nesta fase.

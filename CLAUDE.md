@@ -9,12 +9,14 @@ Alternativa gratuita ao Discord (chat, voz, vídeo, transmissão de tela, bots).
 
 ## Comandos
 - `npm ci` · `npm run dev` · `npm run typecheck` · `npm run build` (obrigatório antes de testes de tela) · `npm run security:scan`
+- Notificações: `npm run test:notifications` (já faz parte de `npm run test:security`); validação sem envio real em `docs/VALIDACAO-NOTIFICATIONS.md`. O motor é **desligado por padrão** (`NOTIFICATION_ENGINE_ENABLED=1`).
 - Um teste: `node e2e/<nome>.mjs` (alguns `.ts`: `node --import tsx e2e/<nome>.ts`). Segurança: `npm run test:security`. Testes sobem o próprio servidor com banco temporário (PGlite); nunca tocam produção.
 - Rode **sequencialmente**: vários em paralelo disputam CPU e geram falhas falsas (ex.: `smoke`).
 
 ## Branch, deploy e commits
 - Trabalhe **só** em `claude/screen-sharing-app-w2m6ft`; `git push -u origin claude/screen-sharing-app-w2m6ft` (tente de novo em erro de rede). O Render faz deploy automático dessa branch: **cada push vai para o ar**, então só dê push com typecheck + testes relevantes verdes.
 - **Não crie Pull Request** nem mexa em `main` sem o dono pedir. Nada de force-push.
+- **Exceção (Notification Engine, fase N1):** o trabalho de notificações fica na branch isolada `claude/notification-engine`, criada da produção e **fora do deploy**; só vai para a produção depois da auditoria independente e da autorização do dono (`docs/NOTIFICATION-ENGINE.md`).
 - Termine os commits com as linhas de atribuição que o ambiente indicar. Não escreva identificador de modelo em mensagens de commit, código ou docs.
 - Um commit por assunto, mensagem em português dizendo o quê e por quê.
 
@@ -24,6 +26,7 @@ Alternativa gratuita ao Discord (chat, voz, vídeo, transmissão de tela, bots).
 - **Honestidade nos textos do produto:** mensagens de texto **não** são E2E (só chamadas: DTLS-SRTP). Não afirmar "servidor no Brasil". Sem texto "feito por IA" em vídeos/artes de divulgação. Nomes/valores de apoiadores só para a equipe.
 - **Custo zero por padrão:** tudo roda em planos grátis (Render 750 h compartilhadas, Neon 0,5 GB, R2 10 GB, Brevo 300 e-mails/dia, TURN com cota, YouTube API 10 000 unidades/dia). **Não adicione serviço pago nem dependência que gere custo sem perguntar.** Recursos com custo (IA, TURN extra) ficam desligados ou com teto.
 - **Bots de terceiros e bots de IA** ficam restritos às contas da lista (`app_settings 'beta'`) até o dono marcar "Para todos" no Painel da equipe. IA dos bots só com `BOTS_AI=1`.
+- **Notificações:** todo evento novo entra pelo catálogo fechado (`server/src/notifications/catalog.ts`) com **texto genérico** (nunca assunto, detalhes, nomes, e-mails, IPs, valores ou tokens), destino da lista fechada e `dedupeKey`; permissão sempre no servidor. Design **Founder Center V2 aprovado** (`docs/FOUNDER-CENTER-DESIGN.md`): **problemas operacionais têm prioridade visual**; não criar outra direção artística. Não afirmar que notificações chegam com o app fechado ou o celular bloqueado sem teste em aparelho real.
 - Não afirmar que algo funciona sem teste: separe **testado**, **não validado em aparelho real** e **hipótese**.
 
 ## Convenções de código
