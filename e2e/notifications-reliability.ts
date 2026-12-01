@@ -40,6 +40,7 @@ const mkUser = async (u: string) => {
 };
 const admin = await mkUser('equipe');
 const admin2 = await mkUser('fundador');
+await mkUser('ana');
 let staff = ['equipe', 'fundador'];
 const count = async (sql: string, p: unknown[] = []) => (await db.query<{ n: number }>(`select count(*)::int as n from ${sql}`, p))[0].n;
 const wipe = async () => {
@@ -312,6 +313,199 @@ await scenario('P0-3 vários registros com o MESMO timestamp são paginados sem 
     cursor = page.nextAfter;
   }
   eq(got.size, 130, `as 130 com o mesmo timestamp chegam (veio ${got.size})`);
+});
+
+// ============================================================================================
+// Cliente de referência do contrato de sincronização (é assim que o Founder Center / apps devem se comportar)
+// ============================================================================================
+const makeClient = (who: string) => {
+  const c = { seen: new Map<string, any>(), cursor: null as string | null, readCursor: null as string | null, pages: 0, dups: 0 };
+  const add = (it: any) => {
+    if (c.seen.has(it.id)) c.dups++;
+    else c.seen.set(it.id, it);
+  };
+  return {
+    c,
+    add,
+    /** carga inicial: 1ª página (a mais nova) + cursores de retomada */
+    async boot() {
+      const first = (await get(who, '/notifications?limit=50')).body;
+      first.items.forEach(add);
+      c.cursor = first.resumeCursor;
+      c.readCursor = first.readCursor;
+    },
+    /** reconexão: segue as páginas até acabar; só então adota o cursor de retomada */
+    async sync(between?: (page: number) => Promise<void>) {
+      let cur = c.cursor ?? Buffer.from('1970-01-01T00:00:00.000000Z|-').toString('base64url');
+      for (let g = 0; g < 50; g++) {
+        const page: any = (await get(who, `/notifications?after=${cur}&limit=50`)).body;
+        c.pages++;
+        page.items.forEach(add);
+        if (between) await between(g);
+        if (!page.hasMore) {
+          c.cursor = page.resumeCursor;
+          break;
+        }
+        ok(page.resumeCursor === null, 'no meio da recuperação NÃO há resumeCursor (adotá-lo pularia itens)');
+        cur = page.nextAfter;
+      }
+      // estado de leitura feito em outro aparelho
+      let since = c.readCursor ?? Buffer.from('1970-01-01T00:00:00.000000Z|-').toString('base64url');
+      for (let g = 0; g < 50; g++) {
+        const rp: any = (await get(who, `/notifications/read-changes?since=${since}&limit=30`)).body;
+        for (const r of rp.items) {
+          const it = c.seen.get(r.id);
+          if (it) it.read = true;
+        }
+        if (!rp.hasMore) {
+          c.readCursor = rp.readCursor;
+          break;
+        }
+        since = rp.next;
+      }
+    },
+  };
+};
+
+await scenario('P0-3 chegadas NOVAS durante a paginação não se perdem (e reconexões repetidas continuam corretas)', async () => {
+  await wipe();
+  const cl = makeClient('equipe');
+  await bulk('base-', 5);
+  await cl.boot();
+  await bulk('off1-', 120); // offline
+  // enquanto o cliente pagina, mais 40 chegam (como no uso real)
+  await cl.sync(async (g) => {
+    if (g === 0) await bulk('mid-', 40);
+  });
+  await cl.sync(); // 2ª reconexão: pega o que chegou no meio
+  await bulk('off2-', 30);
+  await cl.sync(); // 3ª
+  await cl.sync(); // 4ª, sem novidade: nada muda
+  const want = await count('notifications where user_id = $1', [admin]);
+  eq(cl.c.seen.size, want, `o cliente tem as ${want} (sem perder nenhuma)`);
+  ok([...cl.c.seen.keys()].every((id) => id.startsWith('n-')), 'só ids estáveis das notificações');
+});
+
+await scenario('P0-3 eventos do Socket.IO duplicados e fora de ordem + páginas: a lista final não duplica', async () => {
+  await wipe();
+  const cl = makeClient('equipe');
+  await cl.boot();
+  const created = await bulk('sock-', 12);
+  const itemOf = (id: string) => ({ id });
+  // socket entrega repetido e embaralhado (o contador "unread" do evento é só informativo)
+  const events = [...created, ...created.slice(0, 5), ...created.slice().reverse()];
+  for (const e of events) cl.add(itemOf(e));
+  await cl.sync(); // a recuperação traz as mesmas, deduplicadas por id
+  eq(cl.c.seen.size, 12, 'exatamente 12 itens distintos');
+  // o que o servidor devolve para o MESMO id tem conteúdo igual (estável)
+  const a = (await get('equipe', `/notifications/${created[0]}`)).body;
+  const b = (await get('equipe', `/notifications/${created[0]}`)).body;
+  eq(a, b, 'detalhe estável (idempotente)');
+});
+
+await scenario('P0-3 leitura em outro aparelho sincroniza por read-changes (idempotente, paginado)', async () => {
+  await wipe();
+  const a = makeClient('equipe'); // aparelho A
+  const b = makeClient('equipe'); // aparelho B
+  const made = await bulk('rd-', 70);
+  await a.boot();
+  await b.boot();
+  // o aparelho A marca todas como lidas (em dois lotes)
+  const mr = await get('equipe', '/notifications/read', 'POST', { ids: made.slice(0, 50) });
+  eq(mr.body.unread, 20, 'A marcou 50');
+  await sleep(5);
+  await get('equipe', '/notifications/read', 'POST', { all: true });
+  await b.sync();
+  await b.sync(); // repetir é inofensivo
+  // B só vê as 50 primeiras da página inicial (limit=50); as demais vêm como não lidas via recuperação e então marcadas
+  ok(made.every((m) => b.c.seen.get(m) === undefined || b.c.seen.get(m).read === true), 'nada que B conhece fica como não lido');
+  const rc: any = (await get('equipe', '/notifications/read-changes?limit=10')).body;
+  eq([rc.items.length, rc.hasMore], [10, true], 'read-changes pagina');
+  eq((await get('ana', '/notifications/read-changes')).body.items, [], 'outra conta (e a comum) não vê nada');
+});
+
+await scenario('P1-6 "received" é idempotente e confirmar NÃO é ler', async () => {
+  await wipe();
+  const e = mk({ rt, adapters: quick });
+  await e.publish({ type: 'support_new', dedupeKey: 'rcv:1', entityId: 'R1' });
+  await drain(e);
+  const nid = (await db.query<{ id: string }>("select id from notifications where user_id = $1 limit 1", [admin]))[0].id;
+  const r1 = await get('equipe', `/notifications/${nid}/received`, 'POST', { channel: 'socket' });
+  const r2 = await get('equipe', `/notifications/${nid}/received`, 'POST', { channel: 'socket' });
+  const r3 = await get('equipe', `/notifications/${nid}/received`, 'POST', { channel: 'socket' });
+  eq([r1.body.first, r2.body.first, r3.body.first], [true, false, false], 'só a 1ª confirmação conta');
+  eq(await count("notification_deliveries where status = 'client_confirmed' and notification_id = $1", [nid]), 1, 'um único registro de confirmação');
+  eq((await get('equipe', `/notifications/${nid}`)).body.item.read, false, 'confirmada pelo cliente continua NÃO lida');
+  eq((await get('fundador', `/notifications/${nid}/received`, 'POST', { channel: 'socket' })).status, 404, 'outra conta não confirma a notificação alheia');
+});
+
+await scenario('P1-6 socket: "no_client" sem ninguém conectado, "emitted" com cliente (nunca "accepted" falso)', async () => {
+  await wipe();
+  const online = new Set<string>();
+  const emitted: string[] = [];
+  const rt2 = { emitUser: (u: string) => void emitted.push(u), isActive: () => false, connectedCount: (u: string) => (online.has(u) ? 1 : 0) };
+  const e = mk({ rt: rt2 });
+  online.add(admin); // só a conta "equipe" está conectada
+  await e.publish({ type: 'support_new', dedupeKey: 'honest:1', entityId: 'H1', recipients: [admin, admin2] });
+  await drain(e);
+  const st = async (u: string) => (await db.query<{ status: string; outcome: string | null }>("select o.status, o.outcome from notification_outbox o where o.user_id = $1 and o.channel = 'socket'", [u]))[0];
+  eq((await st(admin)).outcome, 'emitted', 'com cliente conectado: "emitida" (não é "aceita" nem "lida")');
+  eq((await st(admin2)).outcome, 'none', 'sem cliente: nenhuma conexão ativa');
+  eq(await count("notification_deliveries d join notifications n on n.id = d.notification_id where d.channel = 'socket' and d.status = 'emitted' and n.user_id = $1", [admin]), 1, 'histórico registra "emitted"');
+  eq(await count("notification_deliveries d join notifications n on n.id = d.notification_id where d.channel = 'socket' and d.status = 'no_client' and n.user_id = $1", [admin2]), 1, 'histórico registra "no_client"');
+  eq(await count("notification_deliveries where status = 'accepted' and channel = 'socket'"), 0, 'socket nunca diz "aceita pelo provedor"');
+});
+
+// ============================================================================================
+// P1-5: consistência entre o fato de negócio e o aviso
+// ============================================================================================
+await scenario('P1-5 fato sem aviso (processo caiu entre os dois passos) é recuperado pela reconciliação, sem duplicar', async () => {
+  await wipe();
+  await db.query('delete from support_tickets');
+  await db.query('delete from reports');
+  await db.query('delete from supporters');
+  const ana = await mkUser(`ana${Math.floor(Math.random() * 1e6)}`);
+  // o motor foi ligado há 3 dias: a janela de reconciliação é de 48 h
+  await db.query(`insert into app_settings (name, value) values ('notifications_enabled_at', to_jsonb((now() - interval '3 days')::text)) on conflict (name) do update set value = excluded.value`);
+  const t = (id: string, status: string, ago: string) =>
+    db.query(`insert into support_tickets (id, user_id, category, subject, status, created_at) values ($1, $2, 'bug', 'x', $3, now() - $4::interval)`, [id, ana, status, ago]);
+  await t('T-ok', 'open', '1 hour'); // fato sem aviso: deve ser recuperado
+  await t('T-old', 'open', '5 days'); // antigo demais: ignorado
+  await t('T-done', 'answered', '1 hour'); // já respondido: o estado de negócio manda
+  await db.query(`insert into reports (id, reporter_id, target_type, target_id, reason) values ('R-grave', $1, 'user', 'x', 'minors'), ('R-comum', $1, 'user', 'y', 'spam')`, [ana]);
+  const claimed = new Date(Date.now() - 3600_000).toISOString();
+  await db.query(`insert into supporters (user_id, code, status, claimed_at) values ($1, 'cod', 'pending', $2)`, [ana, claimed]);
+  const e = mk();
+  const r1 = await e.reconcile();
+  const types = await db.query<{ type: string; entity_id: string; priority: number }>('select e.type, e.entity_id, e.priority::int as priority from notification_events e order by e.type, e.entity_id');
+  const has = (type: string, entity: string) => types.some((x) => x.type === type && x.entity_id === entity);
+  ok(has('support_new', 'T-ok'), 'chamado aberto sem aviso foi recuperado');
+  ok(!has('support_new', 'T-old'), 'chamado antigo (fora da janela) ignorado');
+  ok(!has('support_new', 'T-done'), 'chamado já respondido não gera aviso atrasado');
+  eq(types.find((x) => x.entity_id === 'R-grave')?.priority, 1, 'denúncia grave recuperada com P1');
+  eq(types.find((x) => x.entity_id === 'R-comum')?.priority, 2, 'denúncia comum recuperada com P2');
+  ok(has('apoio_pending', ana), 'apoio pendente recuperado');
+  const r2 = await e.reconcile();
+  eq([r1.published > 0, r2.published], [true, 0], 'rodar de novo não duplica (idempotente)');
+  // a chave do produtor (apoio.ts) é a mesma que a reconciliação usa: sem aviso duplicado quando o produtor já tinha publicado
+  const key = (await db.query<{ k: string }>(`select 'apoio-pending:' || user_id || ':' || (extract(epoch from claimed_at) * 1000000)::bigint as k from supporters where user_id = $1`, [ana]))[0].k;
+  eq((await e.publish({ type: 'apoio_pending', dedupeKey: key, entityId: ana }))?.duplicate, true, 'a chave determinística do produtor coincide com a da reconciliação');
+  eq(e.reconcileStats.runs, 2, 'estatística de execuções');
+});
+
+await scenario('P1-5 falha ao publicar NÃO é escondida: contada e visível nos diagnósticos, sem dados sensíveis', async () => {
+  await wipe();
+  const before = apiEngine.publishFailureCount;
+  const bad = await apiEngine.publish({ type: 'support_new', dedupeKey: 'bad:1', recipients: 5 as unknown as string[] });
+  eq(bad, null, 'publish não lança (o fluxo de negócio segue)');
+  eq(apiEngine.publishFailureCount, before + 1, 'a falha foi contada');
+  const d = (await get('equipe', '/notifications/diagnostics')).body;
+  ok(d.health.publishFailures >= 1, 'diagnóstico mostra o número de falhas');
+  ok(d.health.lastPublishFailures.length >= 1 && d.health.lastPublishFailures.every((f: any) => f.type && f.at && typeof f.error === 'string'), 'e as últimas, com tipo/hora/classe do erro');
+  ok(d.health.reconcile && 'runs' in d.health.reconcile, 'e a situação da reconciliação');
+  const raw = JSON.stringify(d);
+  ok(!/endpoint|p256dh|auth_key|https?:\/\/|fcm\.googleapis|subscription_id/i.test(raw), 'diagnóstico não expõe endpoints, chaves, urls nem ids de inscrição');
+  eq((await get('ana', '/notifications/diagnostics')).status, 404, 'usuário comum não acessa os diagnósticos');
 });
 
 http.close();

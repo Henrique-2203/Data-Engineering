@@ -214,9 +214,10 @@ export function registerApoioRoutes(r: Router, db: Db, rt: Realtime, auth: Retur
       const row = await mine(uid, true);
       if (!row) throw new HttpError(500, 'Tente de novo.');
       if (row.status === 'confirmed') return { status: 'confirmed' };
-      await db.query(`update supporters set status = 'pending', claimed_at = now() where user_id = $1`, [uid]);
-      // só o aviso de PENDÊNCIA (sem valores); a confirmação continua sendo o fluxo manual de verificação da equipe
-      await notify({ type: 'apoio_pending', dedupeKey: `apoio-pending:${uid}:${Math.floor(Date.now() / 60_000)}`, entityType: 'supporter', entityId: uid });
+      const [claim] = await db.query<{ k: string }>(`update supporters set status = 'pending', claimed_at = now() where user_id = $1 returning (extract(epoch from claimed_at) * 1000000)::bigint::text as k`, [uid]);
+      // só o aviso de PENDÊNCIA (sem valores); a confirmação continua sendo o fluxo manual de verificação da equipe.
+      // Chave DETERMINÍSTICA (usuário + instante gravado do "já fiz o Pix"): a reconciliação reproduz exatamente a mesma chave
+      await notify({ type: 'apoio_pending', dedupeKey: `apoio-pending:${uid}:${claim?.k ?? Date.now()}`, entityType: 'supporter', entityId: uid });
       await notifyAdmins();
       return { status: 'pending' };
     }),

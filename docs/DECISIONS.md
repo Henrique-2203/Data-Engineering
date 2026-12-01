@@ -51,6 +51,7 @@ Cada item: **decisão** · por quê · alternativas descartadas. Antes de mudar 
 - **Docs de continuidade** (`CLAUDE.md`, `docs/HANDOFF.md`...) devem ser atualizados a cada mudança de estado, sem nomes reais, e-mails ou segredos (repositório público).
 
 ## Notification Engine (N1)
+- **N1.1:** sincronização por cursor composto com recuperação em ordem crescente e `resumeCursor` só no fim (com 5 s de sobreposição + deduplicação por `id` no cliente); entrega parcial com estado **por inscrição** mínimo (sem endpoint/chaves); lease com dono e gravações condicionais; reconciliação idempotente em vez de reescrever os produtores para publicação transacional (sem transação no banco atual).
 - **Fonte da verdade no banco; Socket.IO e Web Push são só transporte.** Evento + notificações + fila nascem numa **única instrução SQL** (sem transação longa nem Redis/Kafka). Entrega **pelo menos uma vez**; nunca prometer "exatamente uma vez".
 - **Sem tabela de incidentes na N1:** chamados, denúncias e apoios já têm estado de resolução; prioridade, leitura e estado operacional são coisas separadas. O ciclo de vida do incidente (N3) deve apontar para essas entidades.
 - **Texto das notificações é fixo e genérico** (catálogo fechado) e os destinos são uma lista fechada; detalhes só dentro do app, autenticado e autorizado.

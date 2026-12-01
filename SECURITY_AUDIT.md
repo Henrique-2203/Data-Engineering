@@ -367,3 +367,10 @@ Todas têm teste que falha sem a correção.
 6. Rodar Mozilla Observatory e SSL Labs em resenhabr.com.br.
 7. Advogado: idade mínima/ECA Digital, retenção, DPO, registros de acesso, atualizar Termos/Privacidade para bots de terceiros.
 8. Decidir: **bloqueio de usuários**, convites com expiração/limite, domínio separado para mídia.
+
+## 7. Notification Engine (N1/N1.1, branch isolada, desligado por padrão)
+Pontos de segurança desta área (detalhes em `docs/NOTIFICATION-ENGINE.md` §6–7):
+- Permissão sempre no servidor (equipe = `PLATFORM_ADMINS`, checada na leitura **e** na entrega; revogação corta tudo); isolamento entre contas; rotas de teste bloqueadas em produção.
+- Payload genérico (catálogo fechado): nada de assunto, nomes, e-mails, IPs, valores ou tokens.
+- N1.1: o estado por inscrição Web Push (`notification_push_attempts`) **não guarda endpoint, chaves nem token**; diagnósticos e falhas de publicação saem só com contagens e erros sanitizados (testado: nenhum endpoint/chave/URL/id de inscrição na resposta). Anti-SSRF do Web Push e VAPID inalterados.
+- N1.1: confirmação de recebimento idempotente (não infla diagnóstico) e só para a dona da notificação.

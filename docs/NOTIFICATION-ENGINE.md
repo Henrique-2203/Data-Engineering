@@ -33,14 +33,15 @@ evento de negócio ─► notify(tipo, dedupeKey, entityId) ─► UMA instruç�
 
 Arquivos: `server/src/notifications/{catalog,engine,routes,hub}.ts`, `shared/notifications.ts` (contratos), `server/src/push.ts` (`sendToSubscriptions`, resultado por inscrição).
 
-## 3. Modelo de dados (5 tabelas, criadas de forma idempotente no boot)
+## 3. Modelo de dados (6 tabelas, criadas de forma idempotente no boot)
 | Tabela | Papel | Índices |
 |---|---|---|
 | `notification_events` | o acontecimento (tipo, categoria, escopo, prioridade, entidade segura, `dedupe_key` única) | `dedupe_key` (única), `created_at` |
 | `notifications` | uma por conta destinatária; texto genérico, destino fechado, `read_at`, `group_key`, `expires_at`; `unique(event_id, user_id)` | `(user_id, created_at desc, id desc)`, parcial de não lidas, `(user_id, group_key, created_at)`, `expires_at` |
 | `notification_preferences` | modo por categoria e conta (`immediate`/`digest`/`center`/`off`) | PK `(user_id, category)` |
-| `notification_outbox` | fila: canal (`socket`/`webpush`), estado, tentativas, `next_attempt_at`, `expires_at`, `locked_until`, último erro sanitizado; `unique(notification_id, channel)`; `device_id` reservado (N4) | parcial de vencidos (`next_attempt_at`), parcial de concluídos |
-| `notification_deliveries` | histórico resumido: enfileirada, processando, **aceita pelo provedor**, falha temporária, falha definitiva, expirada, suprimida e **confirmada pelo cliente** (só com confirmação real) | `at`, `notification_id` |
+| `notification_outbox` | fila: canal (`socket`/`webpush`), estado, tentativas, `next_attempt_at`, `expires_at`, `locked_until`, **`lease`** (dono da reserva), **`outcome`** (`total`/`partial`/`emitted`/`none`), último erro sanitizado; `unique(notification_id, channel)`; `device_id` reservado (N4) | parcial de vencidos (`next_attempt_at`), parcial de concluídos |
+| `notification_push_attempts` | **N1.1:** estado mínimo por (fila, inscrição): `accepted`/`temporary`/`permanent`, tentativas, erro sanitizado. **Não guarda endpoint, chaves nem token** (só o id interno da inscrição, que nunca sai em API/diagnóstico). Some junto com a linha da fila. | PK `(outbox_id, subscription_id)` |
+| `notification_deliveries` | histórico resumido com estados **honestos** (ver §6.4): enfileirada, processando, `emitted`, `no_client`, **aceita pelo provedor**, `partial`, falha temporária, falha definitiva, expirada, suprimida e **confirmada pelo cliente** (única por notificação e canal) | `at`, `notification_id`, única parcial de `client_confirmed` |
 
 **Por que não há `admin_incidents`:** chamados, denúncias e apoios já têm o próprio estado de resolução (`support_tickets.status`, `reports.status`, `supporters.status`). Uma tabela de incidentes criaria dois "resolvidos". O ciclo de vida dos incidentes (reconhecer, acompanhar) é a fase N3 e deve **apontar** para essas entidades, não copiá-las. Estados separados e que não se confundem: **prioridade**, **leitura** (`read_at`) e **estado operacional** (do chamado/denúncia/apoio). Ler não resolve; reconhecer não resolve.
 
@@ -52,6 +53,17 @@ Arquivos: `server/src/notifications/{catalog,engine,routes,hub}.ts`, `shared/not
 | **P2** | Pendência | Trabalho aguardando a equipe. | Novo chamado e resposta da pessoa; denúncia comum; apoio aguardando confirmação; limite do plano acima de 80%. | Configurável. |
 | **P3** | Informativo | Crescimento e atividade. | Nova conta; novo nome na lista de espera. | Configurável; **agrupado** no push (primeiro da janela de 60 min; os demais ficam na central e em tempo real); suprimido no push se a pessoa está ativa. |
 | **P4** | Concluído | Sem ação. | Backup concluído. | Só central/histórico (sem fila de entrega). |
+
+**Regra do P1, por categoria** (N1.1; antes ficava ambígua): o modo "só na central" é uma **preferência da categoria**, não do P1 em si.
+
+| Evento P1 | Categoria | Pode ficar "só na central"? | Por quê |
+|---|---|---|---|
+| `report_new` (motivo grave) | Denúncias | **Sim** (a pessoa da equipe escolhe) | é a própria equipe de moderação quem decide o ruído que aceita; o aviso continua na central e em tempo real |
+| `backup_failed` | Backups | **Sim** | idem; a falha continua visível na central e no Painel |
+| `email_failing` | Infraestrutura (**travada**) | **Não: sempre imediata** | categoria de segurança/infra não aceita rebaixamento |
+| (futuros) `security_*` | Segurança (**travada**) | **Não: sempre imediata** | idem |
+
+Em todos os casos P1 **nunca** vai para resumo nem é desligado ("off" só vale a partir do P2).
 
 Regras: uma **denúncia comum é P2**, nunca grave automaticamente; só os motivos que o próprio servidor já ordena como mais graves sobem para P1. O produtor só escolhe o **tipo**; o texto vem do catálogo fechado.
 
@@ -69,8 +81,55 @@ Por administrador e categoria: **Segurança, Infraestrutura, Denúncias, Suporte
 - **Reinício:** linhas `processing` com reserva vencida (servidor caiu no meio) voltam a ser elegíveis; reserva válida de outro worker não é tomada. Recuperação roda no boot.
 - **Concorrência:** reserva por `UPDATE ... for update skip locked` em lote limitado (20). Testado com dois workers: nenhuma linha perdida nem duplicada.
 - **Limpeza** em lotes pequenos: notificações expiradas ou lidas há 90 dias; fila concluída e histórico com mais de 14 dias; eventos antigos órfãos.
-- **Parada limpa:** `stop()` espera o lote em andamento (encerramento do servidor).
+- **Parada limpa:** `stop()` termina só o item em andamento (limitado pelo tempo máximo do adaptador) e **devolve à fila** os itens reservados que não começaram (sem contar tentativa).
 - **Erros** gravados sem URL, e-mail, IP nem tokens.
+
+### 6.1 Entrega parcial (vários dispositivos Web Push) — N1.1
+Antes: com 2 inscrições, uma aceita e outra com falha temporária, a fila inteira virava `sent` (a pendente nunca era reenviada) ou, no outro extremo, a aceita seria reenviada. Agora o adaptador mantém o estado **por inscrição** (`notification_push_attempts`):
+- `accepted` nunca é reenviada; só as `temporary` entram na retentativa (o backoff continua da fila); as `permanent` (404/410/4xx) encerram só aquela inscrição.
+- Resultado agregado da fila: **`total`** (todas as inscrições ainda ativas aceitaram), **`partial`** (pelo menos uma aceita e outra encerrada em falha permanente, ou ainda temporária quando as tentativas/o prazo se esgotam), **retry** (há temporárias pendentes: a fila **não** fecha como enviada, mesmo com `accepted > 0`), **falha** (nenhuma aceita e nada mais a tentar) e **suprimido/`no_device`** (sem inscrição).
+- A cada tentativa as inscrições são **relidas**: uma inscrição apagada ou **movida para outra conta** (troca de conta no aparelho) deixa de receber e não gera retentativa ("saiu da conta"); inscrição nova criada no meio entra normalmente. A revogação de privilégio continua sendo checada na hora da entrega.
+- Diagnóstico público mostra só **contagens** (por canal/estado/resultado), nunca endpoint, chaves, token nem id de inscrição.
+
+### 6.2 Reserva (lease) com dono — N1.1
+- Cada lote reservado recebe um **token de lease**. Toda gravação de resultado é **condicional** (`... where id = $1 and lease = $2 and status = 'processing'`): um worker que perdeu a reserva (travou, demorou mais que o prazo) **não sobrescreve** o resultado do novo dono (contador `leaseLost` nos diagnósticos).
+- Item cuja **entrega já venceu** não inicia nova entrega (vai a `expired`); a retentativa respeita o vencimento; reserva vencida com o limite de tentativas já gasto **não** volta para a fila (encerra como falha/expirada): o limite não é contornado por reservas vencidas.
+- A reserva é renovada item a item e o adaptador tem tempo máximo (`adapterTimeoutMs`, padrão proporcional à reserva); depois dele o item volta para retentativa.
+- **Duplicidade inevitável (documentada):** se o servidor cair **depois** de o provedor aceitar o push e **antes** de gravar o resultado, a entrega é repetida (não existe confirmação transacional com o provedor). Por isso toda notificação tem **id estável** (e `tag` no push): o cliente **deduplica por `id`** e o service worker substitui a notificação de mesma `tag`.
+
+### 6.3 Sincronização depois de reconexão — contrato N1.1 (usar na N2)
+O Socket.IO **nunca** é a fonte da verdade; a API é. Contrato (tipos em `shared/notifications.ts`):
+1. **Carga inicial / abrir a central:** `GET /notifications?limit=N` → mais novas primeiro (`direction:'desc'`). Guarde `resumeCursor` e `readCursor` **dessa primeira página**.
+2. **Rolar para o passado:** `nextCursor` (cursor composto `(created_at, id)`, estável com timestamps iguais).
+3. **Reconectar:** `GET /notifications?after=<resumeCursor>&limit=N` → **ordem crescente** (`direction:'asc'`). Enquanto `hasMore`, repita com `after=<nextAfter>`. **Só na última página** (`hasMore=false`) vem um novo `resumeCursor`: adote-o **então** (no meio ele é `null`, de propósito: adotá-lo pularia itens). `newestCursor` **foi removido** (era o defeito: com 120 pendentes o cliente recuperava só 50).
+4. **Sobreposição de 5 s:** o `resumeCursor` fica 5 s antes do item mais novo, para cobrir um registro gravado fora de ordem por pouco tempo. Consequência: itens já vistos **podem voltar**; o cliente **deduplica por `id`**. Eventos do Socket.IO (`notification:new`) seguem a mesma regra: duplicados e fora de ordem são normais; o `unread` do evento é só informativo (use `GET /unread-count` ou o `unread` da página).
+5. **Leitura em outro aparelho:** `GET /notifications/read-changes?since=<readCursor>` → ordem crescente por `(read_at, id)`, `hasMore`/`next`; no fim guarde `readCursor`. Aplique por `id` (idempotente). `notification:read` do Socket.IO é aplicado do mesmo modo.
+6. Testado: 120 pendentes em páginas de 50; 130 linhas com o **mesmo** timestamp; 40 que chegam **durante** a paginação; 4 reconexões seguidas; eventos duplicados e embaralhados; leitura entre dois aparelhos (`e2e/notifications-reliability.ts`).
+
+### 6.4 Estados de entrega honestos — N1.1
+| Estado (histórico) | Significado | NÃO significa |
+|---|---|---|
+| `queued` / `processing` | na fila / sendo processada | — |
+| `emitted` (socket) | havia ≥ 1 conexão aberta e o evento foi emitido | que o cliente recebeu ou mostrou |
+| `no_client` (socket) | nenhuma conexão aberta no momento; fica só persistida (aparece ao reconectar) | falha |
+| `accepted` (Web Push) | **o provedor de push aceitou** (≥ 1 inscrição) | que o aparelho mostrou |
+| `partial` | parte das inscrições aceita, parte encerrada em falha | — |
+| `temp_failed` / `failed` / `expired` / `suppressed` | falha temporária / definitiva / venceu / suprimida (preferência, privilégio revogado, sem dispositivo) | — |
+| `client_confirmed` | o **cliente** chamou `POST /:id/received` (idempotente: uma por notificação e canal; a resposta traz `first`) | que a pessoa **leu** |
+Leitura é outro estado (`read_at`). Confirmar recebimento **não** marca como lida.
+
+### 6.5 Consistência entre o fato de negócio e o aviso — N1.1
+Auditoria das chamadas `notify()`: todas acontecem **depois** de gravar o fato (chamado, denúncia, conta, apoio, lista de espera, backup) e **fora** de transação (o banco não tem transação entre os dois passos). Riscos reais: (a) o processo cai entre os dois; (b) a publicação falha (banco indisponível). **Não é possível** publicar de forma verdadeiramente transacional com os produtores atuais sem reescrevê-los; a mitigação adotada, compatível com o que existe:
+- **Reconciliação idempotente** (`reconcile.ts`): no boot (30 s depois) e a cada ~1 h na rede de segurança, procura nas últimas 48 h (e nunca antes de o motor ter sido ligado pela 1ª vez, para não inundar a equipe) fatos que deveriam ter aviso e **não têm** (anti-join pela chave de deduplicação) e publica o que faltou com **a mesma chave** do produtor. Cobre: chamado aberto, resposta da pessoa em chamado ainda aberto, denúncia aberta (grave = P1), apoio pendente (a chave passou a ser determinística: usuário + instante do "já fiz o Pix"), conta nova (não bot), lista de espera, falha de backup. Rodar de novo não duplica.
+- **O estado de negócio manda:** chamado já respondido/fechado e denúncia resolvida **não** geram aviso atrasado.
+- **Não cobre** (não ficam gravados no banco): `email_failing` (contagem em memória) e `capacity_warning` (leitura do momento; é reemitido pelo próprio relógio da capacidade); o aviso `backup_ok` (P4, informativo) também não é reconciliado.
+- **Falhas não são escondidas:** `publish()` continua sem lançar (não pode quebrar o fluxo de negócio), mas conta e guarda as últimas falhas (tipo, hora, classe do erro **sem URL/e-mail/IP/ids longos**) e expõe em `GET /notifications/diagnostics` → `health.publishFailures`, `health.lastPublishFailures`, `health.reconcile`, `health.leaseLost`.
+- Risco que permanece: um fato gravado e o processo caindo antes da próxima reconciliação atrasa o aviso em até ~1 h (a janela de 48 h garante que ele ainda será publicado).
+
+### 6.6 Preferências não mudam o estado de negócio — N1.1
+- As preferências controlam **só o aviso** (se, quando, por qual canal). Um chamado sem resposta **continua pendente** mesmo com as notificações de suporte desligadas; uma denúncia aberta **continua** na central de operações independentemente de a notificação estar lida, expirada ou desativada. A central de operações (N3) deve ler `support_tickets.status`, `reports.status`, `supporters.status`, **nunca** o estado da notificação.
+- Ler, expirar ou limpar uma notificação não resolve, reconhece nem fecha nada; resolver o fato não apaga a notificação (ela expira pelo `keepDays` do catálogo).
+- Testes: `e2e/notifications-engine.ts` (preferências/leitura) e `e2e/notifications-reliability.ts` (reconciliação respeita o estado de negócio).
 
 ## 7. Segurança
 - **Permissão no servidor, a cada requisição:** admin = `PLATFORM_ADMINS` conferido **agora** (`isPlatformAdmin`). Revogar corta leitura, escrita, preferências, diagnóstico e **novas entregas** (conferido de novo **na entrega**). Notificações **pessoais** continuam acessíveis (a revogação só corta as administrativas).
@@ -92,7 +151,7 @@ Por administrador e categoria: **Segurança, Infraestrutura, Denúncias, Suporte
 
 ## 9. API (todas exigem login)
 `GET /api/notifications/status` · `GET /api/notifications` (`limit` ≤ 50, `cursor`, `after`, `scope`, `category`, `priority`, `unread`) · `GET /api/notifications/unread-count` · `GET /api/notifications/:id` · `POST /api/notifications/:id/read` · `POST /api/notifications/read` (`{ids}` até 100, ou `{all, scope?, category?}`) · `GET|PUT /api/notifications/preferences` · `POST /api/notifications/:id/received` (confirmação real do cliente) · `GET /api/notifications/diagnostics` (equipe; sem ids de pessoas) · só testes: `GET|DELETE /api/notifications/test-outbox`, `POST /api/notifications/test-event` (vai só para quem pediu).
-Contratos: `shared/notifications.ts`. A página devolve `nextCursor` (mais antigas) e `newestCursor` (guarde o maior; depois de reconectar, `?after=<newestCursor>` traz só o que faltou). Socket.IO: `notification:new` e `notification:read`.
+Também: `GET /api/notifications/read-changes` (`since`, `limit` ≤ 200). Contratos: `shared/notifications.ts`; **contrato de sincronização na §6.3** (`direction`, `nextCursor`, `nextAfter`, `hasMore`, `resumeCursor`, `readCursor`; `newestCursor` removido). `POST /:id/received` devolve `{ok, first}`. Socket.IO: `notification:new` e `notification:read` (informativos; deduplicar por `id`).
 
 ## 10. Eventos integrados e pendentes
 Integrados (sem criar produtor duplicado): `support_new`, `support_user_reply`, `report_new`, `apoio_pending`, `signup_new` (2 caminhos de cadastro), `waitlist_new`, `email_failing`, `backup_failed`, `backup_ok`, `capacity_warning`.
@@ -103,7 +162,9 @@ Pendentes (**sem origem confiável hoje**; não inventados): incidentes de segur
 - Push por **conta**, não por aparelho (`push_subscriptions` não identifica o dispositivo): P3 com a pessoa ativa em qualquer aparelho não gera push; P0–P2 sempre geram. Evolução: N4 (`device_id`, presença por aparelho).
 - Preferências "resumo" ainda não geram o resumo (N6).
 - Sem interface (N2). O desktop recebe por Socket.IO; Android/iOS por Web Push onde o navegador permitir; **nada foi testado com app fechado, Windows encerrado ou celular bloqueado** (exige aparelhos reais, N7).
-- Aceitação pelo provedor ≠ visualização: só `client_confirmed` indica que o cliente mostrou (nenhum cliente envia isso ainda).
+- Aceitação pelo provedor ≠ visualização: só `client_confirmed` indica que o cliente mostrou (nenhum cliente envia isso ainda); `emitted` do Socket.IO também não prova recebimento.
+- Duplicidade inevitável após queda entre "provedor aceitou" e "gravou o resultado" (§6.2): o cliente deduplica por `id`.
+- `email_failing` e `capacity_warning` não são reconciliáveis (§6.5).
 - Um único processo (Render grátis): o fechamento do servidor interrompe o worker; a fila persiste e retoma no boot.
 
 ## 12. Próximas fases

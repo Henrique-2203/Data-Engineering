@@ -54,6 +54,7 @@ jobs:
           node e2e/blocks.mjs
           node --import tsx e2e/notifications-engine.ts
           node --import tsx e2e/notifications-api.ts
+          node --import tsx e2e/notifications-reliability.ts
           node e2e/notifications.mjs
       - name: Bibliotecas com falhas conhecidas (site e servidor)
         run: npm audit --omit=dev --audit-level=high

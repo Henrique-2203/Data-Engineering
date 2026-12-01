@@ -165,7 +165,19 @@ export function notificationRoutes({ db, rt, auth, engine }: RouteDeps): Router 
          from notification_deliveries d left join notifications n on n.id = d.notification_id
          where d.status in ('temp_failed', 'failed', 'expired', 'suppressed') order by d.id desc limit 30`,
       );
-      return { queue, oldestDueSeconds: oldest?.seconds ?? 0, recent, testMode: eng().testMode };
+      // estados honestos (resultado por fila e por tentativa) e saúde do motor: contagens e classes de erro, nunca ids, endpoints, chaves ou tokens
+      const outcomes = await db.query<{ channel: string; outcome: string | null; n: number }>(`select channel, outcome, count(*)::int as n from notification_outbox where outcome is not null group by channel, outcome order by channel, outcome`);
+      const deliveries = await db.query<{ channel: string; status: string; n: number }>(`select channel, status, count(*)::int as n from notification_deliveries group by channel, status order by channel, status`);
+      const e = eng();
+      return {
+        queue,
+        outcomes,
+        deliveries,
+        oldestDueSeconds: oldest?.seconds ?? 0,
+        recent,
+        health: { leaseLost: e.leaseLost, publishFailures: e.publishFailureCount, lastPublishFailures: e.publishFailures, reconcile: e.reconcileStats },
+        testMode: e.testMode,
+      };
     }),
   );
 

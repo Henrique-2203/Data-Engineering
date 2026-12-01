@@ -6,6 +6,7 @@ import { loadSubscriptions, sendToSubscriptions } from '../push.ts';
 import { LOCKED_CATEGORIES, type DeliveryMode, type NotificationCategory, type NotificationPriority, type NotificationScope, type NotificationSocketEvent, type NotificationTarget } from '../../../shared/notifications.ts';
 import { DELIVERY_TTL_MS, EVENT_TYPES, type EventTypeName, isEventType } from './catalog.ts';
 import { setEngine } from './hub.ts';
+import { reconcileEvents } from './reconcile.ts';
 
 /**
  * Notification Engine (fase N1).
@@ -182,6 +183,11 @@ export class NotificationEngine {
   /** timer único da próxima entrega pendente (retentativa ou reserva vencida); nulo quando não há nada a esperar */
   private wake: ReturnType<typeof setTimeout> | null = null;
   private lastCleanup = 0;
+  private lastReconcile = 0;
+  /** falhas de PUBLICAÇÃO (o aviso não nasceu): contagem + últimas, sem dados de pessoas (só tipo, hora e classe do erro) */
+  publishFailureCount = 0;
+  readonly publishFailures: { at: string; type: string; error: string }[] = [];
+  reconcileStats = { runs: 0, published: 0, lastAt: null as string | null, lastError: null as string | null };
   private lastCount = 0;
   private running: Promise<number> | null = null;
   private stopped = false;
@@ -270,8 +276,37 @@ export class NotificationEngine {
       if (r.created > 0) this.kick();
       return { created: r.created, duplicate: r.events === 0 };
     } catch (err) {
+      // NÃO esconde a falha: conta, guarda (sem dados pessoais) e aparece nos diagnósticos; a reconciliação recupera depois
+      this.publishFailureCount++;
+      this.publishFailures.push({ at: new Date().toISOString(), type: String(input.type).slice(0, 40), error: sanitizeError(err).slice(0, 160) });
+      if (this.publishFailures.length > 20) this.publishFailures.shift();
       console.warn('[notificações] não foi possível publicar', sanitizeError(err));
       return null;
+    }
+  }
+
+  /**
+   * Reconciliação (ver reconcile.ts): publica o aviso que faltou para fatos de negócio recentes. Idempotente. Só olha depois da 1ª vez
+   * que o motor foi ligado (limite de 48 h) para nunca inundar a equipe com histórico.
+   */
+  async reconcile(): Promise<{ checked: number; published: number }> {
+    this.lastReconcile = Date.now();
+    try {
+      await this.db.query(`insert into app_settings (name, value) values ('notifications_enabled_at', to_jsonb(now()::text)) on conflict (name) do nothing`);
+      const [r] = await this.db.query<{ since: string }>(
+        `select to_char(greatest((value #>> '{}')::timestamptz, now() - interval '48 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as since from app_settings where name = 'notifications_enabled_at'`,
+      );
+      const res = await reconcileEvents(this.db, (i) => this.publish(i), Date.parse(r.since));
+      this.reconcileStats.runs++;
+      this.reconcileStats.published += res.published;
+      this.reconcileStats.lastAt = new Date().toISOString();
+      this.reconcileStats.lastError = null;
+      if (res.published) console.log(`[notificações] reconciliação publicou ${res.published} aviso(s) que faltavam`);
+      return res;
+    } catch (e) {
+      this.reconcileStats.lastError = sanitizeError(e).slice(0, 160);
+      console.warn('[notificações] reconciliação falhou', sanitizeError(e));
+      return { checked: 0, published: 0 };
     }
   }
 
@@ -299,6 +334,11 @@ export class NotificationEngine {
     this.timer.unref();
     // recuperação depois de reiniciar: processa o que ficou na fila (e agenda a próxima entrega pendente)
     void this.processBatch().catch(() => {});
+    // ...e confere, um pouco depois do boot, se algum fato recente ficou sem aviso (o processo pode ter caído entre os dois passos)
+    if (this.opts.autoKick !== false) {
+      const t = setTimeout(() => void this.reconcile(), 30_000);
+      t.unref();
+    }
   }
 
   private async heartbeat() {
@@ -308,6 +348,7 @@ export class NotificationEngine {
         this.lastCleanup = Date.now();
         await this.cleanup();
       }
+      if (this.opts.autoKick !== false && Date.now() - this.lastReconcile > 3600_000) await this.reconcile();
     } catch (e) {
       console.warn('[notificações] rede de segurança', sanitizeError(e));
     }

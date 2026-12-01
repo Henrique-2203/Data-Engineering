@@ -14,7 +14,8 @@ npm run test:notifications
 `test:notifications` executa, em sequência:
 1. `node --import tsx e2e/notifications-engine.ts`: núcleo em processo (PGlite temporário): idempotência, deduplicação, concorrência, retentativas, expiração, reinício, revogação, preferências, agrupamento, limpeza, parada limpa, ausência de dados sensíveis.
 2. `node --import tsx e2e/notifications-api.ts`: API: paginação e filtros, isolamento entre contas, leitura, revogação, preferências, sincronização após reconexão, diagnóstico e rotas de teste.
-3. `node e2e/notifications.mjs`: **servidor real** com os produtores existentes, Socket.IO, Web Push existente, troca de conta, preferências e a **flag desligada**.
+3. `node --import tsx e2e/notifications-reliability.ts` (**N1.1**, revisão independente): entrega parcial entre inscrições Web Push (não reenvia o aceito, repete só o temporário, encerra o permanente, inscrição movida/apagada sem retentativa), reserva com dono (resultado tardio de worker que perdeu a reserva não sobrescreve; vencido não entrega; limite de tentativas; `stop()` devolve a fila), contrato de sincronização (120 pendentes em páginas, 130 com o mesmo timestamp, chegadas durante a paginação, reconexões repetidas, eventos duplicados/fora de ordem, leitura entre aparelhos), `received` idempotente, estados `emitted`/`no_client`, reconciliação e visibilidade das falhas de publicação (sem endpoint/chave/token).
+4. `node e2e/notifications.mjs`: **servidor real** com os produtores existentes, Socket.IO, Web Push existente, troca de conta, preferências e a **flag desligada**.
 
 Suíte completa de segurança (inclui as notificações): `npm run test:security`. Rode **sequencialmente** (testes em paralelo disputam CPU).
 
@@ -49,10 +50,17 @@ O endpoint de teste e a caixa **não existem** com `NODE_ENV=production` (como n
 - [ ] Nenhum endpoint de teste acessível com `NODE_ENV=production`.
 - [ ] Web Push existente (`/push/key`, `/push/subscribe`, `/push/test`) funciona; chaves VAPID e inscrições intactas.
 
+## 3.1 Checklist N1.1 (confiabilidade)
+- [ ] `node --import tsx e2e/notifications-reliability.ts` verde (cada cenário diz se o problema original foi reproduzido ✗ ou está corrigido ✓).
+- [ ] `GET /api/notifications/diagnostics` (equipe) mostra `outcomes`, `deliveries` e `health` (falhas de publicação, `leaseLost`, reconciliação) **sem** ids de inscrição, endpoints, chaves, URLs ou tokens.
+- [ ] Contrato de sincronização da `docs/NOTIFICATION-ENGINE.md` §6.3 seguido pelo cliente (N2): páginas até `hasMore=false`, `resumeCursor` só no fim, deduplicar por `id`.
+
 ## 4. Não testado / limites
 - Entrega real por Web Push a um navegador/celular (somente caixa de teste e a lógica de resultado por inscrição); **nada com app fechado, Windows encerrado ou celular bloqueado**.
 - Android (sem FCM), Electron (usa Socket.IO) e iOS: fases N4/N7.
 - Carga: o estado estável foi estimado (docs/NOTIFICATION-ENGINE.md §13), não medido em produção.
+- Duplicidade após queda entre "provedor aceitou" e "resultado gravado": documentada (§6.2), **não** simulável sem provedor real; o cliente deduplica por `id`.
+- Reconciliação roda em **janelas** (boot + ~1 h): não foi medida em produção; `email_failing`/`capacity_warning` não são reconciliáveis.
 - Banco Postgres real (Neon): o SQL é padrão e roda no PGlite; **não foi executado contra Neon** nesta fase.
 
 ## 5. Observações de operação

@@ -228,11 +228,20 @@ try {
   step('preferências individuais e leitura: "só na central" vale, o contador acompanha e cada conta é independente');
 
   // ---------- sincronização depois de reconexão ----------
-  const newest = (await A('/notifications?limit=1', null, equipe.token)).resumeCursor;
+  const first = await A('/notifications?limit=50', null, equipe.token);
+  const newest = first.resumeCursor;
+  const knownIds = new Set(first.items.map((i) => i.id));
   wEquipe.s.close();
   await A('/support', { category: 'bug', subject: 'Chamado offline', message: 'Chegou com a equipe desconectada' }, bia.token);
   await sleep(600);
-  const missed = (await A(`/notifications?after=${newest}`, null, equipe.token)).items;
+  // contrato: segue as páginas (nextAfter) até hasMore=false e deduplica por id (a retomada tem 5 s de sobreposição)
+  const missed = [];
+  for (let cur = newest, g = 0; g < 20; g++) {
+    const page = await A(`/notifications?after=${cur}&limit=50`, null, equipe.token);
+    missed.push(...page.items.filter((i) => !knownIds.has(i.id)));
+    if (!page.hasMore) break;
+    cur = page.nextAfter;
+  }
   assert(missed.length === 1 && missed[0].category === 'support', 'quem estava desconectado recupera pela API exatamente o que perdeu');
   step('reconexão: o histórico persistido recupera o que o Socket.IO não entregou');
 

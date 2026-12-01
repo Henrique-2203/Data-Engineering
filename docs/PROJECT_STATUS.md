@@ -38,6 +38,7 @@ Ver `docs/HANDOFF.md` ("Aguardando o dono") e `SECURITY_AUDIT.md` seção 6.
 
 ## Notification Engine (fase N1, branch `claude/notification-engine`, fora do deploy)
 - ✅ Núcleo persistente (eventos, notificações, preferências, fila, histórico de entregas), API autenticada, adaptadores Socket.IO e Web Push existente, integrações administrativas e testes (`npm run test:notifications`, também em `test:security` e no CI). Documentação em `docs/NOTIFICATION-ENGINE.md`.
+- ✅ **N1.1 (revisão independente):** entrega parcial por inscrição, lease com dono, sincronização por páginas sem perda, estados honestos, reconciliação e falhas de publicação visíveis (`docs/NOTIFICATION-ENGINE.md` §6.1–6.6).
 - 🧪 **Desligado por padrão** (`NOTIFICATION_ENGINE_ENABLED=1`); só experimental até a auditoria independente.
 - ⚠️ **Não validado em aparelho/serviço real:** entrega com app fechado, Windows encerrado ou celular bloqueado; Android (sem FCM); banco Neon real.
 - 📋 N2 interface (Founder Center V2 já aprovado), N3 incidentes, N4 entrega nativa, N5 pessoais, N6 Resenha Daily, N7 validação em aparelhos.
