@@ -9,7 +9,7 @@ import { categoryIcon, categoryLabel, fullDate, isTarget, openTarget, PriorityTa
 /**
  * Detalhe de uma notificação. Mostra só o que a API realmente tem: o que aconteceu (texto genérico), categoria, prioridade, horário,
  * leitura, referência da entidade e UMA ação: abrir a seção real do painel (destino da lista fechada). Sem botões de "resolver":
- * ler não resolve; o estado operacional completo chega com a N3.
+ * ler não resolve; o estado operacional por alerta ainda não existe.
  */
 export function NotificationDetail({ id, onClose }: { id: string; onClose(): void }) {
   const stored = useNotifications((s) => s.byId[id]);

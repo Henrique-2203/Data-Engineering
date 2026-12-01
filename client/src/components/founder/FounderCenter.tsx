@@ -109,7 +109,7 @@ export function FounderCenter({ tab: initialTab, notificationId, filter }: { tab
   else page = <FounderPreferences />;
 
   return (
-    <div className={`fc${selected ? ' with-detail' : ''}`} role="dialog" aria-modal="true" aria-label="Founder Center" tabIndex={-1} ref={root}>
+    <div className={`fc${selected || tab === 'alerts' || tab === 'activity' ? ' with-detail' : ''}`} role="dialog" aria-modal="true" aria-label="Founder Center" tabIndex={-1} ref={root}>
       <aside className="fc-side" aria-label="Founder Center">
         <div className="fc-brand">
           <img src="/icon.svg" alt="" width={32} height={32} />
@@ -163,6 +163,11 @@ export function FounderCenter({ tab: initialTab, notificationId, filter }: { tab
         </div>
       </div>
 
+      {!selected && (tab === 'alerts' || tab === 'activity') && (
+        <aside className="fc-detail-empty" aria-label="Detalhes">
+          <p>Selecione um item da lista para ver os detalhes aqui.</p>
+        </aside>
+      )}
       {selected && (
         <>
           <div className="fc-detail-backdrop" onClick={() => setSelected(null)} />

@@ -22,7 +22,7 @@ const qs = (o: Record<string, string | number | boolean | undefined | null>) => 
 
 export const notificationsApi = {
   status: () => api<{ enabled: boolean; staff?: boolean }>('/notifications/status'),
-  unreadCount: () => api<{ unread: number; byScope: { admin: number; personal: number } }>('/notifications/unread-count'),
+  unreadCount: () => api<{ unread: number; byScope: { admin: number; personal: number }; byPriority?: { admin: number[]; personal: number[] } }>('/notifications/unread-count'),
   /** modo normal: mais novas primeiro; `cursor` leva às mais antigas */
   list: (f: ListFilters & { cursor?: string | null; limit?: number }) =>
     api<NotificationPage>(`/notifications${qs({ limit: f.limit ?? 20, cursor: f.cursor, scope: f.scope, category: f.category, priority: f.priority, unread: f.unread ? '1' : undefined })}`),

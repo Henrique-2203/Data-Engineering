@@ -8,8 +8,9 @@ import { NotificationList } from './NotificationList';
 import { useNotificationList } from './useNotificationList';
 
 /**
- * Atividades: histórico cronológico (por dia) de tudo o que aconteceu, com filtro por grupo de categorias feito no servidor.
- * Um aviso "concluído" (P4) NÃO resolve outro incidente: nada aqui liga estados de negócio pela semelhança de títulos.
+ * Atividades: linha do tempo cronológica (mais recente primeiro) de TUDO o que aconteceu, agrupada por dia, com um filtro de categoria
+ * compacto (uma única linha de controles). Diferente de Alertas, que organiza por severidade. Um aviso "concluído" (P4) NÃO resolve
+ * outro incidente: nada aqui liga estados de negócio pela semelhança de títulos.
  */
 export function FounderActivity({ selectedId, onOpen }: { selectedId: string | null; onOpen(id: string): void }) {
   const [group, setGroup] = useState<string>('all');
@@ -23,23 +24,25 @@ export function FounderActivity({ selectedId, onOpen }: { selectedId: string | n
 
   return (
     <EngineGate>
-      <div className="fc-toolbar" role="group" aria-label="Filtros de atividades">
-        <div className="fc-chips">
-          <button className={`fc-chip${group === 'all' ? ' on' : ''}`} aria-pressed={group === 'all'} onClick={() => setGroup('all')}>
-            Tudo
-          </button>
-          {ACTIVITY_GROUPS.map((x) => (
-            <button key={x.id} className={`fc-chip${group === x.id ? ' on' : ''}`} aria-pressed={group === x.id} onClick={() => setGroup(x.id)}>
-              {x.label}
-            </button>
-          ))}
-          <button className={`fc-chip${unread ? ' on' : ''}`} aria-pressed={unread} onClick={() => setUnread(!unread)}>
-            Não lidas
-          </button>
-        </div>
+      <div className="fc-bar" role="group" aria-label="Filtros de atividades">
+        <label className="fc-select fc-select-main">
+          <span className="sr-only">Categoria</span>
+          <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Filtrar por categoria">
+            <option value="all">Todas as categorias</option>
+            {ACTIVITY_GROUPS.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className={`fc-chip${unread ? ' on' : ''}`} aria-pressed={unread} onClick={() => setUnread(!unread)}>
+          Não lidas
+        </button>
         <button
-          className="fc-btn"
+          className="fc-iconbtn"
           aria-label="Marcar tudo como lido"
+          title="Marcar tudo como lido"
           disabled={busy || !unreadAdmin}
           onClick={async () => {
             setBusy(true);
@@ -53,10 +56,23 @@ export function FounderActivity({ selectedId, onOpen }: { selectedId: string | n
             }
           }}
         >
-          <CheckCheck size={16} /> <span className="fc-lbl-long">Marcar tudo como lido</span>
-          <span className="fc-lbl-short">Marcar tudo</span>
+          <CheckCheck size={18} />
         </button>
       </div>
+      {(group !== 'all' || unread) && (
+        <div className="fc-active" aria-label="Filtros ativos">
+          {group !== 'all' && (
+            <button className="fc-tag" onClick={() => setGroup('all')} aria-label={`Remover filtro ${g?.label}`}>
+              Categoria: {g?.label} ×
+            </button>
+          )}
+          {unread && (
+            <button className="fc-tag" onClick={() => setUnread(false)} aria-label="Remover filtro de não lidas">
+              Não lidas ×
+            </button>
+          )}
+        </div>
+      )}
       <NotificationList
         groupByDay
         items={list.items}
@@ -73,7 +89,7 @@ export function FounderActivity({ selectedId, onOpen }: { selectedId: string | n
         emptyTitle="Nada por aqui"
         emptyText={group !== 'all' || unread ? 'Nenhuma atividade com esse filtro, em todo o histórico.' : 'Ainda não há atividades registradas.'}
       />
-      <p className="fc-muted fc-foot">Os avisos agrupam por dia só o que já foi carregado; "Carregar mais" busca os mais antigos no servidor.</p>
+      <p className="fc-muted fc-foot">Os dias agrupam só o que já foi carregado; "Carregar mais antigas" busca o resto no servidor.</p>
     </EngineGate>
   );
 }
