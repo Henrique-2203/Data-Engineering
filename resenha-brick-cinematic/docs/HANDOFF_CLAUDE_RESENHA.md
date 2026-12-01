@@ -15,6 +15,6 @@ Para remontar a partir dos quadros, passe `--profile final --narration <json> --
 
 ## Última pendência
 
-Preservar “Resenha.” e substituir “Sua tropa. Seu lugar. Suas histórias. Manda pra tropa.” pela nova fala. Sugestão para o usuário gravar: “Aquele amanhã é hoje. Abre a call.” A gravação desse trecho ainda precisa chegar. Grave apenas a nova frase, com até 4,58 s.
+Preservar “Resenha.” e substituir “Sua tropa. Seu lugar. Suas histórias. Manda pra tropa.” pela nova fala. Fala escolhida pelo usuário: “Aquele amanhã é hoje, vem pro resenha.” A gravação desse trecho ainda precisa chegar. Grave apenas a nova frase, com até 4,58 s.
 
 Após receber a gravação, executar `python src/utils/replace_closing_voice.py <mp4 com logo animado> <nova fala> <novo mp4>`. O programa mantém o vídeo por cópia direta e substitui o áudio após 41 s. Conferir o encaixe com o logo e os 47 s finais. Trabalhar na branch `chatgpt/resenha-cinematic-fase05`. A main e a branch do Claude ficam como estão.
