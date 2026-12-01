@@ -9,6 +9,7 @@ import { limit } from './security.ts';
 import { userJson, type requireAuth } from './auth.ts';
 import { alertUser } from './account.ts';
 import { sendPush } from './push.ts';
+import { notify } from './notifications/hub.ts';
 import { isPlatformAdmin } from './reports.ts';
 import type { SupportCategory, SupportTicket } from '../../shared/types.ts';
 
@@ -77,6 +78,7 @@ export function registerSupportRoutes(r: Router, db: Db, rt: Realtime, auth: Ret
       ]);
       const text = b.device ? `${b.message}\n\n— Aparelho: ${b.device}` : b.message;
       await db.query('insert into support_messages (id, ticket_id, from_team, body) values ($1, $2, false, $3)', [randomUUID(), id, text]);
+      await notify({ type: 'support_new', dedupeKey: `support-new:${id}`, entityType: 'support_ticket', entityId: id });
       await notifyAdmins();
       return { ticket: await ticket(id) };
     }),
@@ -93,7 +95,10 @@ export function registerSupportRoutes(r: Router, db: Db, rt: Realtime, auth: Ret
       if (!t || (t.user.id !== me.id && !admin)) throw new HttpError(404, 'Chamado não encontrado.');
       const { message } = parse(z.object({ message: body }), req.body);
       const fromTeam = admin && t.user.id !== me.id;
-      await db.query('insert into support_messages (id, ticket_id, from_team, body) values ($1, $2, $3, $4)', [randomUUID(), t.id, fromTeam, message]);
+      const messageId = randomUUID();
+      await db.query('insert into support_messages (id, ticket_id, from_team, body) values ($1, $2, $3, $4)', [messageId, t.id, fromTeam, message]);
+      // a RESPOSTA DA EQUIPE já tem aviso próprio (acima, para quem abriu); aqui só avisa a equipe quando a PESSOA responde
+      if (!fromTeam) await notify({ type: 'support_user_reply', dedupeKey: `support-reply:${messageId}`, entityType: 'support_ticket', entityId: t.id });
       await db.query(
         `update support_tickets set updated_at = now(), status = $2, user_unread = $3 where id = $1`,
         [t.id, fromTeam ? 'answered' : 'open', fromTeam],

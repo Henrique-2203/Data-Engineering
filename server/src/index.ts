@@ -16,6 +16,7 @@ import { startStorageJobs } from './storage.ts';
 import { startBackups } from './backup.ts';
 import { trustProxy } from './proxy.ts';
 import { flushBandwidth, startBandwidthMeter } from './bandwidth.ts';
+import { startNotificationEngine } from './notifications/engine.ts';
 
 const db = await createDb();
 await ensureBotUser(db);
@@ -26,6 +27,8 @@ startEventReminders(db, rt);
 startCapacityAlerts(db, rt);
 startStorageJobs(db);
 startBackups(db);
+// Notification Engine: desligado por padrão (NOTIFICATION_ENGINE_ENABLED=1 liga). Sem isso nada é gravado nem enviado.
+const notificationEngine = startNotificationEngine(db, rt);
 startBandwidthMeter(http, db);
 
 app.set('trust proxy', trustProxy);
@@ -139,6 +142,7 @@ const shutdown = async () => {
   await new Promise((r) => setTimeout(r, 300));
   rt.io.close();
   http.close();
+  await notificationEngine?.stop(); // espera o lote de entregas em andamento terminar
   await flushBandwidth(db).catch(() => {}); // grava a internet gasta antes de sair
   await db.close().catch(() => {});
   process.exit(0);

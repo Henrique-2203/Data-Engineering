@@ -8,6 +8,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip, createGzip } from 'node:zlib';
 import type { Router } from 'express';
+import { notify } from './notifications/hub.ts';
 import { config } from './config.ts';
 import type { Db } from './db.ts';
 import { HttpError, wrap } from './http.ts';
@@ -271,10 +272,13 @@ export async function runBackup(db: Db) {
         stats.rows,
       ]);
       console.log(`[backup] ok: ${id} (${(size / 1024 / 1024).toFixed(1)} MB, ${stats.rows} linhas, conferido)`);
+      await notify({ type: 'backup_ok', dedupeKey: `backup-ok:${id}`, entityType: 'backup', entityId: id });
       await pruneBackups(db);
     } catch (err) {
       console.error('[backup] falhou', err);
       await db.query('update backups set finished_at = now(), ok = false, error = $2 where id = $1', [id, String((err as Error).message).slice(0, 500)]);
+      // o texto do erro NÃO vai na notificação (genérico); o detalhe fica no Painel da equipe
+      await notify({ type: 'backup_failed', dedupeKey: `backup-failed:${id}`, entityType: 'backup', entityId: id });
       throw err;
     } finally {
       rmSync(tmp, { force: true });

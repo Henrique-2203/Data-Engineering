@@ -54,6 +54,11 @@ export interface NotificationPage {
   items: NotificationItem[];
   /** cursor para a próxima página (mais antigas); null = acabou */
   nextCursor: string | null;
+  /**
+   * cursor do item MAIS NOVO desta página. Guarde o maior que já viu: depois de uma reconexão, GET /notifications?after=<este cursor>
+   * devolve só o que chegou enquanto o cliente estava offline (o Socket.IO nunca é a única fonte da verdade).
+   */
+  newestCursor: string | null;
   unread: number;
 }
 

@@ -15,14 +15,18 @@ self.addEventListener('push', (event) => {
       // se o Resenha está aberto e visível nesta conversa, não precisa avisar
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       const visible = windows.some((w) => w.visibilityState === 'visible' && w.focused);
-      if (visible && data.kind !== 'test') return;
+      // Notification Engine: P0, P1 e P2 (crítico, urgente, pendência) NÃO são calados só porque há uma janela aberta
+      // (poderia ser outra aba/computador da mesma conta); o servidor já decide quando avisar
+      const urgent = data.kind === 'engine' && typeof data.priority === 'number' && data.priority <= 2;
+      if (visible && data.kind !== 'test' && !urgent) return;
       await self.registration.showNotification(data.title || 'Resenha', {
         body: data.body || '',
         icon: '/icon.svg',
         badge: '/icon.svg',
         tag: data.tag || data.channelId || 'resenha',
         renotify: true,
-        data: { channelId: data.channelId || null, guildId: data.guildId || null },
+        // nid: só um id (letras, números, _ e -); nunca uma URL vinda do payload
+        data: { channelId: data.channelId || null, guildId: data.guildId || null, nid: typeof data.nid === 'string' && /^[\w-]{1,64}$/.test(data.nid) ? data.nid : null },
       });
     })(),
   );
@@ -30,7 +34,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const { channelId } = event.notification.data || {};
+  const { channelId, nid } = event.notification.data || {};
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -38,9 +42,10 @@ self.addEventListener('notificationclick', (event) => {
       if (win) {
         await win.focus();
         if (channelId) win.postMessage({ type: 'resenha:open-channel', channelId });
+        else if (nid) win.postMessage({ type: 'resenha:open-notification', nid });
         return;
       }
-      await self.clients.openWindow(channelId ? `/app?canal=${encodeURIComponent(channelId)}` : '/app');
+      await self.clients.openWindow(channelId ? `/app?canal=${encodeURIComponent(channelId)}` : nid ? `/app?n=${encodeURIComponent(nid)}` : '/app');
     })(),
   );
 });

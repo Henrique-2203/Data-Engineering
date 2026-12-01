@@ -9,6 +9,7 @@ import { HttpError, parse, wrap } from './http.ts';
 import { limit } from './security.ts';
 import type { requireAuth } from './auth.ts';
 import { sendPush } from './push.ts';
+import { notify } from './notifications/hub.ts';
 import { isPlatformAdmin } from './reports.ts';
 import { USER_COLUMNS } from './auth.ts';
 import type { PublicUser } from '../../shared/types.ts';
@@ -214,6 +215,8 @@ export function registerApoioRoutes(r: Router, db: Db, rt: Realtime, auth: Retur
       if (!row) throw new HttpError(500, 'Tente de novo.');
       if (row.status === 'confirmed') return { status: 'confirmed' };
       await db.query(`update supporters set status = 'pending', claimed_at = now() where user_id = $1`, [uid]);
+      // só o aviso de PENDÊNCIA (sem valores); a confirmação continua sendo o fluxo manual de verificação da equipe
+      await notify({ type: 'apoio_pending', dedupeKey: `apoio-pending:${uid}:${Math.floor(Date.now() / 60_000)}`, entityType: 'supporter', entityId: uid });
       await notifyAdmins();
       return { status: 'pending' };
     }),

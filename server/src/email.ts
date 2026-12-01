@@ -1,5 +1,6 @@
 import { appendFileSync } from 'node:fs';
 import { config } from './config.ts';
+import { notifyEmailFailure } from './notifications/hub.ts';
 
 /**
  * E-mails de segurança (confirmar e-mail, código para trocar a senha, alertas de novo acesso).
@@ -132,6 +133,8 @@ async function attempt(m: Mail, text: string, html: string): Promise<'sent' | 'r
       const body = (await res.text().catch(() => '')).slice(0, 400);
       lastError = { at: new Date().toISOString(), status: res.status, detail: body, hint: explain(res.status, body) };
       console.warn(`[email] ${provider} recusou: ${res.status} ${body}`);
+      // chave/remetente recusados (401/403) é problema NOSSO de configuração (endereço inválido não conta): vale para o aviso de falha repetida
+      if (res.status === 401 || res.status === 403) void notifyEmailFailure();
       // problema do lado do provedor ou limite momentâneo: vale tentar de novo; o resto (endereço, chave, remetente) não adianta
       return res.status >= 500 || res.status === 429 ? 'retry' : 'refused';
     }
@@ -174,7 +177,10 @@ export async function sendEmail(m: Mail): Promise<boolean> {
   if (quick === 'sent') return true;
   if (quick === 'refused') return false;
   // lento ou sem resposta: continua em segundo plano
-  void background(first).catch(() => {});
+  // se esgotar as tentativas, conta UMA falha definitiva (uma falha isolada não vira notificação; 3 em 30 min viram um aviso)
+  void background(first)
+    .then((r) => (r === 'retry' ? notifyEmailFailure() : undefined))
+    .catch(() => {});
   return true;
 }
 

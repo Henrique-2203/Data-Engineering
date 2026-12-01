@@ -4,6 +4,7 @@ import { config } from './config.ts';
 import { storageUsage } from './access.ts';
 import { alertUser } from './account.ts';
 import { cloudflareConfigured } from './ice.ts';
+import { notify } from './notifications/hub.ts';
 import { bandwidthAlertGb, bandwidthFreeGb, bandwidthMonthMb, bandwidthPriceUsd } from './bandwidth.ts';
 
 /**
@@ -113,6 +114,8 @@ export function startCapacityAlerts(db: Db, rt: Realtime) {
     const fresh = over.filter((o) => sent.get(o.key) !== day);
     if (!fresh.length) return;
     fresh.forEach((o) => sent.set(o.key, day));
+    // aviso na central (uma vez por dia por limite, como o e-mail); sem os números, só o tipo de limite aparece dentro do painel
+    for (const o of fresh) await notify({ type: 'capacity_warning', dedupeKey: `capacity:${o.key}:${day}` });
     const admins = await db.query<{ id: string }>('select id from users where username = any($1)', [config.platformAdmins]);
     for (const a of admins) {
       await alertUser(

@@ -10,6 +10,7 @@ import { HttpError, parse, wrap } from './http.ts';
 import { canSee, loadChannel, memberAccess } from './access.ts';
 import { deleteFiles, guildFileIds } from './expressions.ts';
 import { limit } from './security.ts';
+import { notify } from './notifications/hub.ts';
 import { signFileLink } from './storage.ts';
 import type { requireAuth } from './auth.ts';
 
@@ -127,11 +128,15 @@ export function registerReportRoutes(r: Router, db: Db, rt: Realtime, auth: Retu
       // a mesma pessoa não abre duas denúncias iguais enquanto a primeira está aberta
       const [dup] = await db.query("select 1 from reports where reporter_id = $1 and target_type = $2 and target_id = $3 and status = 'open'", [me.id, body.type, body.id]);
       if (dup) throw new HttpError(409, 'Você já denunciou isso. A equipe vai analisar.');
+      const reportId = randomUUID();
       await db.query(
         `insert into reports (id, reporter_id, target_type, target_id, target_user_id, guild_id, reason, details, snapshot)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [randomUUID(), me.id, body.type, body.id, targetUserId, guildId, body.reason, body.details, JSON.stringify(snapshot)],
+        [reportId, me.id, body.type, body.id, targetUserId, guildId, body.reason, body.details, JSON.stringify(snapshot)],
       );
+      // texto SEMPRE genérico (o motivo e os detalhes só aparecem dentro do painel). Só os assuntos mais graves (menores e
+      // automutilação, os de PRIORITY 0 e 1 deste arquivo) sobem para P1; uma denúncia comum NÃO é grave automaticamente
+      await notify({ type: 'report_new', dedupeKey: `report-new:${reportId}`, entityType: 'report', entityId: reportId, priority: PRIORITY[body.reason] <= 1 ? 1 : 2 });
       await notifyAdmins();
       return { ok: true };
     }),

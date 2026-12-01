@@ -10,6 +10,7 @@ import { bump } from './stats.ts';
 import type { requireAuth } from './auth.ts';
 import { config } from './config.ts';
 import { emailEnabled, maskEmail, sendEmail } from './email.ts';
+import { notify } from './notifications/hub.ts';
 import { createSignupCode, normalizeCode } from './signupCodes.ts';
 
 /**
@@ -61,6 +62,7 @@ export function registerWaitlistRoutes(r: Router, db: Db, _rt: Realtime, auth: R
         [id, body.name, body.email, body.whatsapp || null, body.platforms, body.source ?? null],
       );
       bump('waitlist', body.source ?? 'nao_informado');
+      await notify({ type: 'waitlist_new', dedupeKey: `waitlist-new:${id}`, entityType: 'waitlist', entityId: id });
       const [{ position }] = await db.query<{ position: number }>('select count(*)::int as position from waitlist');
       const invited = await autoInvite(db, id, body.email);
       return { position, already: false, invited };

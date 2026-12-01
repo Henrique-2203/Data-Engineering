@@ -56,6 +56,8 @@ import { bump, registerStatsRoutes } from './stats.ts';
 import { checkSecondFactor, clearLimit, hits, limit, limited, registerSecurityRoutes } from './security.ts';
 import { POLL_SELECT, checkAutomod, checkSlowmode, pollSchema, registerCommunityRoutes } from './community.ts';
 import { registerPushRoutes, sendPush } from './push.ts';
+import { notificationRoutes } from './notifications/routes.ts';
+import { getEngine, notify } from './notifications/hub.ts';
 import { registerSupportRoutes } from './support.ts';
 import { registerApoioRoutes } from './apoio.ts';
 import { registerAndroidRoutes } from './android.ts';
@@ -288,6 +290,7 @@ export function createRoutes(db: Db, rt: Realtime) {
       }
       await claimSignupCode(db, signupCode, user.id);
       bump('signup');
+      await notify({ type: 'signup_new', dedupeKey: `signup-new:${user.id}`, entityType: 'user', entityId: user.id });
       const session = await issueSession(db, req, res, user.id);
       await recordLogin(db, req, user.id, 'register');
       return { ...session, user };
@@ -421,6 +424,7 @@ export function createRoutes(db: Db, rt: Realtime) {
       await claimSignupCode(db, p.signup_code, user.id);
       await db.query('delete from pending_signups where id = $1', [body.pendingId]);
       bump('signup');
+      await notify({ type: 'signup_new', dedupeKey: `signup-new:${user.id}`, entityType: 'user', entityId: user.id });
       const session = await issueSession(db, req, res, user.id);
       await recordLogin(db, req, user.id, 'register');
       await logEvent(db, user.id, 'email_verified', req, maskEmail(p.email));
@@ -813,6 +817,7 @@ export function createRoutes(db: Db, rt: Realtime) {
     if (guild) rt.emitUser(userId, 'official:joined', { guild, name: joined.name });
   });
   registerPushRoutes(r, db, auth);
+  r.use(notificationRoutes({ db, rt, auth, engine: getEngine }));
   registerSupportRoutes(r, db, rt, auth);
   registerApoioRoutes(r, db, rt, auth);
   registerAndroidRoutes(r);
