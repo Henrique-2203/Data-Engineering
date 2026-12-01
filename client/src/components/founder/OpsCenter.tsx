@@ -2,7 +2,9 @@ import { Bell, ChevronDown, ChevronRight, ChevronUp } from 'lucide-react';
 import { useState } from 'react';
 import { openModal } from '../../store/app';
 import type { OpsCard } from '../../store/founderOps';
-import { PRIORITY_META } from './meta';
+import { PRIORITY_META, relTime, useNow } from './meta';
+import { StateChip } from './OccurrenceList';
+import { OCCURRENCE_KINDS } from '../../../../shared/ops';
 
 const nf = new Intl.NumberFormat('pt-BR');
 const NAME = ['Críticos', 'Urgentes', 'Pendências'] as const;
@@ -14,8 +16,9 @@ type Go = (tab: 'alerts', filter?: { priority?: 0 | 1 | 2; unread?: boolean }) =
  * Tocar num cartão abre, logo abaixo, o detalhamento OPERACIONAL daquela prioridade (o que está em aberto e onde resolver) —
  * separado do histórico de notificações. Ler uma notificação nunca resolve uma pendência.
  */
-export function OpsCenter({ cards, loading, go }: { cards: OpsCard[]; loading: boolean[]; go: Go }) {
+export function OpsCenter({ cards, loading, go, onOpenOccurrence }: { cards: OpsCard[]; loading: boolean[]; go: Go; onOpenOccurrence?(id: string): void }) {
   const [open, setOpen] = useState<0 | 1 | 2 | null>(null);
+  const now = useNow();
   const sel = open === null ? null : cards[open];
   return (
     <div className="fc-opsc">
@@ -38,7 +41,7 @@ export function OpsCenter({ cards, loading, go }: { cards: OpsCard[]; loading: b
                 <i aria-hidden /> {NAME[i]}
               </span>
               <strong className="fc-ops-value">{isLoading ? <span className="fc-skel-num" /> : c.value === null ? '—' : nf.format(c.value)}</strong>
-              <span className="fc-ops-state">{isLoading ? 'consultando' : c.state}</span>
+              <span className="fc-ops-state">{isLoading ? 'consultando' : c.state === 'cobertura parcial' ? 'parcial' : c.state}</span>
               {open === i ? <ChevronUp size={14} className="fc-ops-chev" aria-hidden /> : <ChevronDown size={14} className="fc-ops-chev" aria-hidden />}
             </button>
           );
@@ -58,8 +61,8 @@ export function OpsCenter({ cards, loading, go }: { cards: OpsCard[]; loading: b
             <div>
               <h5>O que está em aberto</h5>
               {sel.value === null && <p className="fc-muted">{sel.note ?? 'Indisponível no momento.'}</p>}
-              {sel.value !== null && sel.rows.length === 0 && <p className="fc-muted">Nada em aberto nesta prioridade{sel.limited ? ', nas fontes que responderam' : ''}.</p>}
-              {sel.rows.length > 0 && (
+              {sel.value !== null && sel.rows.length === 0 && sel.occurrences.length === 0 && <p className="fc-muted">Nada em aberto nesta prioridade{sel.limited ? ', nas fontes que responderam' : ''}.</p>}
+              {sel.rows.length > 0 && sel.occurrences.length === 0 && (
                 <ul className="fc-ops-rows">
                   {sel.rows.map((r) => (
                     <li key={r.label}>
@@ -71,6 +74,27 @@ export function OpsCenter({ cards, loading, go }: { cards: OpsCard[]; loading: b
                     </li>
                   ))}
                 </ul>
+              )}
+              {sel.occurrences.length > 0 && onOpenOccurrence && (
+                <ul className="fc-ops-occ" aria-label="Ocorrências">
+                  {sel.occurrences.slice(0, 5).map((o) => (
+                    <li key={o.id}>
+                      <button className="fc-ops-link" onClick={() => onOpenOccurrence(o.id)}>
+                        <span>
+                          {OCCURRENCE_KINDS[o.kind].title} <small className="fc-muted">· {relTime(o.lastAt, now)}</small>
+                        </span>
+                        <StateChip o={o} />
+                        <ChevronRight size={16} aria-hidden />
+                      </button>
+                    </li>
+                  ))}
+                  {sel.occurrences.length > 5 && <li className="fc-muted fc-ops-note">e mais {sel.occurrences.length - 5}: veja em Alertas → Atenção.</li>}
+                </ul>
+              )}
+              {sel.coverage && (
+                <p className="fc-ops-note">
+                  Monitorado: {sel.coverage.monitored.length ? sel.coverage.monitored.join(', ') : 'nada'}. Sem monitoramento: {sel.coverage.missing.length ? sel.coverage.missing.join(', ') : 'nada'}.
+                </p>
               )}
               {sel.value !== null && sel.note && <p className="fc-ops-note">{sel.note}</p>}
               {sel.value === null && sel.priority !== 0 && <p className="fc-ops-note">Tente atualizar em instantes.</p>}

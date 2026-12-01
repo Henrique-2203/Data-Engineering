@@ -4,6 +4,7 @@ import type { NotificationItem, NotificationSocketEvent } from '../../../shared/
 import { ApiError } from '../lib/api';
 import { notificationsApi } from '../lib/notificationsApi';
 import { openModal, useApp } from './app';
+import { opsChangedSoon } from './founderOps';
 
 /**
  * Notificações administrativas no cliente. REGRAS (docs/NOTIFICATION-ENGINE.md §6.3):
@@ -250,6 +251,10 @@ export function bindNotificationSocket(s: Socket) {
       ingest([partial]);
     }
     syncSoon();
+  });
+  // a central de operações mudou (ação de outro aparelho, nova ocorrência, recuperação): recarrega só se o Founder Center estiver aberto
+  s.on('ops:changed', () => {
+    if (useApp.getState().isPlatformAdmin) opsChangedSoon();
   });
   s.on('notification:read', (ev: { ids?: string[] }) => {
     if (!useApp.getState().isPlatformAdmin) return;

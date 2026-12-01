@@ -1069,9 +1069,12 @@
   background: none;
   text-align: left;
 }
-.fc-ops-link span {
+.fc-ops-link > span:first-child {
   flex: 1;
   min-width: 0;
+}
+.fc-ops-link .fc-chipstate {
+  flex: none;
 }
 .fc-ops-link svg {
   color: var(--fc-text-2);
@@ -1268,7 +1271,8 @@
 }
 
 /* ---------- alertas: seções de severidade ---------- */
-.fc-attention {
+.fc-attention,
+.fc-sections {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1664,4 +1668,126 @@
   .fc-growth-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* =====================================================================================================
+   N3 — central de operações: ocorrências, estados, histórico e cobertura
+   ===================================================================================================== */
+.fc-chipstate {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  min-height: 20px;
+  border-radius: 999px;
+  border: 1px solid var(--fc-line);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--fc-text-2);
+  white-space: nowrap;
+}
+.fc-chipstate.st-pending {
+  border-color: var(--fc-text-2);
+}
+.fc-chipstate.st-acknowledged {
+  color: var(--p3);
+  border-color: var(--p3);
+}
+.fc-chipstate.st-investigating {
+  color: var(--fc-green);
+  border-color: var(--fc-green);
+}
+.fc-chipstate.st-resolved {
+  color: #06281a;
+  background: var(--fc-green);
+  border-color: var(--fc-green);
+}
+.fc-row.occ .fc-row-meta {
+  align-items: center;
+  gap: 2px 8px;
+  margin-top: 2px;
+}
+.fc-subbar {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--fc-surface-2);
+  border: 1px solid var(--fc-line);
+  align-self: flex-start;
+}
+.fc-subbar button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--fc-text-2);
+  font-weight: 700;
+}
+.fc-subbar button.on {
+  background: var(--fc-green);
+  color: #06281a;
+}
+.fc-unread-link {
+  align-self: flex-start;
+  text-align: left;
+}
+.fc-coverage {
+  border: 1px dashed var(--fc-line);
+  border-radius: 12px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.fc-coverage summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--fc-text-2);
+}
+.fc-coverage ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fc-coverage li p {
+  margin: 2px 0 0;
+  color: var(--fc-text-2);
+  font-size: 12px;
+}
+.fc-coverage li.detected b {
+  color: var(--p1);
+}
+.fc-coverage li.suspected b {
+  color: var(--p2);
+}
+.fc-coverage li.unavailable b {
+  color: var(--fc-text-2);
+}
+.fc-history {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--fc-line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+.fc-history p {
+  margin: 2px 0 0;
+  color: var(--fc-text-2);
+}
+.fc-ops-occ {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.fc-ops-occ .fc-ops-link small {
+  display: block;
 }

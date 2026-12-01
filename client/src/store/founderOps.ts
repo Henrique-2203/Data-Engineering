@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 import { api } from '../lib/api';
 import { notificationsApi } from '../lib/notificationsApi';
+import { opsApi } from '../lib/opsApi';
+import type { Occurrence, OpsOverview } from '../../../shared/ops';
+import { OCCURRENCE_KINDS, STATE_LABEL } from '../../../shared/ops';
 import { useApp } from './app';
 
 /**
@@ -50,15 +53,19 @@ interface OpsState {
   system: SourceState<SystemInfo>;
   stats: SourceState<Stats>;
   unread: SourceState<UnreadByPriority>;
+  /** ocorrências ativas (central de operações, N3); só existe com o motor ligado */
+  occ: SourceState<OpsOverview>;
+  /** ocorrências resolvidas recentes (carregadas sob demanda) */
+  occResolved: SourceState<OpsOverview>;
 }
 
 const L = { state: 'loading' } as const;
-const FRESH = (): Omit<OpsState, 'gen'> => ({ loading: false, reports: L, support: L, apoio: L, capacity: L, system: L, stats: L, unread: L });
+const FRESH = (): Omit<OpsState, 'gen'> => ({ loading: false, reports: L, support: L, apoio: L, capacity: L, system: L, stats: L, unread: L, occ: L, occResolved: L });
 export const useOps = create<OpsState>(() => ({ gen: 0, ...FRESH() }));
 const set = useOps.setState;
 const get = useOps.getState;
 
-type Key = 'reports' | 'support' | 'apoio' | 'capacity' | 'system' | 'stats' | 'unread';
+type Key = 'reports' | 'support' | 'apoio' | 'capacity' | 'system' | 'stats' | 'unread' | 'occ' | 'occResolved';
 async function run<K extends Key>(gen: number, key: K, fn: () => Promise<OpsState[K] extends SourceState<infer T> ? T : never>) {
   try {
     const data = await fn();
@@ -75,7 +82,7 @@ const GRAVE = new Set(['minors', 'selfharm']);
 let inflight: Promise<void> | null = null;
 
 /** Consulta tudo (uma execução por vez). Chamado ao abrir, pelo botão "Atualizar" e depois de uma recuperação de notificações. */
-export function loadOps(opts: { engine: boolean } = { engine: false }): Promise<void> {
+export function loadOps(opts: { engine: boolean; fresh?: boolean } = { engine: false }): Promise<void> {
   if (inflight) return inflight;
   if (!useApp.getState().isPlatformAdmin) return Promise.resolve();
   const gen = get().gen;
@@ -99,12 +106,38 @@ export function loadOps(opts: { engine: boolean } = { engine: false }): Promise<
             return { p0, p1, p2 };
           })
         : Promise.resolve(),
+      opts.engine ? run(gen, 'occ', () => opsApi.overview('open', opts.fresh)) : Promise.resolve(),
     ]);
   })().finally(() => {
     inflight = null;
     if (gen === get().gen) set({ loading: false });
   });
   return inflight;
+}
+
+/** Ocorrências resolvidas recentes (aba "Resolvidas"), sob demanda. */
+export function loadResolved() {
+  const gen = get().gen;
+  return run(gen, 'occResolved', () => opsApi.overview('resolved'));
+}
+/** Só ocorrências em aberto (leve): depois de uma ação ou de um aviso `ops:changed`. */
+export function loadOccurrences() {
+  const gen = get().gen;
+  return run(gen, 'occ', () => opsApi.overview('open'));
+}
+
+/** O Founder Center está aberto? (um aviso `ops:changed` só recarrega se estiver; ao abrir, tudo é carregado de qualquer jeito) */
+let founderOpen = false;
+export const setFounderOpen = (v: boolean) => void (founderOpen = v);
+let opsTimer: ReturnType<typeof setTimeout> | undefined;
+export function opsChangedSoon() {
+  if (!founderOpen) return;
+  clearTimeout(opsTimer);
+  opsTimer = setTimeout(() => {
+    void loadOccurrences();
+    void loadResolved().catch(() => {});
+    void loadOps({ engine: true });
+  }, 500);
 }
 
 export function resetOps() {
@@ -156,15 +189,19 @@ export interface OpsCard {
   /** alguma fonte usada é um dado ANTIGO (a atualização falhou) */
   stale: boolean;
   /** texto curto do estado (cabe no cartão compacto) */
-  state: 'consultando' | 'em aberto' | 'indisponível' | 'parcial' | 'desatualizado';
+  state: 'consultando' | 'em aberto' | 'indisponível' | 'parcial' | 'desatualizado' | 'cobertura parcial';
   /** explicação (só no painel expandido) */
   note?: string;
   rows: OpsBreakdown[];
   /** notificações NÃO LIDAS desta prioridade (outra coisa: ler não resolve); exato, vem do servidor */
   unreadNotifications: number | null;
+  /** ocorrências desta prioridade (central de operações); vazio no modo das entidades (motor desligado) */
+  occurrences: Occurrence[];
+  /** só no P0: o que é monitorado e o que NÃO é */
+  coverage?: { monitored: string[]; missing: string[] };
 }
 
-export type OpsSources = Pick<OpsState, 'reports' | 'support' | 'apoio' | 'capacity' | 'system' | 'unread'>;
+export type OpsSources = Pick<OpsState, 'reports' | 'support' | 'apoio' | 'capacity' | 'system' | 'unread'> & Partial<Pick<OpsState, 'occ'>>;
 
 /** Backup mais recente terminou com falha? (o estado real, não a notificação) */
 export const backupFailing = (sys: SystemInfo | undefined) => (sys?.backups?.length ? sys.backups.find((b) => b.ok !== null)?.ok === false : false);
@@ -175,7 +212,46 @@ export const emailFailing = (sys: SystemInfo | undefined) => {
   return !e.lastOkAt || Date.parse(e.lastError.at) > Date.parse(e.lastOkAt);
 };
 
+/** Cartões a partir das OCORRÊNCIAS ativas (motor ligado): estado real do servidor, com cobertura honesta de P0. */
+function cardsFromOccurrences(ov: OpsOverview, stale: boolean, un: SourceView<UnreadByPriority>): OpsCard[] {
+  const unread = (p: 'p0' | 'p1' | 'p2') => (un.status === 'fresh' && un.data ? un.data[p] : null);
+  const mon = ov.coverage.filter((d) => d.critical && d.state !== 'unavailable').map((d) => d.label);
+  const miss = ov.coverage.filter((d) => d.critical && d.state === 'unavailable').map((d) => d.label);
+  const by = (p: 0 | 1 | 2) => ov.items.filter((o) => o.priority === p);
+  const rowsOf = (items: Occurrence[]) => {
+    const g = new Map<string, OpsBreakdown>();
+    for (const o of items) {
+      const k = OCCURRENCE_KINDS[o.kind];
+      const cur = g.get(o.kind) ?? { label: k.rowLabel, n: 0, tab: k.tab };
+      cur.n += 1;
+      g.set(o.kind, cur);
+    }
+    return [...g.values()];
+  };
+  const mk = (p: 0 | 1 | 2): OpsCard => {
+    const items = by(p);
+    const n = ov.counts.open[p];
+    // P0 = 0 com monitoramento INCOMPLETO nunca é mostrado como zero: "—" com a explicação da cobertura
+    const partial = p === 0 && n === 0 && !ov.criticalCoverageComplete;
+    return {
+      priority: p,
+      value: partial ? null : n,
+      limited: partial || stale,
+      stale,
+      state: stale ? 'desatualizado' : partial ? 'cobertura parcial' : 'em aberto',
+      note: stale ? 'A última atualização falhou: o número vem de uma consulta anterior e pode ter mudado.' : partial ? 'Nenhum incidente crítico foi detectado pelos monitores ativos, mas nem tudo é monitorado: isso não prova que não há problema.' : undefined,
+      rows: rowsOf(items),
+      unreadNotifications: unread(p === 0 ? 'p0' : p === 1 ? 'p1' : 'p2'),
+      occurrences: items,
+      ...(p === 0 ? { coverage: { monitored: mon, missing: miss } } : {}),
+    };
+  };
+  return [mk(0), mk(1), mk(2)];
+}
+
 export function buildCards(s: OpsSources): OpsCard[] {
+  const occ = s.occ ? view(s.occ) : null;
+  if (occ?.data && (occ.status === 'fresh' || occ.status === 'stale')) return cardsFromOccurrences(occ.data, occ.status === 'stale', view(s.unread));
   const rep = view(s.reports);
   const sup = view(s.support);
   const apo = view(s.apoio);
@@ -202,6 +278,7 @@ export function buildCards(s: OpsSources): OpsCard[] {
     note: 'Monitoramento automático ainda indisponível: não dá para afirmar que não há nenhum incidente crítico.',
     rows: [],
     unreadNotifications: unread('p0'),
+    occurrences: [],
   };
 
   // P1 operacional: denúncia grave aberta, backup mais recente com falha, e-mail falhando
@@ -232,6 +309,7 @@ export function buildCards(s: OpsSources): OpsCard[] {
     note: noteOf(...uv),
     rows: urgentRows,
     unreadNotifications: unread('p1'),
+    occurrences: [],
   };
 
   // P2 operacional: denúncias comuns, chamados aguardando a equipe, apoios para conferir, limites do plano (sem contar a mesma coisa duas vezes)
@@ -270,6 +348,7 @@ export function buildCards(s: OpsSources): OpsCard[] {
     note: noteOf(...pv),
     rows: pendRows,
     unreadNotifications: unread('p2'),
+    occurrences: [],
   };
   return [critical, urgent, pending];
 }
@@ -279,6 +358,13 @@ export function buildCards(s: OpsSources): OpsCard[] {
  * carregando ou indisponível nunca sustentam a mensagem, mesmo com cache recente.
  */
 export function allClear(s: OpsSources): boolean {
+  const occ = s.occ ? view(s.occ) : null;
+  if (occ?.status === 'stale') return false; // a última atualização das ocorrências falhou: não sustenta "Tudo em dia"
+  if (occ?.status === 'fresh' && occ.data) {
+    // com ocorrências: nada aberto em P0–P2 e as fontes de ENTIDADE (denúncias, chamados, apoios) com consulta atual
+    const ent = occ.data.coverage.filter((d) => ['reports', 'support', 'apoio'].includes(d.id));
+    return ent.every((d) => d.state !== 'unavailable') && occ.data.counts.open[0] + occ.data.counts.open[1] + occ.data.counts.open[2] === 0;
+  }
   const need = [view(s.reports), view(s.system), view(s.support), view(s.apoio), view(s.capacity)];
   if (!need.every((v) => v.status === 'fresh')) return false;
   const [, urgent, pending] = buildCards(s);
@@ -334,8 +420,19 @@ export interface Highlight {
   tab?: string;
   /** notificação a abrir (aviso recebido) */
   notificationId?: string;
+  /** ocorrência a abrir (problema ativo detectado) */
+  occurrenceId?: string;
 }
 export function buildHighlight(s: OpsSources, unreadP0?: { id: string; title: string; body: string }): Highlight | null {
+  // 0) com a central de operações: o problema ATIVO mais grave (P0, depois P1) vindo de um detector com consulta atual
+  const occ = s.occ ? view(s.occ) : null;
+  if (occ?.status === 'fresh' && occ.data) {
+    const top = occ.data.items.find((o) => o.priority <= 1);
+    if (top) {
+      const k = OCCURRENCE_KINDS[top.kind];
+      return { kind: 'active', priority: top.priority as 0 | 1, title: k.title, text: `${k.impact} Estado: ${STATE_LABEL[top.state].toLowerCase()}.`, occurrenceId: top.id, tab: k.tab };
+    }
+  }
   // 1) aviso crítico (P0) não lido: não existe entidade para confirmar → "aviso recebido", nunca "incidente ativo"
   if (unreadP0) return { kind: 'received', priority: 0, title: unreadP0.title, text: `${unreadP0.body} É um aviso recebido: ainda não dá para confirmar que o problema continua aberto.`, notificationId: unreadP0.id };
   // 2) P1 real e ABERTO agora (entidades com consulta atual)

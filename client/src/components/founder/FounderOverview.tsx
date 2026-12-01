@@ -13,6 +13,15 @@ const greeting = (d: Date) => (d.getHours() < 12 ? 'Bom dia!' : d.getHours() < 1
 
 type Go = (tab: 'alerts' | 'activity', filter?: { priority?: 0 | 1 | 2; unread?: boolean }) => void;
 
+/** Texto de "Tudo em dia": diz o que foi monitorado e o que não é (sem prometer o que não é vigiado). */
+function allClearText(ops: ReturnType<typeof useOps.getState>) {
+  const cov = view(ops.occ).data?.coverage;
+  if (!cov) return 'Nenhuma pendência operacional encontrada nas fontes consultadas (denúncias, suporte, apoios, limites do plano, backups e e-mail).';
+  const on = cov.filter((d) => d.state !== 'unavailable').map((d) => d.label.toLowerCase());
+  const off = cov.filter((d) => d.state === 'unavailable' && d.id !== 'server').map((d) => d.label.toLowerCase());
+  return `Nenhuma pendência operacional encontrada nos monitores ativos (${on.join(', ')}).${off.length ? ` Sem monitoramento: ${off.join(', ')}.` : ''}`;
+}
+
 function Spark({ values, note }: { values: number[]; note?: string }) {
   const max = Math.max(1, ...values);
   const w = 100;
@@ -26,7 +35,7 @@ function Spark({ values, note }: { values: number[]; note?: string }) {
   );
 }
 
-export function FounderOverview({ go, onOpen }: { go: Go; onOpen(id: string): void }) {
+export function FounderOverview({ go, onOpen, onOpenOccurrence }: { go: Go; onOpen(id: string): void; onOpenOccurrence(id: string): void }) {
   const me = useApp((s) => s.me);
   const connected = useApp((s) => s.connected);
   const engine = useNotifications((s) => s.engine);
@@ -64,7 +73,7 @@ export function FounderOverview({ go, onOpen }: { go: Go; onOpen(id: string): vo
   const cardLoading = [false, isLoading('reports', 'system'), isLoading('reports', 'support', 'apoio', 'capacity')];
   const clear = allClear(ops);
   const failed = (['reports', 'support', 'apoio', 'capacity', 'system', 'stats'] as const).filter((k) => ops[k].state === 'error');
-  const refresh = () => void loadOps({ engine: engine === 'ready' });
+  const refresh = () => void loadOps({ engine: engine === 'ready', fresh: true });
 
   return (
     <div className="fc-home">
@@ -100,7 +109,7 @@ export function FounderOverview({ go, onOpen }: { go: Go; onOpen(id: string): vo
             <h3>{highlight.title}</h3>
             <p>{highlight.text}</p>
           </div>
-          <button className="fc-btn primary" onClick={() => (highlight.notificationId ? onOpen(highlight.notificationId) : openModal({ kind: 'adminReports', tab: highlight.tab }))}>
+          <button className="fc-btn primary" onClick={() => (highlight.occurrenceId ? onOpenOccurrence(highlight.occurrenceId) : highlight.notificationId ? onOpen(highlight.notificationId) : openModal({ kind: 'adminReports', tab: highlight.tab }))}>
             {highlight.kind === 'active' ? 'Analisar' : 'Ver aviso'} <ArrowRight size={16} />
           </button>
         </section>
@@ -112,10 +121,10 @@ export function FounderOverview({ go, onOpen }: { go: Go; onOpen(id: string): vo
           <h3 id="fc-ops-h">Central de operações</h3>
           <span className="fc-muted">pendências reais</span>
         </div>
-        <OpsCenter cards={cards} loading={cardLoading} go={(t, f) => go(t, f)} />
+        <OpsCenter cards={cards} loading={cardLoading} go={(t, f) => go(t, f)} onOpenOccurrence={onOpenOccurrence} />
         {clear && (
           <StateBox tone="ok" icon={<CheckCircle2 size={20} />} title="Tudo em dia">
-            Nenhuma pendência operacional encontrada nas fontes consultadas (denúncias, suporte, apoios, limites do plano, backups e e-mail).
+            {allClearText(ops)}
           </StateBox>
         )}
       </section>

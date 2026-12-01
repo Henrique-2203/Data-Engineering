@@ -9,6 +9,8 @@ import { FounderAlerts } from './FounderAlerts';
 import { FounderOverview } from './FounderOverview';
 import { FounderPreferences } from './FounderPreferences';
 import { NotificationDetail } from './NotificationDetail';
+import { OccurrenceDetail } from './OccurrenceDetail';
+import { setFounderOpen } from '../../store/founderOps';
 import { NotificationBell } from './NotificationBell';
 import { relTime, StateBox, useNow } from './meta';
 
@@ -55,6 +57,9 @@ export function FounderCenter({ tab: initialTab, notificationId, filter }: { tab
   const unread = useNotifications((s) => s.unreadAdmin);
   const [tab, setTab] = useState<Tab>(initialTab ?? (notificationId ? 'alerts' : 'home'));
   const [selected, setSelected] = useState<string | null>(notificationId ?? null);
+  const [selectedOcc, setSelectedOcc] = useState<string | null>(null);
+  // ocorrência e notificação nunca ficam abertas juntas (um painel de detalhes só)
+  const hasDetail = !!selected || !!selectedOcc;
   const [alertsKey, setAlertsKey] = useState(0);
   const [alertsFilter, setAlertsFilter] = useState(filter);
   const scroller = useRef<HTMLDivElement>(null);
@@ -69,17 +74,23 @@ export function FounderCenter({ tab: initialTab, notificationId, filter }: { tab
   }, [tab, alertsKey]);
 
   useEffect(() => {
+    setFounderOpen(true);
+    return () => setFounderOpen(false);
+  }, []);
+  useEffect(() => {
     if (admin && (engine === 'unknown' || engine === 'error')) void initNotifications();
   }, [admin, engine]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || document.querySelector('.ask-backdrop')) return;
-      if (selected) setSelected(null);
-      else closeModal();
+      if (selected || selectedOcc) {
+        setSelected(null);
+        setSelectedOcc(null);
+      } else closeModal();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selected]);
+  }, [selected, selectedOcc]);
 
   // a autorização real é do servidor; aqui só evita mostrar a tela a quem não é da equipe
   if (!admin)
@@ -98,18 +109,26 @@ export function FounderCenter({ tab: initialTab, notificationId, filter }: { tab
       setAlertsKey((k) => k + 1);
     }
     setSelected(null);
+    setSelectedOcc(null);
     setTab(t);
   };
-  const open = (id: string) => setSelected(id);
+  const open = (id: string) => {
+    setSelectedOcc(null);
+    setSelected(id);
+  };
+  const openOcc = (id: string) => {
+    setSelected(null);
+    setSelectedOcc(id);
+  };
 
   let page: ReactNode;
-  if (tab === 'home') page = <FounderOverview go={(t, f) => go(t, f)} onOpen={open} />;
-  else if (tab === 'alerts') page = <FounderAlerts key={alertsKey} initial={alertsFilter} selectedId={selected} onOpen={open} />;
+  if (tab === 'home') page = <FounderOverview go={(t, f) => go(t, f)} onOpen={open} onOpenOccurrence={openOcc} />;
+  else if (tab === 'alerts') page = <FounderAlerts key={alertsKey} initial={alertsFilter} selectedId={selected} selectedOccId={selectedOcc} onOpen={open} onOpenOccurrence={openOcc} />;
   else if (tab === 'activity') page = <FounderActivity selectedId={selected} onOpen={open} />;
   else page = <FounderPreferences />;
 
   return (
-    <div className={`fc${selected || tab === 'alerts' || tab === 'activity' ? ' with-detail' : ''}`} role="dialog" aria-modal="true" aria-label="Founder Center" tabIndex={-1} ref={root}>
+    <div className={`fc${hasDetail || tab === 'alerts' || tab === 'activity' ? ' with-detail' : ''}`} role="dialog" aria-modal="true" aria-label="Founder Center" tabIndex={-1} ref={root}>
       <aside className="fc-side" aria-label="Founder Center">
         <div className="fc-brand">
           <img src="/icon.svg" alt="" width={32} height={32} />
@@ -153,7 +172,7 @@ export function FounderCenter({ tab: initialTab, notificationId, filter }: { tab
           </div>
         </header>
         <div className="fc-scroll" ref={scroller}>
-          <main className={`fc-content${selected ? ' has-detail' : ''}`}>
+          <main className={`fc-content${hasDetail ? ' has-detail' : ''}`}>
             <SyncBanner />
             {page}
             <button className="fc-btn fc-fullpanel-m" onClick={() => openModal({ kind: 'adminReports' })}>
@@ -163,15 +182,15 @@ export function FounderCenter({ tab: initialTab, notificationId, filter }: { tab
         </div>
       </div>
 
-      {!selected && (tab === 'alerts' || tab === 'activity') && (
+      {!hasDetail && (tab === 'alerts' || tab === 'activity') && (
         <aside className="fc-detail-empty" aria-label="Detalhes">
           <p>Selecione um item da lista para ver os detalhes aqui.</p>
         </aside>
       )}
-      {selected && (
+      {hasDetail && (
         <>
-          <div className="fc-detail-backdrop" onClick={() => setSelected(null)} />
-          <NotificationDetail key={selected} id={selected} onClose={() => setSelected(null)} />
+          <div className="fc-detail-backdrop" onClick={() => { setSelected(null); setSelectedOcc(null); }} />
+          {selectedOcc ? <OccurrenceDetail key={selectedOcc} id={selectedOcc} onClose={() => setSelectedOcc(null)} /> : <NotificationDetail key={selected!} id={selected!} onClose={() => setSelected(null)} />}
         </>
       )}
 
