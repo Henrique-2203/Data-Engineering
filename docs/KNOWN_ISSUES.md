@@ -44,6 +44,13 @@ Formato: **sintoma → o que se sabe → o que foi tentado → o que falta**. At
 ## Pendências abertas
 Ver `docs/ROADMAP.md` (P0 e P1) e `docs/HANDOFF.md` ("Aguardando o dono").
 
+## Founder Center (N2)
+- Críticos (P0) aparece como **indisponível**: não há detecção automática de incidentes críticos (N3). Só o laboratório gera P0 (evento de teste).
+- Sem estado operacional por alerta (reconhecer/resolver) nem histórico de investigação (N3); o detalhe só leva à seção real do painel.
+- "Resumo" nas preferências ainda não gera nenhum relatório (Resenha Daily, N6).
+- Permissão revogada no meio do uso é detectada na próxima sincronização (o servidor já nega tudo na hora).
+- Interface testada só em viewport emulado (Chromium); **não** em celular Android/iOS real nem WebView.
+
 ## Notification Engine (N1)
 - Push por **conta**, não por aparelho (`push_subscriptions` não identifica o dispositivo): a presença é por pessoa; P0–P2 nunca são calados por ela, P3 sim. Evolução em N4.
 - A preferência "resumo" ainda não gera o resumo (N6). Eventos sem origem confiável ficaram pendentes (incidentes de segurança P0, saúde das transmissões como alerta ativo).

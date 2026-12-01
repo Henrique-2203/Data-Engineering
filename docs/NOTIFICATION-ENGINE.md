@@ -173,3 +173,12 @@ N2 Founder Center responsivo · N3 central de operações e ciclo de vida dos in
 ## 13. Estimativa de impacto
 - **Armazenamento:** por evento com 3 administradores ≈ 5 KB (1 evento, 3 notificações, 6 linhas de fila, ~12 de histórico). A 50 eventos/dia ≈ 250 KB/dia; com retenção de 14–90 dias (fila/histórico 14) o estado estável fica em poucos MB (< 20 MB mesmo com 200 eventos/dia). O limite do plano é 450 MB.
 - **Processamento:** orientado a eventos: **ocioso = 0 consultas** além da rede de segurança de 30 min e da limpeza horária. Por evento: 1 instrução de criação e ~1 lote de entrega.
+
+## 14. Contrato consumido pelo Founder Center (N2)
+Extensões **mínimas** do servidor feitas na N2 (o resto da API é a da N1.1):
+- `GET /notifications/status` → `{ enabled: true, staff: boolean }` quando o motor está ligado (`{ enabled: false }` desligado). `staff` = a conta é da equipe **agora**; serve só para a interface mostrar "permissão revogada" (a autorização real continua em cada rota).
+- `GET /notifications?category=a,b` aceita **várias categorias** separadas por vírgula (até 10; cada uma `^[a-z_]{1,24}$`), filtrando no servidor junto da paginação. `priority` continua sendo um valor (0–4).
+- Rotas de **teste** (`NOTIFICATION_TEST_OUTBOX=1`, fora de produção, só equipe): `POST /notifications/test-event` aceita `{ priority?: 0–4, count?: 1–200 }` (o tipo `test_event` ganhou `priorityRange [0,4]`; **só serve ao laboratório**: nenhum produtor real emite P0).
+- O cliente (`client/src/store/notifications.ts`) segue a §6.3 à risca: recuperação por `after` até `hasMore=false`, `resumeCursor` adotado só na última página (e só a 1ª página da carga inicial guarda os cursores), dedupe por `id`, leitura que **nunca desfaz**, `read-changes`, `unread` de eventos/páginas ignorado (o sino usa `GET /unread-count` → `byScope.admin`), respostas atrasadas descartadas por **geração** (troca de conta/logout/revogação apaga tudo da memória; nada é gravado em disco). Sem polling: sincroniza ao abrir, ao (re)conectar, ao voltar para a aba depois de 1 min e (debounce de 350 ms) quando chega `notification:new`.
+- A contagem "não lidas" **não** é incidente em aberto: os cartões da central de operações usam o estado real de chamados, denúncias, apoios, backup e e-mail (ver `FOUNDER-CENTER-DESIGN.md` §8.2).
+

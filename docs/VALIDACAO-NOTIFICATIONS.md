@@ -77,3 +77,27 @@ O endpoint de teste e a caixa **não existem** com `NODE_ENV=production` (como n
 | N6 | Resenha Daily (resumo diário, horário configurável, sem IA paga) | N1, preferências `digest` |
 | N7 | Validação em aparelhos reais e publicação controlada | N2–N6 |
 **Decisão arquitetural pendente (fora do escopo):** adotar Firebase Cloud Messaging (afeta Android, política de privacidade e chaves) ou manter só Web Push.
+
+## 7. Founder Center (N2): laboratório local e testes
+### 7.1 Laboratório local exclusivo de notificações (Windows, PowerShell)
+Não usa produção, Neon, Render nem credenciais: banco temporário embutido (PGlite), caixa de TESTE (nada é enviado de verdade) e dados **sintéticos** criados pelas rotas reais. Pré-requisito: Node 22.
+```
+cd <pasta do projeto>
+git fetch origin claude/notification-engine
+git checkout claude/notification-engine
+npm ci
+npm run build
+npm run lab:notifications
+```
+O terminal mostra o endereço (padrão `http://localhost:3300/app`) e as contas do laboratório: **`equipe`** ou **`fundador`** (equipe) e `ana`, `bia`, `caio`, `dani` (usuários comuns; **não** veem o Founder Center); senha impressa no terminal (só vale no laboratório). `Ctrl+C` encerra e o banco temporário some. Para começar sem dados: `$env:LAB_SEED="none"; npm run lab:notifications`; outra porta: `$env:LAB_PORT="3400"`.
+
+**No computador:** entre como `equipe`, clique no botão do medidor (**Founder Center**) no rodapé do menu lateral (ao lado do escudo de denúncias). Com o motor ligado (o laboratório liga) aparece também o **sino** no cabeçalho.
+**No celular (mesma rede Wi-Fi):** descubra o IP do computador (`ipconfig` → "Endereço IPv4"), permita o Node no **Firewall do Windows (rede privada)** quando perguntar e abra `http://<IP>:3300/app` no navegador do celular. Pelo celular o sino do cabeçalho abre o Founder Center. Atenção: fora de `localhost` o navegador não registra Web Push/service worker sem HTTPS — o laboratório valida a **interface**, não o push. Alternativa sem celular: DevTools (F12) → modo dispositivo → 390×844.
+Para gerar mais avisos no laboratório (conta `equipe` logada, console do navegador): `fetch('/api/notifications/test-event',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({priority:0,count:5})})` (gera para a **própria** conta; P0 é só de teste).
+
+### 7.2 Testes automatizados da N2
+- `node --import tsx e2e/founder-store.mts` (camada de dados, API real em processo): 120 offline em páginas, chegadas durante a recuperação, reconexões repetidas, eventos duplicados/fora de ordem/parciais, leitura em outro aparelho, resposta atrasada que não desfaz leitura, troca de conta (nada sobra e respostas antigas são descartadas), revogação, motor desligado, e a **semântica dos indicadores** (P0 indisponível, não lidas ≠ pendências, pessoas únicas, apoio só confirmado, indisponível ≠ zero).
+- `node e2e/founder-center.mjs` (navegador, `npm run build` antes): motor desligado, usuário comum, ordem do Início, contadores reais, filtros e paginação **no servidor** (120+), detalhe e destinos, preferências (sucesso e falha), reconexão offline com 120, leitura em outro aparelho, deep link (outra conta, inexistente, inválido, sessão expirada), larguras 320/360/390/430/768 e 1280/1366/1920 sem rolagem horizontal, alvos de toque. Gera as screenshots em `e2e/screenshots/founder/` (ignorada pelo git, **nunca** servida pelo app).
+- Ambos fazem parte de `npm run test:notifications` (e portanto de `test:security`); só `founder-store` roda no CI (o de navegador exige o build e o Chromium).
+**Não validado:** celular Android/iOS real, teclado virtual real, WebView Android, app fechado/bloqueado, Windows encerrado, Neon real.
+
