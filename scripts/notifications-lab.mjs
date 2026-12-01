@@ -7,6 +7,7 @@
 // Variáveis opcionais: LAB_PORT (padrão 3300) e LAB_SEED=none para começar vazio. O servidor escuta em todas as interfaces: no
 // celular da MESMA rede Wi-Fi abra http://<IP do computador>:3300/app (só para teste; não exponha à internet).
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -24,6 +25,8 @@ export async function startLab({ port = 3300, seed = 'full', engine = true, env 
       DATA_DIR: dataDir,
       PLATFORM_ADMINS: 'equipe,fundador',
       PUSH_TEST_OUTBOX: '1',
+      // chave de backup descartável (só vale neste laboratório) para o backup real rodar e gerar o aviso de backup
+      BACKUP_KEY: randomBytes(16).toString('hex'),
       NOTIFICATION_TEST_OUTBOX: '1',
       NOTIFICATION_TICK_MS: '1000',
       ...(engine ? { NOTIFICATION_ENGINE_ENABLED: '1' } : {}),
@@ -62,6 +65,7 @@ export async function seedLab(lab, seed = 'full') {
   const equipe = await reg('equipe', 'Fundadora');
   await reg('fundador', 'Fundador');
   if (seed === 'empty') return;
+  if (seed === 'visual') return seedVisual(lab, equipe);
   const ana = await reg('ana', 'Ana');
   const bia = await reg('bia', 'Bia');
   const caio = await reg('caio', 'Caio');
@@ -100,4 +104,33 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
   lab.server.on('exit', () => process.exit(1));
+}
+
+/**
+ * Cenário representativo para AVALIAÇÃO VISUAL (sem avisos de teste repetidos): cadastros, suporte, denúncias de motivos diferentes,
+ * lista de espera, apoio pendente e confirmado, backup real. Tudo pelos produtores reais do laboratório.
+ */
+export async function seedVisual(lab, equipe) {
+  const { api, reg } = lab;
+  const names = ['ana', 'bia', 'caio', 'dani', 'edu', 'fabi', 'gabi', 'hugo'];
+  const u = {};
+  for (const n of names) u[n] = await reg(n, n[0].toUpperCase() + n.slice(1));
+  const { guild } = await api('/guilds', { name: 'Galera do laboratório' }, u.ana.token);
+  for (const n of names.slice(1)) await api(`/invites/${guild.inviteCode}/join`, {}, u[n].token);
+  await api('/support', { category: 'bug', subject: 'A call corta o áudio', message: 'Texto de exemplo do laboratório.' }, u.ana.token);
+  await api('/support', { category: 'account', subject: 'Não consigo trocar a foto', message: 'Texto de exemplo do laboratório.' }, u.bia.token);
+  await api('/support', { category: 'idea', subject: 'Sugestão de tema', message: 'Texto de exemplo do laboratório.' }, u.edu.token);
+  await api('/reports', { type: 'user', id: u.ana.user.id, reason: 'selfharm', details: 'exemplo' }, u.caio.token);
+  await api('/reports', { type: 'user', id: u.bia.user.id, reason: 'harassment', details: 'exemplo' }, u.dani.token);
+  await api('/reports', { type: 'user', id: u.fabi.user.id, reason: 'spam', details: 'exemplo' }, u.gabi.token);
+  for (const [i, nome] of ['Pessoa Um', 'Pessoa Dois', 'Pessoa Três'].entries()) await api('/waitlist', { name: nome, email: `exemplo-lab-${i}@example.com`, platforms: ['android'], consent: true, source: 'instagram' });
+  const s = (await api('/admin/apoio', null, equipe.token)).settings;
+  if (s) {
+    await api('/admin/apoio', { ...s, enabled: true, pixKey: 'lab@example.com', name: 'Resenha Lab', city: 'Sao Paulo' }, equipe.token, 'PUT');
+    await api('/apoio/claim', {}, u.dani.token);
+    await api('/apoio/claim', {}, u.hugo.token);
+    await api(`/admin/apoio/${u.hugo.user.id}/confirm`, { amountCents: null }, equipe.token);
+  }
+  await api('/admin/backups/run', {}, equipe.token);
+  await sleep(500);
 }

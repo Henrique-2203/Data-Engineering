@@ -109,7 +109,10 @@ eq(multi.body.items.length, 12, 'categorias separadas por vírgula: signups(6) +
 eq([...new Set(multi.body.items.map((i: any) => i.category))].sort(), ['signups', 'support'], '...e só essas');
 eq((await call('equipe', 'GET', '/notifications?category=signups,support&limit=5')).body.hasMore, true, 'multi-categoria pagina normalmente');
 eq((await call('equipe', 'GET', "/notifications?category=;drop table x")).status, 400, 'categoria inválida: 400 (nunca vai ao SQL)');
-eq((await call('equipe', 'GET', '/notifications/unread-count')).body, { unread: 31, byScope: { admin: 30, personal: 1 } }, 'contador de não lidas por escopo');
+const uc = (await call('equipe', 'GET', '/notifications/unread-count')).body;
+eq([uc.unread, uc.byScope], [31, { admin: 30, personal: 1 }], 'contador de não lidas por escopo');
+eq([uc.byPriority.admin.reduce((a: number, b: number) => a + b, 0), uc.byPriority.personal.reduce((a: number, b: number) => a + b, 0)], [30, 1], 'N2.1: contagem EXATA por prioridade fecha com o total de cada escopo');
+eq(uc.byPriority.admin[1], (await call('equipe', 'GET', '/notifications?scope=admin&priority=1&unread=1&limit=50')).body.items.length, 'e confere com a listagem filtrada (P1)');
 
 // ---- isolamento entre contas ----
 const mine = p1.body.items[0].id;
@@ -120,7 +123,7 @@ ok(!(await call('fundador', 'GET', '/notifications?limit=50')).body.items.some((
   eq([b.items, b.direction, b.nextCursor, b.nextAfter, b.hasMore, b.unread], [[], 'desc', null, null, false, 0], 'usuário comum: nada (e nem existe o que listar)');
   eq(Buffer.from(b.resumeCursor, 'base64url').toString(), '1970-01-01T00:00:00.000000Z|-', 'sem notificações, retoma do começo');
 }
-eq((await call('ana', 'GET', '/notifications/unread-count')).body, { unread: 0, byScope: { admin: 0, personal: 0 } }, 'usuário comum: contador zerado');
+eq((await call('ana', 'GET', '/notifications/unread-count')).body, { unread: 0, byScope: { admin: 0, personal: 0 }, byPriority: { admin: [0, 0, 0, 0, 0], personal: [0, 0, 0, 0, 0] } }, 'usuário comum: contador zerado');
 eq((await call('fundador', 'GET', `/notifications/${mine}`)).status, 404, 'notificação de outra conta: 404 (nem confirma que existe)');
 eq((await call('ana', 'GET', `/notifications/${mine}`)).status, 404, 'usuário comum consultando notificação administrativa: 404');
 eq((await call('fundador', 'POST', `/notifications/${mine}/read`)).status, 404, 'marcar como lida a notificação de terceiros: 404');
@@ -180,7 +183,7 @@ const before = (await call('fundador', 'GET', '/notifications?limit=50')).body.i
 ok(before > 0, 'antes da revogação, a conta lê normalmente');
 staff = ['equipe']; // fundador deixou a equipe
 eq((await call('fundador', 'GET', '/notifications?limit=50')).body.items.length, 0, 'revogado: a lista administrativa some');
-eq((await call('fundador', 'GET', '/notifications/unread-count')).body, { unread: 0, byScope: { admin: 0, personal: 0 } }, 'revogado: contador zerado');
+eq((await call('fundador', 'GET', '/notifications/unread-count')).body, { unread: 0, byScope: { admin: 0, personal: 0 }, byPriority: { admin: [0, 0, 0, 0, 0], personal: [0, 0, 0, 0, 0] } }, 'revogado: contador zerado');
 const adminId = (await db.query<{ id: string }>("select id from notifications where user_id = $1 and scope = 'admin' limit 1", [ids.fundador]))[0].id;
 eq((await call('fundador', 'GET', `/notifications/${adminId}`)).status, 404, 'revogado: não abre mais nem uma que já tinha');
 eq((await call('fundador', 'POST', `/notifications/${adminId}/read`)).status, 404, 'revogado: não altera estado de leitura');

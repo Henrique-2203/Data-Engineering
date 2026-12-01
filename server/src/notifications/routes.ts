@@ -76,13 +76,16 @@ export function notificationRoutes({ db, rt, auth, engine }: RouteDeps): Router 
       eng();
       limit(`notif-read:${req.user!.id}`, 240, 60_000);
       const admin = adminNow(req);
-      const rows = await db.query<{ scope: string; n: number }>(
-        `select scope, count(*)::int as n from notifications where user_id = $1 and read_at is null and (scope = 'personal' or $2::boolean)
-           and (expires_at is null or expires_at > now()) group by scope`,
+      const rows = await db.query<{ scope: string; priority: number; n: number }>(
+        `select scope, priority::int as priority, count(*)::int as n from notifications where user_id = $1 and read_at is null and (scope = 'personal' or $2::boolean)
+           and (expires_at is null or expires_at > now()) group by scope, priority`,
         [req.user!.id, admin],
       );
-      const byScope = { admin: rows.find((x) => x.scope === 'admin')?.n ?? 0, personal: rows.find((x) => x.scope === 'personal')?.n ?? 0 };
-      return { unread: byScope.admin + byScope.personal, byScope };
+      const sum = (scope: string) => rows.filter((x) => x.scope === scope).reduce((a, x) => a + x.n, 0);
+      const byScope = { admin: sum('admin'), personal: sum('personal') };
+      // contagem EXATA por prioridade (P0..P4), por escopo: a interface não precisa baixar páginas só para contar
+      const by = (scope: string) => [0, 1, 2, 3, 4].map((p) => rows.find((x) => x.scope === scope && x.priority === p)?.n ?? 0);
+      return { unread: byScope.admin + byScope.personal, byScope, byPriority: { admin: by('admin'), personal: by('personal') } };
     }),
   );
 
