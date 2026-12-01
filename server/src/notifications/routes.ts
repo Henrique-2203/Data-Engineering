@@ -4,7 +4,7 @@ import type { Db } from '../db.ts';
 import { config } from '../config.ts';
 import { HttpError, parse, wrap } from '../http.ts';
 import { limit } from '../security.ts';
-import { ADMIN_CATEGORIES, DELIVERY_MODES, LOCKED_CATEGORIES, type DeliveryMode, type NotificationCategory, type NotificationItem, type NotificationPage, type NotificationPreference, type ReadChangesPage } from '../../../shared/notifications.ts';
+import { ADMIN_CATEGORIES, DELIVERY_MODES, LOCKED_CATEGORIES, type DeliveryMode, type NotificationCategory, type NotificationItem, type NotificationPage, type NotificationPriority, type NotificationPreference, type ReadChangesPage } from '../../../shared/notifications.ts';
 import { type NotificationEngine, type RealtimeLike, clearTestOutbox, getTestOutbox } from './engine.ts';
 
 /**
@@ -62,7 +62,11 @@ export function notificationRoutes({ db, rt, auth, engine }: RouteDeps): Router 
   r.get(
     '/notifications/status',
     auth,
-    wrap(async () => ({ enabled: !!engine() })),
+    // `staff`: a conta é da equipe AGORA (o cliente usa para mostrar "permissão revogada"; a autorização real continua em cada rota)
+    wrap(async (req) => {
+      const e = engine();
+      return e ? { enabled: true, staff: e.isAdminNow(req.user!.username) } : { enabled: false };
+    }),
   );
 
   r.get(
@@ -204,9 +208,14 @@ export function notificationRoutes({ db, rt, auth, engine }: RouteDeps): Router 
     wrap(async (req) => {
       testOnly(req);
       limit(`notif-test:${req.user!.id}`, 20, 60_000);
-      // gera um evento de teste SÓ para quem pediu (nada vai para o resto da equipe)
-      const out = await eng().publish({ type: 'test_event', dedupeKey: `test:${req.user!.id}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`, recipients: [req.user!.id] });
-      return { created: out?.created ?? 0 };
+      // gera um evento de teste SÓ para quem pediu (nada vai para o resto da equipe); a prioridade (0 a 4) serve para o laboratório
+      const { priority, count } = parse(z.object({ priority: z.number().int().min(0).max(4).optional(), count: z.number().int().min(1).max(200).default(1) }), req.body ?? {});
+      let created = 0;
+      for (let i = 0; i < count; i++) {
+        const out = await eng().publish({ type: 'test_event', priority: priority as NotificationPriority | undefined, dedupeKey: `test:${req.user!.id}:${Date.now()}:${i}:${Math.random().toString(36).slice(2, 8)}`, recipients: [req.user!.id] });
+        created += out?.created ?? 0;
+      }
+      return { created };
     }),
   );
 
@@ -235,26 +244,29 @@ export function notificationRoutes({ db, rt, auth, engine }: RouteDeps): Router 
           cursor: z.string().max(200).optional(),
           after: z.string().max(200).optional(),
           scope: z.enum(['admin', 'personal']).optional(),
-          category: z.string().max(40).optional(),
+          // uma ou várias categorias separadas por vírgula (ex.: signups,waitlist): filtro feito no servidor, junto da paginação
+          category: z.string().max(200).optional(),
           priority: z.coerce.number().int().min(0).max(4).optional(),
           unread: z.enum(['1', 'true']).optional(),
         }),
         req.query,
       );
       if (q.cursor && q.after) throw new HttpError(400, 'Use "cursor" (mais antigas) OU "after" (recuperar as novas), não os dois.');
+      const categories = q.category ? [...new Set(q.category.split(',').map((c) => c.trim()).filter((c) => /^[a-z_]{1,24}$/.test(c)))].slice(0, 10) : null;
+      if (q.category && !categories?.length) throw new HttpError(400, 'Categoria inválida.');
       const before = decodeCursor(q.cursor);
       const after = decodeCursor(q.after);
       const recovery = !!after;
       const rows = await db.query<NotificationItem>(
         `select ${COLS} from notifications n
          where n.user_id = $1 and (n.scope = 'personal' or $2::boolean)
-           and ($3::text is null or n.scope = $3) and ($4::text is null or n.category = $4)
+           and ($3::text is null or n.scope = $3) and ($4::text[] is null or n.category = any($4::text[]))
            and ($5::int is null or n.priority = $5) and ($6::boolean is false or n.read_at is null)
            and (n.expires_at is null or n.expires_at > now())
            and ($7::timestamptz is null or (n.created_at, n.id) < ($7::timestamptz, $8::text))
            and ($9::timestamptz is null or (n.created_at, n.id) > ($9::timestamptz, $10::text))
          order by n.created_at ${recovery ? 'asc' : 'desc'}, n.id ${recovery ? 'asc' : 'desc'} limit $11::int`,
-        [req.user!.id, admin, q.scope ?? null, q.category ?? null, q.priority ?? null, !!q.unread, before?.at ?? null, before?.id ?? null, after?.at ?? null, after?.id ?? null, q.limit + 1],
+        [req.user!.id, admin, q.scope ?? null, categories, q.priority ?? null, !!q.unread, before?.at ?? null, before?.id ?? null, after?.at ?? null, after?.id ?? null, q.limit + 1],
       );
       const items = rows.slice(0, q.limit);
       const more = rows.length > q.limit;

@@ -39,7 +39,7 @@ export const EVENT_TYPES = {
   backup_failed: { category: 'backups', scope: 'admin', priority: 1, title: 'Falha no backup', body: 'O último backup não foi concluído.', target: 'admin:backups', keepDays: 30 },
   backup_ok: { category: 'backups', scope: 'admin', priority: 4, title: 'Backup concluído', body: 'O backup foi concluído e conferido.', target: 'admin:backups', keepDays: 14 },
   // ---- somente testes (o endpoint de teste é bloqueado em produção) ----
-  test_event: { category: 'infra', scope: 'admin', priority: 3, title: 'Notificação de teste', body: 'Este é um teste do motor de notificações.', target: 'admin:system', keepDays: 1 },
+  test_event: { category: 'infra', scope: 'admin', priority: 3, title: 'Notificação de teste', body: 'Este é um teste do motor de notificações.', target: 'admin:system', keepDays: 1, priorityRange: [0, 4] },
 } as const satisfies Record<string, EventType>;
 
 export type EventTypeName = keyof typeof EVENT_TYPES;

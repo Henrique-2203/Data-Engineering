@@ -68,7 +68,7 @@ eq((await call('equipe', 'GET', '/notifications/status')).body, { enabled: false
 for (const [m, p] of [['GET', '/notifications'], ['GET', '/notifications/unread-count'], ['GET', '/notifications/preferences'], ['POST', '/notifications/read'], ['GET', '/notifications/diagnostics'], ['GET', '/notifications/abc'], ['GET', '/notifications/test-outbox'], ['POST', '/notifications/test-event']] as const)
   eq((await call('equipe', m, p, m === 'POST' ? { all: true } : undefined)).status, 404, `motor desligado: ${m} ${p} responde 404`);
 engine = saved;
-eq((await call('ana', 'GET', '/notifications/status')).body, { enabled: true }, 'motor ligado: /status = true (até para usuário comum)');
+eq((await call('ana', 'GET', '/notifications/status')).body, { enabled: true, staff: false }, 'motor ligado: /status = true (até para usuário comum; staff=false)');
 
 // ---- dados: 30 notificações administrativas, de categorias e prioridades variadas ----
 const types = ['support_new', 'report_new', 'signup_new', 'capacity_warning', 'waitlist_new'] as const;
@@ -103,6 +103,12 @@ eq((await call('equipe', 'GET', '/notifications?category=support&limit=50')).bod
 const prios = await call('equipe', 'GET', '/notifications?priority=1&limit=50');
 ok(prios.body.items.length === 3 && prios.body.items.every((i: any) => i.priority === 1), 'filtro por prioridade: denúncias graves = P1');
 eq((await call('equipe', 'GET', '/notifications?scope=admin&category=signups&priority=3&limit=50')).body.items.length, 6, 'filtros combinados');
+// N2: várias categorias na mesma consulta (filtro no servidor, junto da paginação)
+const multi = await call('equipe', 'GET', '/notifications?category=signups,support&limit=50');
+eq(multi.body.items.length, 12, 'categorias separadas por vírgula: signups(6) + support(6)');
+eq([...new Set(multi.body.items.map((i: any) => i.category))].sort(), ['signups', 'support'], '...e só essas');
+eq((await call('equipe', 'GET', '/notifications?category=signups,support&limit=5')).body.hasMore, true, 'multi-categoria pagina normalmente');
+eq((await call('equipe', 'GET', "/notifications?category=;drop table x")).status, 400, 'categoria inválida: 400 (nunca vai ao SQL)');
 eq((await call('equipe', 'GET', '/notifications/unread-count')).body, { unread: 31, byScope: { admin: 30, personal: 1 } }, 'contador de não lidas por escopo');
 
 // ---- isolamento entre contas ----
@@ -237,6 +243,9 @@ eq((await call('ana', 'GET', '/notifications/test-outbox')).status, 404, 'usuár
 eq((await call('ana', 'POST', '/notifications/test-event')).status, 404, 'usuário comum: evento de teste 404');
 const fundadorBefore = (await call('fundador', 'GET', '/notifications?limit=50')).body.items.length;
 eq((await call('equipe', 'POST', '/notifications/test-event')).body.created, 1, 'a equipe gera um evento de teste');
+eq((await call('equipe', 'POST', '/notifications/test-event', { priority: 0, count: 3 })).body.created, 3, 'laboratório: evento de teste com prioridade e quantidade');
+eq((await call('equipe', 'POST', '/notifications/test-event', { priority: 9 })).status, 400, 'prioridade de teste inválida');
+eq((await call('equipe', 'POST', '/notifications/test-event', { count: 201 })).status, 400, 'quantidade de teste limitada');
 eq((await call('fundador', 'GET', '/notifications?limit=50')).body.items.length, fundadorBefore, 'o evento de teste vai SÓ para quem pediu (nada para o resto da equipe)');
 await settle();
 const tb = (await call('equipe', 'GET', '/notifications/test-outbox')).body.items;

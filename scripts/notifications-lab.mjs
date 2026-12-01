@@ -1,0 +1,103 @@
+// Laboratório LOCAL e exclusivo de notificações / Founder Center.
+// Sobe o servidor com o motor LIGADO, banco temporário embutido (PGlite), caixa de TESTE (nada é enviado de verdade) e dados de
+// exemplo SINTÉTICOS criados pelas rotas reais. Não toca em produção, no Neon, no Render nem em nenhuma credencial.
+//
+// Windows (PowerShell, na pasta do projeto):   npm ci ; npm run build ; npm run lab:notifications
+// Depois abra o endereço mostrado e entre com a conta da equipe (usuário e senha impressos no terminal; só valem neste laboratório).
+// Variáveis opcionais: LAB_PORT (padrão 3300) e LAB_SEED=none para começar vazio. O servidor escuta em todas as interfaces: no
+// celular da MESMA rede Wi-Fi abra http://<IP do computador>:3300/app (só para teste; não exponha à internet).
+import { spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const LAB_PASSWORD = 'Lab-Forte-Xis-42';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function startLab({ port = 3300, seed = 'full', engine = true, env = {} } = {}) {
+  const dataDir = mkdtempSync(path.join(tmpdir(), 'resenha-lab-'));
+  const server = spawn(process.execPath, ['--import', 'tsx', 'server/src/index.ts'], {
+    env: {
+      ...process.env,
+      PORT: String(port),
+      DATA_DIR: dataDir,
+      PLATFORM_ADMINS: 'equipe,fundador',
+      PUSH_TEST_OUTBOX: '1',
+      NOTIFICATION_TEST_OUTBOX: '1',
+      NOTIFICATION_TICK_MS: '1000',
+      ...(engine ? { NOTIFICATION_ENGINE_ENABLED: '1' } : {}),
+      ...env,
+    },
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  server.stderr.on('data', (d) => /\[ice\]|BACKUP_KEY/.test(String(d)) || process.stderr.write(`[servidor] ${d}`));
+  const base = `http://localhost:${port}`;
+  const api = async (p, body, token, method) => {
+    const res = await fetch(`${base}/api${p}`, {
+      method: method ?? (body ? 'POST' : 'GET'),
+      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return { status: res.status, ...(await res.json().catch(() => ({}))) };
+  };
+  for (let i = 0; i < 120; i++) {
+    try {
+      if ((await fetch(`${base}/api/health`)).ok) break;
+    } catch {
+      /* ainda subindo */
+    }
+    await sleep(500);
+  }
+  const users = {};
+  const reg = async (u, displayName = u) => (users[u] = (await api('/auth/register', { username: u, password: LAB_PASSWORD, displayName, acceptTerms: true })));
+  const lab = { base, api, server, users, reg, dataDir, stop: () => server.kill() };
+  if (seed !== 'none') await seedLab(lab, seed);
+  return lab;
+}
+
+/** Dados SINTÉTICOS pelos fluxos reais (cadastro, suporte, denúncia, lista de espera, apoio, aviso crítico de teste). */
+export async function seedLab(lab, seed = 'full') {
+  const { api, reg } = lab;
+  const equipe = await reg('equipe', 'Fundadora');
+  await reg('fundador', 'Fundador');
+  if (seed === 'empty') return;
+  const ana = await reg('ana', 'Ana');
+  const bia = await reg('bia', 'Bia');
+  const caio = await reg('caio', 'Caio');
+  const dani = await reg('dani', 'Dani');
+  // denunciar um perfil exige conviver (mesmo servidor): ana cria e os outros entram
+  const { guild } = await api('/guilds', { name: 'Galera do laboratório' }, ana.token);
+  for (const u of [bia, caio, dani]) await api(`/invites/${guild.inviteCode}/join`, {}, u.token);
+  await api('/support', { category: 'bug', subject: 'Exemplo de chamado', message: 'Texto de exemplo do laboratório.' }, ana.token);
+  await api('/support', { category: 'idea', subject: 'Outro exemplo', message: 'Mais um texto de exemplo.' }, bia.token);
+  await api('/reports', { type: 'user', id: ana.user.id, reason: 'selfharm', details: 'exemplo' }, caio.token);
+  await api('/reports', { type: 'user', id: bia.user.id, reason: 'spam', details: 'exemplo' }, dani.token);
+  await api('/waitlist', { name: 'Pessoa Exemplo', email: 'exemplo-lab@example.com', platforms: ['android'], consent: true, source: 'instagram' });
+  const s = (await api('/admin/apoio', null, equipe.token)).settings;
+  if (s) {
+    await api('/admin/apoio', { ...s, enabled: true, pixKey: 'lab@example.com', name: 'Resenha Lab', city: 'Sao Paulo' }, equipe.token, 'PUT');
+    await api('/apoio/claim', {}, dani.token);
+  }
+  // aviso crítico (P0) de TESTE: só existe no laboratório; a produção não tem produtor automático de P0
+  await api('/notifications/test-event', { priority: 0 }, equipe.token);
+  await sleep(300);
+}
+
+// ---- uso direto: node scripts/notifications-lab.mjs ----
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const port = Number(process.env.LAB_PORT) || 3300;
+  const lab = await startLab({ port, seed: process.env.LAB_SEED === 'none' ? 'empty' : 'full' });
+  console.log(`\nLaboratório de notificações pronto (nada é enviado de verdade; banco temporário).`);
+  console.log(`  Endereço:  ${lab.base}/app   (no celular da mesma rede: http://<IP do computador>:${port}/app)`);
+  console.log(`  Equipe:    usuário "equipe" ou "fundador"   senha "${LAB_PASSWORD}"`);
+  console.log(`  Comuns:    ana, bia, caio, dani (mesma senha) — usuário comum NÃO vê o Founder Center`);
+  console.log(`  Para parar: Ctrl+C\n`);
+  const stop = () => {
+    lab.stop();
+    process.exit(0);
+  };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+  lab.server.on('exit', () => process.exit(1));
+}
