@@ -26,8 +26,11 @@ export const config = {
   notificationEngine: {
     enabled: process.env.NOTIFICATION_ENGINE_ENABLED === '1',
     testOutbox: process.env.NOTIFICATION_TEST_OUTBOX === '1' && process.env.NODE_ENV !== 'production',
-    /** intervalo do processador da fila (ms) */
-    tickMs: Number(process.env.NOTIFICATION_TICK_MS) || 5000,
+    /**
+     * rede de segurança do processador da fila (ms). O normal é orientado a eventos (acorda ao publicar e no horário da próxima
+     * retentativa); isto só pega o que escapar, junto dos outros relógios de 30 min para o banco (Neon) poder dormir.
+     */
+    tickMs: Number(process.env.NOTIFICATION_TICK_MS) || 30 * 60_000,
     maxAttempts: Number(process.env.NOTIFICATION_MAX_ATTEMPTS) || 6,
   },
   /** ADMIN_REQUIRE_2FA=1: o painel da equipe só abre para quem ativou a verificação em duas etapas */

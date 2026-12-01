@@ -164,7 +164,10 @@ export interface EngineOptions {
 
 export class NotificationEngine {
   private timer: ReturnType<typeof setInterval> | null = null;
-  private cleanTimer: ReturnType<typeof setInterval> | null = null;
+  /** timer único da próxima entrega pendente (retentativa ou reserva vencida); nulo quando não há nada a esperar */
+  private wake: ReturnType<typeof setTimeout> | null = null;
+  private lastCleanup = 0;
+  private lastCount = 0;
   private running: Promise<number> | null = null;
   private stopped = false;
   private readonly isAdmin: (u: string) => boolean;
@@ -269,25 +272,62 @@ export class NotificationEngine {
 
   // ---------- worker ----------
 
+  /**
+   * Orientado a EVENTOS: ocioso = nenhuma consulta ao banco. Acorda (1) ao publicar, (2) no horário da próxima retentativa (timer único) e
+   * (3) numa rede de segurança lenta (30 min, junto dos outros relógios do banco; a limpeza vai junto), mais a recuperação no boot.
+   */
   start() {
     if (this.timer) return;
     this.stopped = false;
     const every = this.opts.tickMs ?? config.notificationEngine.tickMs;
-    this.timer = setInterval(() => void this.processBatch().catch((e) => console.warn('[notificações] lote', sanitizeError(e))), every);
+    this.timer = setInterval(() => void this.heartbeat(), every);
     this.timer.unref();
-    this.cleanTimer = setInterval(() => void this.cleanup().catch((e) => console.warn('[notificações] limpeza', sanitizeError(e))), 3600_000);
-    this.cleanTimer.unref();
-    setTimeout(() => void this.cleanup().catch(() => {}), 60_000).unref();
-    // recuperação depois de reiniciar: processa o que ficou na fila
+    // recuperação depois de reiniciar: processa o que ficou na fila (e agenda a próxima entrega pendente)
     void this.processBatch().catch(() => {});
+  }
+
+  private async heartbeat() {
+    try {
+      await this.processBatch();
+      if (Date.now() - this.lastCleanup > 3600_000) {
+        this.lastCleanup = Date.now();
+        await this.cleanup();
+      }
+    } catch (e) {
+      console.warn('[notificações] rede de segurança', sanitizeError(e));
+    }
+  }
+
+  /** Há um timer esperando a próxima entrega? (diagnóstico/testes) */
+  get wakeScheduled() {
+    return this.wake !== null;
+  }
+
+  /** Agenda UM timer para a entrega pendente mais próxima; sem nada pendente, não agenda nada (nenhuma consulta enquanto ocioso). */
+  private async schedule() {
+    if (this.stopped || this.opts.autoKick === false) return;
+    const [r] = await this.db.query<{ secs: number | null }>(
+      `select extract(epoch from (min(case when status = 'processing' then locked_until else next_attempt_at end) - now()))::float8 as secs
+       from notification_outbox where status in ('queued', 'retry', 'processing')`,
+    );
+    if (this.wake) clearTimeout(this.wake);
+    this.wake = null;
+    if (!r || r.secs === null || this.stopped) return;
+    // vencido e o último lote não andou: espera 1 s (nunca um laço apertado); senão, até a hora marcada (máx. 24 h)
+    const delay = r.secs <= 0 ? (this.lastCount > 0 ? 0 : 1000) : Math.min(r.secs * 1000 + 50, 24 * 3600_000);
+    this.wake = setTimeout(() => {
+      this.wake = null;
+      void this.processBatch().catch(() => {});
+    }, delay);
+    this.wake.unref();
   }
 
   /** Para o worker e ESPERA o lote em andamento terminar (encerramento limpo do servidor). */
   async stop() {
     this.stopped = true;
     if (this.timer) clearInterval(this.timer);
-    if (this.cleanTimer) clearInterval(this.cleanTimer);
-    this.timer = this.cleanTimer = null;
+    if (this.wake) clearTimeout(this.wake);
+    this.timer = this.wake = null;
     await this.running?.catch(() => {});
   }
 
@@ -303,7 +343,15 @@ export class NotificationEngine {
    */
   processBatch(): Promise<number> {
     if (this.running) return this.running;
-    const job = this.runBatch().finally(() => (this.running = null));
+    const job = this.runBatch().then(
+      (n) => {
+        this.lastCount = n;
+        return n;
+      },
+    ).finally(() => {
+      this.running = null;
+      void this.schedule().catch(() => {});
+    });
     this.running = job;
     return job;
   }

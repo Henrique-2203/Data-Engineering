@@ -18,6 +18,14 @@ const eq = (a: unknown, b: unknown, m: string) => {
 };
 const ok = (c: unknown, m: string) => eq(!!c, true, m);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const waitUntil = async (fn: () => Promise<boolean>, what: string, ms = 5000) => {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (await fn()) return;
+    await sleep(50);
+  }
+  throw new Error(`FALHOU (tempo esgotado): ${what}`);
+};
 
 // ============================== 1) funções puras ==============================
 const base = { scope: 'admin', category: 'support', priority: 2, channel: 'webpush', mode: null, isAdminNow: true, alreadyRead: false, userActive: false, groupedRecently: false } as const;
@@ -308,6 +316,33 @@ while ((await sw.processBatch()) > 0);
 eq(getTestOutbox().filter((i) => i.channel === 'webpush').length, 0, 'o aparelho agora é da outra conta: a notificação administrativa NÃO chega nele');
 ok((await db.query<any>("select last_error from notification_outbox where channel = 'webpush'"))[0].last_error === 'no_device', 'suprimida como "no_device"');
 eq(getTestOutbox().filter((i) => i.userId === ana).length, 0, 'a conta comum nunca recebe a notificação administrativa de outra');
+
+// 3k) orientado a eventos: ocioso = nenhuma consulta ao banco (o Neon pode dormir); publicar entrega sozinho; retentativa agenda UM timer
+await reset();
+let queries = 0;
+const counting = new Proxy(db, { get: (t, k) => (k === 'query' ? (...a: unknown[]) => (queries++, (t.query as (...x: unknown[]) => unknown)(...a)) : (t as any)[k]) }) as typeof db;
+let mood: 'ok' | 'retry' = 'ok';
+const auto = new NotificationEngine(counting, { rt, isAdmin: (u) => staff.includes(u), adminUsernames: () => staff, testOutbox: true, maxAttempts: 3, tickMs: 3_600_000, adapters: { socket: async () => (mood === 'ok' ? { result: 'accepted' as const } : { result: 'retry' as const, detail: 'fora do ar' }), webpush: async () => ({ result: 'accepted' as const }) } });
+auto.start();
+await sleep(400); // recuperação do boot
+const q0 = queries;
+await sleep(900);
+eq(queries, q0, 'ocioso: ZERO consultas ao banco (nada de sondagem a cada poucos segundos)');
+eq(auto.wakeScheduled, false, 'sem entrega pendente, nenhum timer');
+await auto.publish({ type: 'support_new', dedupeKey: 'ev:1', entityId: 'EV1', recipients: [admin1] });
+await waitUntil(async () => (await count("notification_outbox where status in ('sent', 'suppressed')")) === 2, 'publicar acorda o worker e entrega sozinho');
+ok(true, 'publicar entrega sem ninguém chamar processBatch (acorda sozinho)');
+const q1 = queries;
+await sleep(900);
+ok(queries - q1 <= 1, 'depois de entregar, volta a ficar ocioso (sem sondagem)');
+eq(auto.wakeScheduled, false, 'tudo entregue: nenhum timer');
+mood = 'retry';
+await auto.publish({ type: 'support_new', dedupeKey: 'ev:2', entityId: 'EV2', recipients: [admin1] });
+await waitUntil(async () => (await count("notification_outbox where status = 'retry'")) === 1, 'a falha temporária vai para retry');
+await sleep(200);
+eq(auto.wakeScheduled, true, 'retentativa pendente: UM timer agendado para o horário dela');
+await auto.stop();
+eq(auto.wakeScheduled, false, 'parar limpa o timer');
 
 // ============================== 4) limpeza e encerramento ==============================
 await reset();
