@@ -158,6 +158,8 @@ export interface EngineOptions {
   batch?: number;
   /** acorda o worker logo depois de publicar (padrão: sim; os testes desligam para controlar o momento do processamento) */
   autoKick?: boolean;
+  /** troca o envio ao provedor de Web Push (testes: simula aceite parcial, falhas temporárias e permanentes por inscrição) */
+  pushSender?: typeof sendToSubscriptions;
   /** troca os transportes (testes) */
   adapters?: Partial<Record<'socket' | 'webpush', (ctx: DeliveryContext) => Promise<AdapterResult>>>;
 }
@@ -488,7 +490,7 @@ export class NotificationEngine {
       testOutbox.push({ channel: 'webpush', userId: ctx.userId, nid: ctx.notificationId, title: payload.title, body: payload.body, priority: ctx.priority, target: ctx.target, subscriptions: subs.length });
       return { result: 'accepted', detail: `teste: ${subs.length} inscrição(ões)` };
     }
-    const out = await sendToSubscriptions(this.db, subs, payload);
+    const out = await (this.opts.pushSender ?? sendToSubscriptions)(this.db, subs, payload);
     if (out.accepted > 0) return { result: 'accepted', detail: `aceito por ${out.accepted} de ${out.total}` };
     if (out.temporary > 0) return { result: 'retry', detail: `falha temporária em ${out.temporary} de ${out.total}` };
     return { result: 'failed', detail: 'inscrições encerradas ou recusadas pelo provedor' };
