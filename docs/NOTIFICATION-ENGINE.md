@@ -216,3 +216,32 @@ O chamado continua sendo `support_tickets` + `support_messages` (nada de chat no
 **Operações:** a ocorrência de suporte vale enquanto o chamado está `open`. Quando a equipe responde ela sai da fila ("resolvida pela entidade", motivo **"aguardando a pessoa (ainda não está encerrado)"**); quando é encerrado, o motivo é **"resolução efetiva"**; nova mensagem da pessoa **reabre a mesma ocorrência**. Chamados aguardando a pessoa continuam consultáveis no Suporte e não entram na contagem de pendências.
 **Notificações:** `support_new`/`support_user_reply` (N1) cobrem pessoa → equipe (inclusive "ainda preciso de ajuda" e reabertura, sem duplicar); equipe → pessoa mantém tempo real + push + e-mail, agora **sem assunto nem texto do chamado** nos avisos externos (push traz `sid`, e o service worker abre `/app?suporte=<id>` direto no chamado). Eventos Socket.IO: `support:update` (resposta da equipe), `support:sync` (a pessoa agiu em outro aparelho), `support:changed` e `support:count` (equipe).
 
+
+## 16. Dispositivos e entrega multiplataforma (N4.1)
+Fundação para receber avisos com o app fechado. **Só Web Push existe de verdade.** FCM (Android nativo), Electron e iOS **não estão implementados**; a interface não os mostra como disponíveis. Nenhuma notificação nativa foi testada em aparelho real.
+
+**Modelo (migração v66, em `push_subscriptions`, reaproveitada; `notification_push_attempts` também).** Uma linha = uma *instalação*: `install_id` (aleatório, gerado no cliente, `localStorage resenha.install`; sem IMEI, impressão digital ou IP), `platform` (web/android/windows/ios/unknown), `channel` (webpush/fcm/electron), `name` editável (≤ 40), `permission` reportada pelo aparelho (granted/denied/default/unknown), `state` (active/expired), `last_seen_at`, `last_attempt_at`/`last_result`, `session_hash`. Linhas antigas viram web/webpush/permissão desconhecida/ativa: **nenhuma inscrição existente foi invalidada e a chave VAPID não muda.** O `endpoint` é a credencial do canal (endpoint Web Push; no futuro o token do FCM) e **nunca sai em API, log ou diagnóstico**. Índice único parcial por `(user_id, install_id)`.
+
+**Ciclo de vida (a conta vem sempre da sessão, nunca de `userId` enviado pelo cliente).**
+- *Entrar / inscrever:* `POST /push/subscribe` (com `installId`, `name`, `platform`, `permission`) liga a instalação à conta e à sessão atuais.
+- *Sair, trocar senha, sessão expirada, conta suspensa:* `session_hash` tem FK `ON DELETE CASCADE` para a sessão; **qualquer caminho que apaga a sessão apaga a instalação** (não depende de lembrar de limpar).
+- *Troca de conta no mesmo aparelho:* o **mesmo endpoint** passa para a conta logada (a anterior perde o aparelho e nada mais chega nele). O **mesmo `installId` em outra conta não toma** a instalação alheia: cria outra.
+- *Renovação:* mesmo usuário + `installId` com endpoint novo mantém o `id` e o nome. *Expiração:* 404/410 do provedor vira `state='expired'` (visível, com orientação de renovar), não apaga; expiradas há mais de 30 dias são limpas. *Reinstalação:* novo `installId`, nova instalação; a antiga expira. *Privilégio de equipe revogado:* conferido **na hora da entrega**; nenhuma instalação recebe aviso administrativo.
+
+**Contrato dos adaptadores (`server/src/notifications/adapters.ts`).** `DeviceAdapter.send(db, devices, msg)` devolve o resultado **de cada instalação**: `accepted` | `temporary` (retentativa independente) | `permanent` (`detail:'gone'` ⇒ expirada) | `skipped` ("não tentado": app em primeiro plano ou canal sem adaptador). Nenhum adaptador afirma sucesso sem executar a entrega.
+| Canal | Estado | Observação |
+|---|---|---|
+| Web Push | **real** | `web-push` por instalação; parcial e retentativas por inscrição preservados (N1.1) |
+| FCM | **simulado só em teste** | `SimulatedFcmAdapter`: sem credenciais, sem rede, sem Firebase; token `sim-ok-/sim-temp-/sim-gone-*`; só ativo com a opção `simulateFcm`; `available('fcm')` = falso |
+| Electron | não implementado | usaria a conexão Socket.IO ativa + `Notification` do Electron; hoje devolve `skipped` |
+| Socket.IO | real (canal próprio da fila) | emite por usuário; não é por instalação |
+
+**Presença e deduplicação (por aparelho).** O socket informa o `installId` no handshake; o servidor separa *usuário online*, *aparelho conectado*, *aplicativo em primeiro plano* (`client:context`) e *contexto visto*. O app em primeiro plano só poupa **aquele aparelho**, e **só para P3/P4** (já viu pelo Socket.IO); P0–P2 nunca são suprimidos; atividade no computador **não** cala o celular; aparelho sem `installId` (legado) conta como "desconhecido" e nunca é poupado. Mesmo id estável (`nid`) e mesma `tag n:<id>` em todos os canais: o sistema operacional substitui em vez de duplicar. **Não há promessa de exactly-once** (pode haver aviso repetido em casos raros; o `id` permite deduplicar).
+
+**API (autenticada; motor desligado ⇒ 404).** `GET /devices` (próprios; `?installId=` marca o atual) · `PATCH /devices/:id` (renomear) · `DELETE /devices/:id` (revogar) · `POST /devices/report` (permissão reportada, só da própria conta) · `GET /devices/:id/delivery` (contagens de 7 dias por resultado, sem ids de notificação) · `POST /devices/:id/test` (teste pedido **pelo dono** para **uma** instalação; limite 3 / 10 min por instalação e 6 / 10 min por conta; `409` se expirada ou canal não implementado) · `POST /devices/:id/received` (recibo do aparelho, com `rid` do teste; idempotente). Evento Socket.IO `devices:changed` atualiza a tela sem polling.
+
+**Estados exibidos (nunca fundidos):** inscrito · permissão reportada · **provedor aceitou** · **aparelho confirmou** (`client_confirmed`, só com o recibo do service worker) · falha temporária · falha permanente · expirado · desconhecido. "Provedor aceitou" **não** é apresentado como prova de que o aviso apareceu. Resultados de laboratório saem marcados **SIMULADO**.
+
+**Interface.** Seção "Seus dispositivos" em Ajustes do Founder Center (design V2.1 mantido): lista, aparelho atual, renomear, revogar, teste e estado honesto; aviso fixo de que Android nativo e Windows ainda não recebem em segundo plano.
+
+**Limitações.** Web Push em navegador/PWA depende do navegador e do sistema (economia de bateria, app encerrado à força); **não validado em aparelho real**. O recibo `client_confirmed` hoje só existe para o teste de instalação. Plataforma/permissão são **informadas pelo cliente** (diagnóstico, não autorização). Preparação da N4.2: `docs/FCM-N4-2.md`.

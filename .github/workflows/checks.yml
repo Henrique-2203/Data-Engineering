@@ -57,6 +57,7 @@ jobs:
           node --import tsx e2e/notifications-reliability.ts
           node --import tsx e2e/ops-engine.ts
           node --import tsx e2e/support-chat.ts
+          node --import tsx e2e/devices.ts
           node --import tsx e2e/founder-store.mts
           node e2e/notifications.mjs
       - name: Bibliotecas com falhas conhecidas (site e servidor)

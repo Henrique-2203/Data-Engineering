@@ -63,10 +63,11 @@ Ver `docs/ROADMAP.md` (P0 e P1) e `docs/HANDOFF.md` ("Aguardando o dono").
 - Interface testada só em viewport emulado (Chromium); **não** em celular Android/iOS real nem WebView.
 
 ## Notification Engine (N1)
-- Push por **conta**, não por aparelho (`push_subscriptions` não identifica o dispositivo): a presença é por pessoa; P0–P2 nunca são calados por ela, P3 sim. Evolução em N4.
+- ~~Push por conta, não por aparelho~~ **Resolvido na N4.1:** cada instalação tem identidade (`installId`), presença própria e estado de entrega; só o P3/P4 do aparelho em primeiro plano é poupado. Inscrições antigas (sem `installId`) continuam valendo e contam como "desconhecido" (nunca poupadas).
 - A preferência "resumo" ainda não gera o resumo (N6). Eventos sem origem confiável ficaram pendentes (incidentes de segurança P0, saúde das transmissões como alerta ativo).
 - O motor **não detecta a própria queda total**: isso exige monitoramento externo.
 - Aceitação pelo provedor não é visualização: nenhum cliente envia ainda a confirmação (`client_confirmed`); `emitted` (Socket.IO) também não prova recebimento.
 - Duplicidade inevitável se o servidor cair entre "provedor aceitou" e "resultado gravado": o cliente deduplica por `id` (§6.2 do doc do motor).
 - A reconciliação (boot + ~1 h, janela de 48 h) não cobre `email_failing` nem `capacity_warning`; um aviso perdido pode atrasar até ~1 h.
 - SQL padrão testado no PGlite; **não executado contra o Neon** nesta fase.
+- **N4.1 (dispositivos):** só **Web Push** entrega de verdade. FCM existe apenas como **simulador de teste**; Electron e iOS não estão implementados (a tela diz isso). Nenhuma notificação nativa foi testada em aparelho real; Web Push com app fechado/celular bloqueado/economia de bateria também **não validado**. `client_confirmed` (recibo do aparelho) só existe no teste de instalação, não em todo aviso. Plataforma, nome e permissão são **informados pelo cliente** (diagnóstico, não autorização). Preparação da N4.2: `docs/FCM-N4-2.md`.
