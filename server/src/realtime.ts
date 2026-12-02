@@ -353,6 +353,22 @@ export class Realtime {
     // a página avisa quando fica visível/escondida (para decidir se manda notificação no celular)
     this.setActive(user.id, socket.id, socket.handshake.auth?.visible !== false);
     socket.on('client:active', (payload: unknown) => this.setActive(user.id, socket.id, payload === true));
+    // presença POR APARELHO (N4.1): o app informa o id aleatório da instalação (nunca hardware nem IP); ele só vale para a PRÓPRIA conta
+    const installId = typeof socket.handshake.auth?.installId === 'string' && /^[\w-]{8,64}$/.test(socket.handshake.auth.installId) ? (socket.handshake.auth.installId as string) : null;
+    if (installId) {
+      socket.data.installId = installId;
+      const perUser = this.deviceSockets.get(user.id) ?? new Map<string, Set<string>>();
+      const set = perUser.get(installId) ?? new Set<string>();
+      set.add(socket.id);
+      perUser.set(installId, set);
+      this.deviceSockets.set(user.id, perUser);
+      // última atividade conhecida da instalação (sem escrever a cada reconexão rápida)
+      void this.db.query('update push_subscriptions set last_seen_at = now() where user_id = $1 and install_id = $2 and last_seen_at < now() - interval \'5 minutes\'', [user.id, installId]).catch(() => {});
+    }
+    // contexto que a pessoa está vendo agora (ex.: "founder-alerts"): informativo, nunca autoriza nada
+    socket.on('client:context', (payload: unknown) => {
+      socket.data.context = typeof payload === 'string' && /^[\w:-]{1,40}$/.test(payload) ? payload : null;
+    });
 
     socket.on('call:decline', (payload: unknown) => {
       const channelId = typeof (payload as { channelId?: unknown })?.channelId === 'string' ? (payload as { channelId: string }).channelId : null;
@@ -548,6 +564,14 @@ export class Realtime {
       this.phoneCam.end(socket.id, 'closed');
       this.leaveVoice(socket.id);
       this.setActive(user.id, socket.id, false);
+      const gone = socket.data.installId as string | undefined;
+      if (gone) {
+        const perUser = this.deviceSockets.get(user.id);
+        const set = perUser?.get(gone);
+        set?.delete(socket.id);
+        if (set && !set.size) perUser!.delete(gone);
+        if (perUser && !perUser.size) this.deviceSockets.delete(user.id);
+      }
       const left = (this.online.get(user.id) ?? 1) - 1;
       if (left <= 0) {
         this.online.delete(user.id);
@@ -593,6 +617,31 @@ export class Realtime {
   connectedCount(userId: string) {
     return this.io.of('/').adapter.rooms.get(`user:${userId}`)?.size ?? 0;
   }
+
+  /** sockets por pessoa e por instalação (id aleatório informado pelo app) */
+  private deviceSockets = new Map<string, Map<string, Set<string>>>();
+
+  /**
+   * Presença POR APARELHO, para o motor decidir sem confundir "a pessoa está ativa" com "ESTE aparelho está ativo": a atividade no
+   * computador não cala o celular. Sem installId conhecido a resposta é "não sei" (false): nunca suprime por falta de informação.
+   */
+  readonly presence = {
+    isDeviceConnected: (userId: string, installId: string) => (this.deviceSockets.get(userId)?.get(installId)?.size ?? 0) > 0,
+    isDeviceForeground: (userId: string, installId: string) => {
+      const sockets = this.deviceSockets.get(userId)?.get(installId);
+      const active = this.activeSockets.get(userId);
+      return !!sockets && !!active && [...sockets].some((id) => active.has(id));
+    },
+    connectedDevices: (userId: string) => [...(this.deviceSockets.get(userId)?.keys() ?? [])],
+    /** contexto informado pelo aparelho em primeiro plano (informativo) */
+    context: (userId: string, installId: string): string | null => {
+      for (const id of this.deviceSockets.get(userId)?.get(installId) ?? []) {
+        const ctx = (this.io.of('/').sockets.get(id)?.data as { context?: string | null } | undefined)?.context;
+        if (ctx) return ctx;
+      }
+      return null;
+    },
+  };
 
   /** A pessoa está com o Resenha aberto e visível em algum aparelho agora. */
   isActive(userId: string) {

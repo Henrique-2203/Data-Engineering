@@ -28,6 +28,10 @@ self.addEventListener('push', (event) => {
         // nid: só um id (letras, números, _ e -); nunca uma URL vinda do payload
         data: { channelId: data.channelId || null, guildId: data.guildId || null, nid: typeof data.nid === 'string' && /^[\w-]{1,64}$/.test(data.nid) ? data.nid : null, sid: typeof data.sid === 'string' && /^[\w-]{1,64}$/.test(data.sid) ? data.sid : null },
       });
+      // teste pedido pelo dono para ESTA instalação: confirma que o aviso foi mostrado (recibo). Só ids (letras, números, _ e -).
+      if (data.kind === 'test' && /^[\w-]{1,64}$/.test(data.did || '') && /^[\w-]{8,64}$/.test(data.rid || '')) {
+        await fetch(`/api/devices/${data.did}/received`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rid: data.rid }), credentials: 'same-origin' }).catch(() => {});
+      }
     })(),
   );
 });

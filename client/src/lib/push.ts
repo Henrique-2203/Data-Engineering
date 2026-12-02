@@ -7,6 +7,24 @@ import { isDesktop } from './desktop';
  * O conteúdo vai criptografado de ponta a ponta até o aparelho (padrão Web Push).
  */
 const FLAG = 'resenha.push';
+const INSTALL_KEY = 'resenha.install';
+
+/**
+ * Id ALEATÓRIO desta instalação (criado aqui, guardado só neste navegador/app). Não é hardware, IMEI nem IP: serve para o servidor
+ * reconhecer a MESMA instalação ao renovar a inscrição e para mostrar "Seus dispositivos". Apagar os dados do site gera outro.
+ */
+export function installId(): string {
+  try {
+    let id = localStorage.getItem(INSTALL_KEY);
+    if (!id || !/^[\w-]{8,64}$/.test(id)) {
+      id = crypto.randomUUID();
+      localStorage.setItem(INSTALL_KEY, id);
+    }
+    return id;
+  } catch {
+    return 'sem-armazenamento';
+  }
+}
 
 export function pushSupported() {
   return (
@@ -77,7 +95,8 @@ export async function enablePush(): Promise<{ ok: boolean; error?: string }> {
       }
     }
     sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
-    await api('/push/subscribe', { body: sub.toJSON() });
+    // installId e permissão: o servidor monta "Seus dispositivos" com isto (a conta vem da SESSÃO, nunca daqui)
+    await api('/push/subscribe', { body: { ...sub.toJSON(), installId: installId(), platform: 'web', permission: Notification.permission } });
     setFlag(true);
     return { ok: true };
   } catch (err) {
@@ -91,7 +110,7 @@ export async function disablePush() {
     const reg = await registerServiceWorker();
     const sub = await reg?.pushManager.getSubscription();
     if (sub) {
-      await api('/push/unsubscribe', { body: { endpoint: sub.endpoint } }).catch(() => {});
+      await api('/push/unsubscribe', { body: { endpoint: sub.endpoint, installId: installId() } }).catch(() => {});
       await sub.unsubscribe();
     }
   } catch {
@@ -108,5 +127,9 @@ export function initPush(openChannel: (channelId: string) => void, openNotificat
     if (e.data?.type === 'resenha:open-support' && typeof e.data.sid === 'string') openSupport?.(e.data.sid);
   });
   if (pushActive() && Notification.permission === 'granted') void enablePush();
-  else if (pushActive()) setFlag(false);
+  else if (pushActive()) {
+    setFlag(false);
+    // a permissão foi retirada no navegador: informa ao servidor (estado "permissão negada" em "Seus dispositivos")
+    void api('/devices/report', { body: { installId: installId(), permission: Notification.permission as 'granted' | 'denied' | 'default' } }).catch(() => {});
+  }
 }

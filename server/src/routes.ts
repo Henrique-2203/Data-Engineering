@@ -58,6 +58,7 @@ import { checkSecondFactor, clearLimit, hits, limit, limited, registerSecurityRo
 import { POLL_SELECT, checkAutomod, checkSlowmode, pollSchema, registerCommunityRoutes } from './community.ts';
 import { registerPushRoutes, sendPush } from './push.ts';
 import { notificationRoutes } from './notifications/routes.ts';
+import { deviceRoutes } from './notifications/devices.ts';
 import { getEngine, notify } from './notifications/hub.ts';
 import { registerSupportRoutes } from './support.ts';
 import { registerApoioRoutes } from './apoio.ts';
@@ -819,6 +820,8 @@ export function createRoutes(db: Db, rt: Realtime) {
   });
   registerPushRoutes(r, db, auth);
   r.use(notificationRoutes({ db, rt, auth, engine: getEngine }));
+  // "Seus dispositivos" (N4.1): as próprias instalações da conta (404 com o motor desligado)
+  r.use(deviceRoutes({ db, auth, rt, engine: getEngine }));
   // central de operações (N3): fontes REAIS do servidor (nada novo é consultado fora da central aberta; sem timers)
   const opsEngine = getEngine();
   if (opsEngine) {

@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { Db } from '../db.ts';
 import { config } from '../config.ts';
 import { isPlatformAdmin } from '../reports.ts';
-import { loadSubscriptions, sendToSubscriptions } from '../push.ts';
+import { createWebPushAdapter, loadDevices, type sendToSubscriptions } from '../push.ts';
+import { AdapterRegistry, SimulatedFcmAdapter, type DeviceMessage } from './adapters.ts';
 import { LOCKED_CATEGORIES, type DeliveryMode, type NotificationCategory, type NotificationPriority, type NotificationScope, type NotificationSocketEvent, type NotificationTarget } from '../../../shared/notifications.ts';
 import { DELIVERY_TTL_MS, EVENT_TYPES, type EventTypeName, isEventType } from './catalog.ts';
 import { setEngine } from './hub.ts';
@@ -26,6 +27,11 @@ export interface RealtimeLike {
   isActive(userId: string): boolean;
   /** quantos aparelhos da pessoa estão conectados (opcional: sem isto o motor não sabe e não afirma que ninguém ouviu) */
   connectedCount?(userId: string): number;
+  /**
+   * presença POR APARELHO (N4.1; opcional): sem ela o motor mantém a regra antiga por pessoa. Com ela, a atividade no computador NÃO cala o
+   * celular, e um aparelho que o app não identificou conta como "não sei" (nunca suprime por falta de informação).
+   */
+  presence?: { isDeviceConnected(userId: string, installId: string): boolean; isDeviceForeground(userId: string, installId: string): boolean };
 }
 
 export interface PublishInput {
@@ -175,6 +181,8 @@ export interface EngineOptions {
   autoKick?: boolean;
   /** troca o envio ao provedor de Web Push (testes: simula aceite parcial, falhas temporárias e permanentes por inscrição) */
   pushSender?: typeof sendToSubscriptions;
+  /** testes: registra o simulador de FCM (sem credenciais nem rede) no canal fcm */
+  simulateFcm?: boolean;
   /** troca os transportes (testes) */
   adapters?: Partial<Record<'socket' | 'webpush', (ctx: DeliveryContext) => Promise<AdapterResult>>>;
 }
@@ -209,6 +217,12 @@ export class NotificationEngine {
     this.lockSeconds = opts.lockSeconds ?? 120;
     this.batch = opts.batch ?? 20;
     // central de operações (N3): ocorrências ativas; o aviso P0 reaproveita o catálogo e a fila da N1 (uma vez por geração da ocorrência)
+    // adaptadores de entrega POR CANAL (N4.1): só o Web Push é real; fcm/electron ficam "não implementados" (nunca afirmam sucesso)
+    this.adapters = new AdapterRegistry([createWebPushAdapter(db, opts.pushSender)]);
+    if (opts.simulateFcm) {
+      this.fcmSimulator = new SimulatedFcmAdapter();
+      this.adapters.register(this.fcmSimulator);
+    }
     this.ops = new OpsService(db);
     this.ops.sources = {
       emailSuspected: () => this.emailFailures.length,
@@ -218,6 +232,10 @@ export class NotificationEngine {
 
   /** Ocorrências operacionais (N3). */
   readonly ops: OpsService;
+  /** Adaptadores de entrega por canal (N4.1). */
+  readonly adapters: AdapterRegistry;
+  /** só nos testes (simulateFcm): o que o simulador "enviou" */
+  fcmSimulator: SimulatedFcmAdapter | null = null;
 
   get testMode() {
     return this.opts.testOutbox ?? config.notificationEngine.testOutbox;
@@ -518,7 +536,8 @@ export class NotificationEngine {
         mode: prefOf.get(`${n.user_id}:${n.category}`) ?? null,
         isAdminNow: this.isAdmin(n.username),
         alreadyRead: n.read,
-        userActive: this.opts.rt?.isActive(n.user_id) ?? false,
+        // com presença por aparelho a supressão é feita POR INSTALAÇÃO no adaptador (o computador aberto não cala o celular)
+        userActive: this.opts.rt?.presence ? false : (this.opts.rt?.isActive(n.user_id) ?? false),
         groupedRecently: n.grouped,
       });
       if (!decision.send) {
@@ -632,51 +651,79 @@ export class NotificationEngine {
    *  - o resultado é agregado: total, parcial, retentativa ou falha.
    * NÃO usa a supressão por "pessoa ativa em qualquer aparelho" do sendPush: a decisão é de decide(). Só título/descrição genéricos e o id.
    */
+  /**
+   * Entrega "push" a TODAS as instalações ativas da conta, uma a uma, pelo adaptador do canal de cada uma (N4.1). Mantém os controles
+   * por instalação da N1.1 (estado por instalação, sem reenviar o que foi aceito, retentativa só das temporárias, instalação que saiu da
+   * conta não recebe). Presença POR APARELHO: P3/P4 não são enviados ao aparelho que está com o app em primeiro plano (ele já mostra);
+   * P0–P2 NUNCA são suprimidos por presença (e levam a mesma tag `n:<id>`, que o aparelho usa para não mostrar duas vezes).
+   */
   private webpushAdapter = async (ctx: DeliveryContext): Promise<AdapterResult> => {
-    const subs = await loadSubscriptions(this.db, [ctx.userId]);
-    const prior = await this.db.query<{ subscription_id: string; status: 'accepted' | 'temporary' | 'permanent' }>('select subscription_id, status from notification_push_attempts where outbox_id = $1', [ctx.outboxId]);
-    if (!subs.length && !prior.some((p) => p.status === 'accepted')) return { result: 'suppressed', detail: 'no_device' };
+    type St = 'accepted' | 'temporary' | 'permanent' | 'skipped';
+    const devices = await loadDevices(this.db, [ctx.userId]);
+    const prior = await this.db.query<{ subscription_id: string; status: St }>('select subscription_id, status from notification_push_attempts where outbox_id = $1', [ctx.outboxId]);
+    if (!devices.length && !prior.some((p) => p.status === 'accepted')) return { result: 'suppressed', detail: 'no_device' };
     const done = new Map(prior.map((p) => [p.subscription_id, p.status]));
-    const todo = subs.filter((s) => !done.has(s.id) || done.get(s.id) === 'temporary');
-    const payload = { title: ctx.title, body: ctx.body, tag: `n:${ctx.notificationId}`, kind: 'engine' as const, nid: ctx.notificationId, priority: ctx.priority };
-    const mark = async (id: string, status: 'accepted' | 'temporary' | 'permanent') =>
-      this.db.query(
+    const todo = devices.filter((d) => !done.has(d.id) || done.get(d.id) === 'temporary');
+    const payload: DeviceMessage = { title: ctx.title, body: ctx.body, tag: `n:${ctx.notificationId}`, kind: 'engine', nid: ctx.notificationId, priority: ctx.priority };
+    const mark = async (id: string, status: St, detail?: string) => {
+      await this.db.query(
         `insert into notification_push_attempts (outbox_id, subscription_id, status, attempts, last_error) values ($1, $2, $3, 1, $4)
          on conflict (outbox_id, subscription_id) do update set status = case when notification_push_attempts.status = 'accepted' then 'accepted' else excluded.status end,
            attempts = notification_push_attempts.attempts + 1, last_error = excluded.last_error, updated_at = now()`,
-        [ctx.outboxId, id, status, status === 'accepted' ? null : status === 'temporary' ? 'falha temporária' : 'inscrição encerrada ou recusada'],
+        [ctx.outboxId, id, status, status === 'accepted' ? null : (detail ?? (status === 'temporary' ? 'falha temporária' : 'inscrição encerrada ou recusada'))],
       );
-    if (todo.length) {
+      await this.db.query('update push_subscriptions set last_attempt_at = now(), last_result = $2, last_detail = $3 where id = $1', [id, status, status === 'accepted' ? null : (detail ?? null)]);
+    };
+    const presence = this.opts.rt?.presence;
+    const foreground = (d: { install_id: string | null }) => ctx.priority >= 3 && !!d.install_id && !!presence?.isDeviceForeground(ctx.userId, d.install_id);
+    const send = todo.filter((d) => !foreground(d));
+    for (const d of todo.filter(foreground)) await mark(d.id, 'skipped', 'foreground');
+    if (send.length) {
       if (this.testMode) {
-        testOutbox.push({ channel: 'webpush', userId: ctx.userId, nid: ctx.notificationId, title: payload.title, body: payload.body, priority: ctx.priority, target: ctx.target, subscriptions: todo.length });
-        for (const s of todo) await mark(s.id, 'accepted');
+        testOutbox.push({ channel: 'webpush', userId: ctx.userId, nid: ctx.notificationId, title: payload.title, body: payload.body, priority: ctx.priority, target: ctx.target, subscriptions: send.length });
+        for (const d of send) await mark(d.id, 'accepted');
       } else {
-        const out = await (this.opts.pushSender ?? sendToSubscriptions)(this.db, todo, payload);
-        // sem resultado por inscrição (remetente antigo/simulado): usa os totais, sem inventar quem foi quem
-        const results = out.results?.length ? out.results : todo.map((s, i) => ({ id: s.id, result: i < out.accepted ? ('accepted' as const) : i < out.accepted + out.temporary ? ('temporary' as const) : ('permanent' as const) }));
-        for (const r of results) await mark(r.id, r.result);
+        for (const channel of ['webpush', 'fcm', 'electron'] as const) {
+          const group = send.filter((d) => d.channel === channel);
+          if (!group.length) continue;
+          const out = await this.adapters.get(channel).send(this.db, group, payload);
+          const byId = new Map(out.map((r) => [r.id, r]));
+          for (const d of group) {
+            const r = byId.get(d.id) ?? { result: 'permanent' as const, detail: 'sem resultado do adaptador' };
+            await mark(d.id, r.result, r.detail);
+            // credencial encerrada (provedor disse que não existe mais): a instalação passa a "expirada" (o aparelho reinscreve ao abrir)
+            if (r.result === 'permanent' && r.detail === 'gone') await this.db.query("update push_subscriptions set state = 'expired', expired_at = now() where id = $1", [d.id]);
+          }
+        }
       }
     }
-    // agrega: aceitas (inclusive as de tentativas anteriores), pendentes que AINDA são da conta, encerradas; as que saíram da conta são ignoradas
-    const now = await this.db.query<{ subscription_id: string; status: 'accepted' | 'temporary' | 'permanent' }>('select subscription_id, status from notification_push_attempts where outbox_id = $1', [ctx.outboxId]);
-    const owned = new Set(subs.map((s) => s.id));
+    // agrega: aceitas (inclusive as de tentativas anteriores), pendentes que AINDA são da conta, encerradas, e as não tentadas (primeiro plano / canal sem adaptador)
+    const now = await this.db.query<{ subscription_id: string; status: St; last_error: string | null }>('select subscription_id, status, last_error from notification_push_attempts where outbox_id = $1', [ctx.outboxId]);
+    const owned = new Set(devices.map((s) => s.id));
     let acc = 0;
     let tmp = 0;
     let perm = 0;
     let moved = 0;
+    let skipped = 0;
     for (const r of now) {
       if (r.status === 'accepted') acc++;
+      else if (r.status === 'skipped') skipped++;
       else if (r.status === 'permanent') perm++;
       else if (owned.has(r.subscription_id)) tmp++;
-      else moved++; // falhou temporariamente e depois saiu da conta (troca de conta/cancelamento): não recebe retentativa
+      else moved++; // falhou temporariamente e depois saiu da conta (troca de conta/revogação): não recebe retentativa
     }
     const total = acc + tmp + perm;
-    const extra = moved ? `; ${moved} saiu(íram) da conta` : '';
+    const extra = `${moved ? `; ${moved} saiu(íram) da conta` : ''}${skipped ? `; ${skipped} não tentada(s)` : ''}`;
     if (tmp > 0) return { result: 'retry', accepted: acc, detail: `parcial: aceito por ${acc} de ${total}; ${tmp} com falha temporária${extra}` };
-    if (acc === 0) return perm > 0 ? { result: 'failed', detail: `todas as ${perm} inscrição(ões) encerradas ou recusadas${extra}` } : { result: 'suppressed', detail: 'no_device' };
+    if (acc === 0) {
+      if (perm > 0) return { result: 'failed', detail: `todas as ${perm} inscrição(ões) encerradas ou recusadas${extra}` };
+      const why = now.find((r) => r.status === 'skipped')?.last_error;
+      return { result: 'suppressed', detail: skipped ? (why === 'foreground' ? 'user_active_on_device' : `não tentada: ${why ?? 'canal sem adaptador'}`) : 'no_device' };
+    }
     if (perm > 0) return { result: 'partial', detail: `parcial: aceito por ${acc} de ${total}; ${perm} encerrada(s)${extra}` };
     return { result: 'accepted', detail: `aceito por ${acc} de ${total} inscrição(ões)${extra}` };
   };
+
 
   // ---------- limpeza ----------
 
@@ -691,6 +738,8 @@ export class NotificationEngine {
     await del(`delete from notification_deliveries where id in (select id from notification_deliveries where at < now() - interval '14 days' limit 2000) returning 1 as n`);
     await del(`delete from notification_events where id in (select e.id from notification_events e where e.created_at < now() - interval '180 days' and not exists (select 1 from notifications n where n.event_id = e.id) limit 500) returning 1 as n`);
     removed += await this.ops.cleanup().catch(() => 0);
+    // instalações expiradas há mais de 30 dias saem (o aparelho se reinscreve ao abrir o app, se ainda existir)
+    removed += (await this.db.query("delete from push_subscriptions where state = 'expired' and expired_at < now() - interval '30 days' returning 1")).length;
     return removed;
   }
 }

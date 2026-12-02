@@ -6,6 +6,8 @@ import type { Db } from './db.ts';
 import type { requireAuth } from './auth.ts';
 import { HttpError, parse, wrap } from './http.ts';
 import { limit } from './security.ts';
+import { deviceLabel } from './auth.ts';
+import type { DeviceAdapter, DeviceChannel, DeviceDelivery, DeviceMessage, DeviceRow } from './notifications/adapters.ts';
 
 /**
  * Notificações no celular / com o site fechado (Web Push). O texto vai criptografado até o
@@ -27,6 +29,9 @@ export const allowedPushEndpoint = (endpoint: string) => {
 let keys: { publicKey: string; privateKey: string } | null = null;
 /** em testes: guarda o que seria enviado em vez de mandar */
 const testOutbox: { userId: string; payload: PushPayload }[] = [];
+/** modo de laboratório/testes (PUSH_TEST_OUTBOX=1): nada sai de verdade e o resultado é marcado como SIMULADO */
+export const pushSimulated = () => process.env.PUSH_TEST_OUTBOX === '1';
+export const recordPushOutbox = (userId: string, payload: PushPayload) => void testOutbox.push({ userId, payload });
 
 async function vapid(db: Db) {
   if (keys) return keys;
@@ -55,6 +60,9 @@ export interface PushPayload {
   priority?: number;
   /** suporte: id do chamado (o service worker abre /app?suporte=<id>; nunca uma URL) */
   sid?: string;
+  /** teste de instalação: id da instalação e do recibo (o service worker confirma que mostrou) */
+  did?: string;
+  rid?: string;
 }
 
 export interface PushSub {
@@ -77,8 +85,36 @@ export interface PushOutcome {
   results: { id: string; result: 'accepted' | 'temporary' | 'permanent' }[];
 }
 
+/** Inscrições Web Push ATIVAS (instalações expiradas não recebem; a linha some junto com a sessão, por FK). */
 export const loadSubscriptions = (db: Db, userIds: string[]) =>
-  db.query<PushSub>('select id, user_id, endpoint, p256dh, auth from push_subscriptions where user_id = any($1)', [userIds]);
+  db.query<PushSub>("select id, user_id, endpoint, p256dh, auth from push_subscriptions where user_id = any($1) and state = 'active' and channel = 'webpush'", [userIds]);
+
+/** Instalações ATIVAS de todos os canais (a credencial vem junto, só para o adaptador usar). */
+export const loadDevices = (db: Db, userIds: string[]) =>
+  db.query<DeviceRow>(
+    "select id, user_id, install_id, platform, channel, endpoint, p256dh, auth, name from push_subscriptions where user_id = any($1) and state = 'active' order by created_at",
+    [userIds],
+  );
+
+/** Adaptador do canal Web Push (o único real hoje): entrega pelo serviço de push do navegador, com os controles por inscrição de sempre. */
+export function createWebPushAdapter(db: Db, send: typeof sendToSubscriptions = sendToSubscriptions): DeviceAdapter {
+  return {
+    channel: 'webpush',
+    implemented: true,
+    simulated: false,
+    async send(_db: Db, devices: DeviceRow[], msg: DeviceMessage): Promise<DeviceDelivery[]> {
+      const subs = devices.filter((d) => d.p256dh && d.auth).map((d) => ({ id: d.id, user_id: d.user_id, endpoint: d.endpoint, p256dh: d.p256dh!, auth: d.auth! }));
+      const out = await send(db, subs, msg as PushPayload);
+      // remetente sem resultado por inscrição (simulado/antigo): usa os totais, sem inventar quem foi quem
+      const results = out.results?.length ? out.results : subs.map((s, i) => ({ id: s.id, result: i < out.accepted ? ('accepted' as const) : i < out.accepted + out.temporary ? ('temporary' as const) : ('permanent' as const) }));
+      const byId = new Map(results.map((r) => [r.id, r.result]));
+      return devices.map((d) => {
+        const r = byId.get(d.id);
+        return r ? { id: d.id, result: r } : { id: d.id, result: 'permanent' as const, detail: 'sem chaves' };
+      });
+    },
+  };
+}
 
 /** Manda para as inscrições dadas e atualiza/limpa as inscrições (mesmas regras de sempre). */
 export async function sendToSubscriptions(db: Db, subs: PushSub[], payload: PushPayload): Promise<PushOutcome> {
@@ -92,14 +128,14 @@ export async function sendToSubscriptions(db: Db, subs: PushSub[], payload: Push
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 6 * 3600, urgency: 'high', timeout: 10_000 });
         out.accepted++;
         out.results.push({ id: s.id, result: 'accepted' });
-        await db.query('update push_subscriptions set last_used_at = now(), failures = 0 where id = $1', [s.id]);
+        await db.query("update push_subscriptions set last_used_at = now(), failures = 0, last_attempt_at = now(), last_result = 'accepted', last_detail = null where id = $1", [s.id]);
       } catch (err) {
         const status = (err as { statusCode?: number }).statusCode;
-        // inscrição cancelada no aparelho: apaga
+        // inscrição cancelada no aparelho: fica "expirada" (não recebe mais; a pessoa vê e o aparelho se reinscreve ao abrir o app)
         if (status === 404 || status === 410) {
           out.permanent++;
           out.results.push({ id: s.id, result: 'permanent' });
-          await db.query('delete from push_subscriptions where id = $1', [s.id]);
+          await db.query("update push_subscriptions set state = 'expired', expired_at = now(), last_attempt_at = now(), last_result = 'permanent', last_detail = 'inscrição encerrada pelo aparelho ou provedor' where id = $1", [s.id]);
         } else {
           // 4xx (menos 429) é recusa do provedor; o resto (rede, 5xx, 429) vale tentar de novo
           if (typeof status === 'number' && status >= 400 && status < 500 && status !== 429) {
@@ -109,13 +145,14 @@ export async function sendToSubscriptions(db: Db, subs: PushSub[], payload: Push
             out.temporary++;
             out.results.push({ id: s.id, result: 'temporary' });
           }
-          await db.query('update push_subscriptions set failures = failures + 1 where id = $1', [s.id]);
+          const permanent = typeof status === 'number' && status >= 400 && status < 500 && status !== 429;
+          await db.query("update push_subscriptions set failures = failures + 1, last_attempt_at = now(), last_result = $2, last_detail = $3 where id = $1", [s.id, permanent ? 'permanent' : 'temporary', permanent ? 'recusada pelo provedor' : 'falha temporária']);
         }
       }
     }),
   );
   // aparelhos que falham sempre (sem internet há muito tempo, app desinstalado...)
-  await db.query('delete from push_subscriptions where failures >= 20');
+  await db.query("update push_subscriptions set state = 'expired', expired_at = now() where failures >= 20 and state = 'active'");
   return out;
 }
 
@@ -142,6 +179,12 @@ export function registerPushRoutes(r: Router, db: Db, auth: ReturnType<typeof re
     wrap(async () => ({ key: (await vapid(db)).publicKey })),
   );
 
+  /**
+   * Registra/renova a instalação DESTA sessão. Compatível com clientes antigos (só endpoint e chaves). Segurança:
+   *  - a conta vem da SESSÃO (req.user), nunca do corpo; o installId é só um nome aleatório que o app criou;
+   *  - o mesmo endpoint (segredo do navegador) em outra conta TRANSFERE a instalação para quem está logado agora (troca de conta);
+   *  - installId igual em OUTRA conta nunca transfere nada (só vale dentro da própria conta: renovação do endpoint).
+   */
   r.post(
     '/push/subscribe',
     auth,
@@ -152,28 +195,51 @@ export function registerPushRoutes(r: Router, db: Db, auth: ReturnType<typeof re
         z.object({
           endpoint: z.string().url().max(1000),
           keys: z.object({ p256dh: z.string().min(20).max(200), auth: z.string().min(8).max(100) }),
+          installId: z.string().regex(/^[\w-]{8,64}$/).optional(),
+          name: z.string().trim().min(1).max(40).optional(),
+          platform: z.enum(['web', 'android', 'windows', 'ios', 'unknown']).optional(),
+          permission: z.enum(['granted', 'denied', 'default']).optional(),
         }),
         req.body,
       );
       if (!allowedPushEndpoint(body.endpoint)) throw new HttpError(400, 'Serviço de notificação não suportado.');
+      const name = body.name ?? deviceLabel(req.headers['user-agent'] as string | undefined).slice(0, 40);
+      const session = req.sessionHash ?? null;
+      // 1) o mesmo endpoint: é a mesma instalação (a conta pode ter mudado)
+      let [row] = await db.query<{ id: string }>('select id from push_subscriptions where endpoint = $1', [body.endpoint]);
+      // 2) renovação: mesma conta e mesmo installId com endpoint novo
+      if (!row && body.installId) [row] = await db.query<{ id: string }>('select id from push_subscriptions where user_id = $1 and install_id = $2', [uid, body.installId]);
+      if (row) {
+        // se a conta já tem OUTRA linha com este installId (troca de conta de volta), ela é a velha: sai para não duplicar
+        if (body.installId) await db.query('delete from push_subscriptions where user_id = $1 and install_id = $2 and id <> $3', [uid, body.installId, row.id]);
+        await db.query(
+          `update push_subscriptions set user_id = $2, endpoint = $3, p256dh = $4, auth = $5, install_id = coalesce($6, install_id), platform = coalesce($7, platform),
+             permission = coalesce($8, permission), name = coalesce(name, $9), state = 'active', expired_at = null, failures = 0, session_hash = $10, last_seen_at = now(), last_used_at = now()
+           where id = $1`,
+          [row.id, uid, body.endpoint, body.keys.p256dh, body.keys.auth, body.installId ?? null, body.platform ?? null, body.permission ?? 'granted', name, session],
+        );
+        return { ok: true, deviceId: row.id };
+      }
       const [{ n }] = await db.query<{ n: number }>('select count(*)::int as n from push_subscriptions where user_id = $1', [uid]);
-      if (n >= 10) await db.query('delete from push_subscriptions where id = (select id from push_subscriptions where user_id = $1 order by last_used_at limit 1)', [uid]);
-      // mesmo navegador com outra conta: a inscrição passa para quem está logado agora
+      if (n >= 10) await db.query('delete from push_subscriptions where id = (select id from push_subscriptions where user_id = $1 order by last_seen_at limit 1)', [uid]);
+      const id = randomUUID();
       await db.query(
-        `insert into push_subscriptions (id, user_id, endpoint, p256dh, auth) values ($1, $2, $3, $4, $5)
-         on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, failures = 0, last_used_at = now()`,
-        [randomUUID(), uid, body.endpoint, body.keys.p256dh, body.keys.auth],
+        `insert into push_subscriptions (id, user_id, endpoint, p256dh, auth, install_id, platform, channel, name, permission, session_hash)
+         values ($1, $2, $3, $4, $5, $6, $7, 'webpush', $8, $9, $10)`,
+        [id, uid, body.endpoint, body.keys.p256dh, body.keys.auth, body.installId ?? null, body.platform ?? 'web', name, body.permission ?? 'granted', session],
       );
-      return { ok: true };
+      return { ok: true, deviceId: id };
     }),
   );
 
+  /** Sair deste aparelho: remove a instalação (por endpoint ou pelo installId, sempre dentro da própria conta). */
   r.post(
     '/push/unsubscribe',
     auth,
     wrap(async (req) => {
-      const { endpoint } = parse(z.object({ endpoint: z.string().max(1000) }), req.body);
-      await db.query('delete from push_subscriptions where endpoint = $1 and user_id = $2', [endpoint, req.user!.id]);
+      const { endpoint, installId } = parse(z.object({ endpoint: z.string().max(1000).optional(), installId: z.string().regex(/^[\w-]{8,64}$/).optional() }), req.body);
+      if (endpoint) await db.query('delete from push_subscriptions where endpoint = $1 and user_id = $2', [endpoint, req.user!.id]);
+      if (installId) await db.query('delete from push_subscriptions where install_id = $1 and user_id = $2', [installId, req.user!.id]);
     }),
   );
 

@@ -720,6 +720,35 @@ create unique index if not exists notification_deliveries_confirmed_uniq on noti
 -- sincronização do estado de leitura entre aparelhos (consulta por read_at)
 create index if not exists notifications_read_idx on notifications(user_id, read_at, id) where read_at is not null;
 
+-- v66: identidade das INSTALAÇÕES (N4.1). push_subscriptions continua sendo a tabela (nenhuma inscrição Web Push existente é invalidada;
+-- as linhas antigas viram "web / webpush / permissão desconhecida"). Uma instalação = um navegador ou app autenticado, com id ALEATÓRIO
+-- criado pelo próprio app (nunca hardware, IMEI ou IP). endpoint guarda a credencial do canal (endpoint Web Push; no futuro o token do FCM)
+-- e NUNCA sai em API nem diagnóstico. A linha acompanha a SESSÃO: encerrar a sessão (sair, trocar senha, expirar) apaga a instalação.
+alter table push_subscriptions alter column p256dh drop not null;
+alter table push_subscriptions alter column auth drop not null;
+alter table push_subscriptions add column if not exists install_id text;
+alter table push_subscriptions add column if not exists platform text not null default 'web' check (platform in ('web', 'android', 'windows', 'ios', 'unknown'));
+alter table push_subscriptions add column if not exists channel text not null default 'webpush' check (channel in ('webpush', 'fcm', 'electron'));
+alter table push_subscriptions add column if not exists name text;
+alter table push_subscriptions add column if not exists permission text not null default 'unknown' check (permission in ('granted', 'denied', 'default', 'unknown'));
+alter table push_subscriptions add column if not exists state text not null default 'active' check (state in ('active', 'expired'));
+alter table push_subscriptions add column if not exists session_hash text references sessions(token_hash) on delete cascade;
+alter table push_subscriptions add column if not exists last_seen_at timestamptz not null default now();
+alter table push_subscriptions add column if not exists last_attempt_at timestamptz;
+alter table push_subscriptions add column if not exists last_result text check (last_result in ('accepted', 'temporary', 'permanent', 'skipped'));
+alter table push_subscriptions add column if not exists last_detail text;
+alter table push_subscriptions add column if not exists confirmed_at timestamptz;
+alter table push_subscriptions add column if not exists test_rid text;
+alter table push_subscriptions add column if not exists test_sent_at timestamptz;
+alter table push_subscriptions add column if not exists expired_at timestamptz;
+create unique index if not exists push_subscriptions_install_uniq on push_subscriptions(user_id, install_id) where install_id is not null;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'notification_push_attempts_status_v2') then
+    alter table notification_push_attempts drop constraint if exists notification_push_attempts_status_check;
+    alter table notification_push_attempts add constraint notification_push_attempts_status_v2 check (status in ('accepted', 'temporary', 'permanent', 'skipped'));
+  end if;
+end $$;
 -- v65: suporte conversacional (N3.1): o chamado continua sendo support_tickets + support_messages. Acrescenta quem encerrou e quando
 -- (encerramento efetivo x simples resposta), limite de reaberturas, tipo de cada mensagem (conversa x evento) e id do cliente (envio sem duplicar).
 alter table support_tickets add column if not exists closed_by text check (closed_by in ('user', 'team'));
