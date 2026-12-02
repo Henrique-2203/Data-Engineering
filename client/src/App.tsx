@@ -5,6 +5,7 @@ import { api, hasSession, markSession, migrateLegacySession, setUnauthorizedHand
 import { connectSocket, disconnectSocket, refreshBlocks } from './lib/socket';
 import { findChannel, goHome, openModal, selectChannel, selectGuild, setDms, setFriends, setGuilds, useApp } from './store/app';
 import { disablePush, initPush, pushActive } from './lib/push';
+import { androidPushLogout, initAndroidPush } from './lib/androidPush';
 import { pendingChangelog } from './components/Changelog';
 import { initHealth } from './lib/health';
 import { isNotificationId, openNotificationById } from './store/notifications';
@@ -112,6 +113,8 @@ function MainApp() {
   const logout = useCallback(() => {
     // aparelho compartilhado: quem sai para de receber as notificações desta conta aqui
     if (pushActive()) void disablePush();
+    // app Android: esquece a associação desta conta, limpa os avisos dela da bandeja e apaga o token (respostas atrasadas são ignoradas)
+    androidPushLogout();
     voice.leave();
     disconnectSocket();
     markSession(false);
@@ -181,6 +184,11 @@ function MainApp() {
     // acabou de entrar no servidor oficial: avisa (uma vez)
     if (data.joinedOfficial) openModal({ kind: 'officialWelcome', guildId: data.joinedOfficial.guildId, name: data.joinedOfficial.name });
     initPush(openChannelFromNotification, openNotificationById, (id) => /^[\w-]{1,64}$/.test(id) && openModal({ kind: 'support', ticketId: id }));
+    // app Android com FCM (N4.2): registra o token para ESTA conta e sessão; o toque com o app aberto abre o destino sem recarregar
+    initAndroidPush(() => useApp.getState().me?.id ?? null, {
+      openNotification: (id) => useApp.getState().isPlatformAdmin && openNotificationById(id),
+      openSupport: (id) => openModal({ kind: 'support', ticketId: id }),
+    });
     initHealthOnce();
     if (pendingInvite.code) {
       openModal({ kind: 'joinGuild', code: pendingInvite.code });

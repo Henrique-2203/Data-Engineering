@@ -42,6 +42,8 @@ export const config = {
     enabled: process.env.FCM_ENABLED === '1',
     projectId: process.env.FCM_PROJECT_ID || null,
     credentialsFile: process.env.GOOGLE_APPLICATION_CREDENTIALS || null,
+    /** só LABORATÓRIO (FCM_SIMULATED=1 + caixa de teste, nunca em produção): canal fcm simulado, nada sai para o Google */
+    simulated: process.env.FCM_SIMULATED === '1' && process.env.NOTIFICATION_TEST_OUTBOX === '1' && process.env.NODE_ENV !== 'production',
   },
   /** ADMIN_REQUIRE_2FA=1: o painel da equipe só abre para quem ativou a verificação em duas etapas */
   adminRequire2fa: process.env.ADMIN_REQUIRE_2FA === '1',

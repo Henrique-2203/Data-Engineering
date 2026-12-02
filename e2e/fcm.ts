@@ -162,6 +162,7 @@ const row = async (id: string) => (await db.query<any>('select state, failures, 
 
 // ================= 1. registro inicial, repetição, renovação (rotação do token) =================
 const IA = 'install-android-ana-1';
+eq((await call('ana', 'GET', '/devices/fcm/config')).body.enabled, true, 'FCM ligado: o app pode gerar o token');
 const r1 = await reg('ana', IA, tok('a1'));
 eq([r1.status, r1.body.enabled, typeof r1.body.binding], [200, true, 'string'], 'registro inicial: instalação criada e associação devolvida');
 const devA = r1.body.deviceId as string;
@@ -293,7 +294,7 @@ eq([(await list('ana')).length, (await list('bia')).length], [0, 1], 'a conta an
 eq((await status('ana', IS, bindAna)).body.bound, false, 'a associação da conta anterior não vale mais (o app descarta avisos dela)');
 eq((await status('bia', IS, rb.body.binding)).body.bound, true, 'a associação atual vale');
 const late = await call('ana', 'POST', '/devices/fcm/register', { installId: IS, token: tok('shared'), permission: 'granted', seq: staleSeq });
-eq([late.status, (await row(ra.body.deviceId)).user_id], [409, ids.bia], 'registro ATRASADO da conta anterior (sessão ainda válida): recusado, NÃO restaura o vínculo anterior');
+eq([late.status, (await row(ra.body.deviceId)).user_id], [412, ids.bia], 'registro ATRASADO da conta anterior (sessão ainda válida): recusado, NÃO restaura o vínculo anterior');
 seen.length = 0;
 await eng!.publish({ type: 'support_new', dedupeKey: 'fcm:sw', recipients: [ids.ana] });
 await drain();
@@ -363,6 +364,7 @@ fcmFor = null;
 eng = mkEngine(); // padrão do servidor sem as variáveis: canal fcm "não implementado"
 seen.length = 0;
 const off = await reg('ana', 'install-off-00001', tok('off'));
+eq((await call('ana', 'GET', '/devices/fcm/config')).body.enabled, false, 'FCM desligado: o app é avisado ANTES de gerar token (não fala com o Google)');
 eq([off.status, off.body.enabled, (await db.query<any>("select 1 from push_subscriptions where install_id = 'install-off-00001'")).length], [200, false, 0], 'FCM desligado: o registro responde enabled:false e NADA é gravado');
 await eng.publish({ type: 'support_new', dedupeKey: 'fcm:off', recipients: [ids.ana] });
 await drain();

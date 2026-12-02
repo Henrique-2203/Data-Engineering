@@ -799,9 +799,12 @@ export function startNotificationEngine(db: Db, rt: RealtimeLike): NotificationE
     setEngine(null);
     return null;
   }
-  const engine = new NotificationEngine(db, { rt });
+  const engine = new NotificationEngine(db, { rt, simulateFcm: config.fcm.simulated });
   setEngine(engine);
   engine.start();
   console.log(`[notificações] motor ligado${config.notificationEngine.testOutbox ? ' (caixa de TESTE: nada é enviado de verdade)' : ''}`);
+  const fcm = engine.fcmHealth();
+  // só o estado, nunca o projeto, o caminho da credencial ou tokens
+  console.log(`[fcm] ${fcm.available ? 'LIGADO (envio real pelo Firebase)' : fcm.simulated ? 'SIMULADO (laboratório: nada sai para o Google)' : 'desligado'}`);
   return engine;
 }

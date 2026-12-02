@@ -4,6 +4,8 @@ import { ApiError } from '../../lib/api';
 import { askConfirm, askText } from '../../lib/ask';
 import { devicesApi, type DeliverySummary, type DeviceItem } from '../../lib/devicesApi';
 import { disablePush } from '../../lib/push';
+import { androidPushReauthorize, androidPushState, hasNativePush, onAndroidPushState } from '../../lib/androidPush';
+import type { FcmRegState } from '../../lib/fcmRegistrar';
 import { toast } from '../../store/app';
 import { relTime, Skeleton, StateBox, useNow } from './meta';
 
@@ -17,13 +19,20 @@ const SUMMARY: Record<DeliverySummary, { text: string; tone: 'ok' | 'info' | 'wa
   subscribed: { text: 'Inscrito, sem entrega registrada ainda', tone: 'info' },
   unknown: { text: 'Estado desconhecido', tone: 'warn' },
 };
+const CHANNEL: Record<DeviceItem['channel'], string> = { webpush: 'Web Push', fcm: 'Android (FCM)', electron: 'Windows' };
+/** estado do registro nativo DESTE aparelho (app Android); null = não precisa de ação */
+const NATIVE: Partial<Record<FcmRegState, string>> = {
+  revoked: 'As notificações deste aparelho foram desativadas. Ative de novo para voltar a receber.',
+  permission_denied: 'O Android está bloqueando as notificações do Resenha neste aparelho.',
+  error: 'Não foi possível registrar este aparelho agora.',
+};
 const PERMISSION: Record<DeviceItem['permission'], string> = { granted: 'concedida', denied: 'negada', default: 'ainda não perguntada', unknown: 'não informada' };
 const ICON = { web: <Globe size={18} />, windows: <Monitor size={18} />, android: <Smartphone size={18} />, ios: <Smartphone size={18} />, unknown: <Globe size={18} /> } as const;
 const errMsg = (e: unknown) => (e instanceof ApiError && e.status === 0 ? 'Sem conexão com o servidor.' : (e as Error).message || 'Não foi possível concluir.');
 
 /**
  * "Seus dispositivos": as instalações da PRÓPRIA conta. Estados honestos e separados: inscrito, permissão reportada, provedor aceitou e
- * aparelho confirmou. Só aparece o que existe (hoje, navegadores com Web Push); Android nativo e app de Windows ainda não recebem.
+ * aparelho confirmou. Só aparece o que existe: navegadores com Web Push e, com o FCM configurado no servidor, o app Android (N4.2).
  */
 export function FounderDevices() {
   const [devices, setDevices] = useState<DeviceItem[] | null>(null);
@@ -31,6 +40,9 @@ export function FounderDevices() {
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<Record<string, string>>({});
   const now = useNow();
+  const native = hasNativePush();
+  const [nativeState, setNativeState] = useState<FcmRegState | null>(androidPushState());
+  useEffect(() => onAndroidPushState(setNativeState), []);
 
   const load = useCallback(() => {
     devicesApi.list().then(
@@ -62,7 +74,8 @@ export function FounderDevices() {
     if (!(await askConfirm({ title: `Revogar "${d.name}"?`, message: 'Este aparelho deixa de receber notificações. Para voltar a receber, ligue as notificações nele de novo.', confirmLabel: 'Revogar' }))) return;
     try {
       await devicesApi.revoke(d.id);
-      if (d.current) await disablePush(); // o próprio aparelho se desinscreve (senão renovaria a inscrição ao abrir)
+      if (d.current && d.channel === 'webpush') await disablePush(); // o próprio aparelho se desinscreve (senão renovaria a inscrição ao abrir)
+      // app Android: o servidor bloqueia a recriação silenciosa e o aparelho limpa a associação ao saber da mudança (devices:changed)
       toast('Aparelho revogado.');
       load();
     } catch (e) {
@@ -83,9 +96,26 @@ export function FounderDevices() {
     }
   }
 
+  async function reauthorize() {
+    setBusy('native');
+    try {
+      const s = await androidPushReauthorize();
+      toast(s === 'registered' ? 'Notificações ativadas neste aparelho.' : s === 'disabled' ? 'As notificações nativas ainda não estão ligadas no servidor.' : 'Ainda não deu para ativar: confira a permissão do Resenha nas configurações do Android.');
+      load();
+    } finally {
+      setBusy(null);
+    }
+  }
+  const fcmOn = !!devices?.some((d) => d.channel === 'fcm' && d.channelAvailable);
+
   return (
     <section className="fc-pref-group fc-devices" aria-label="Seus dispositivos">
       <h4>Seus dispositivos</h4>
+      {native && nativeState && NATIVE[nativeState] && (
+        <StateBox tone="warn" title="Notificações neste aparelho" action={<button className="fc-btn" disabled={busy === 'native'} onClick={() => void reauthorize()}>Ativar notificações neste aparelho</button>}>
+          {NATIVE[nativeState]}
+        </StateBox>
+      )}
       {error && (
         <StateBox tone="bad" title="Não foi possível carregar os dispositivos" action={<button className="fc-btn" onClick={load}>Tentar de novo</button>}>
           {error}
@@ -108,7 +138,7 @@ export function FounderDevices() {
                   </b>
                   <span className={`fc-dev-sum ${s.tone}`}>{d.channelAvailable ? s.text : 'Este tipo de aparelho ainda não recebe notificações em segundo plano'}</span>
                   <span className="fc-muted fc-dev-meta">
-                    Permissão {PERMISSION[d.permission]} · visto {relTime(d.lastSeenAt, now)}
+                    {CHANNEL[d.channel]} · permissão {PERMISSION[d.permission]} · visto {relTime(d.lastSeenAt, now)}
                     {d.lastAttemptAt ? ` · última tentativa ${relTime(d.lastAttemptAt, now)}` : ''}
                     {d.connected ? (d.foreground ? ' · app aberto agora' : ' · conectado') : ''}
                   </span>
@@ -136,7 +166,11 @@ export function FounderDevices() {
           })}
         </ul>
       )}
-      <p className="fc-muted fc-dev-foot">Hoje só navegadores com Web Push recebem avisos com o app fechado. O aplicativo Android e o de Windows ainda não recebem notificações em segundo plano.</p>
+      <p className="fc-muted fc-dev-foot">
+        {fcmOn
+          ? 'Navegadores com Web Push e o aplicativo Android (FCM) podem receber avisos com o app fechado; a entrega com o celular bloqueado ou em economia de bateria ainda não foi validada em aparelho real. O aplicativo de Windows ainda não recebe notificações em segundo plano.'
+          : 'Hoje só navegadores com Web Push recebem avisos com o app fechado. O aplicativo Android e o de Windows ainda não recebem notificações em segundo plano.'}
+      </p>
     </section>
   );
 }

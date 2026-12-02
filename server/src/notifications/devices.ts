@@ -263,6 +263,7 @@ export function deviceRoutes({ db, auth, rt, engine }: Deps): Router {
    *  - mesma conta + installId com token novo (renovação/rotação): mesma instalação; associação mantida se a sessão é a mesma;
    *  - repetir o mesmo registro: idempotente (mesma instalação, mesma associação);
    *  - instalação revogada pelo dono nesta MESMA sessão: 409, a não ser que a pessoa autorize de novo (reauthorize=true, gesto explícito);
+   *  - registro atrasado (seq menor que o último aceito): 412, nada muda;
    *  - FCM desligado (flag ou credenciais ausentes): {enabled:false} e NADA é gravado.
    */
   r.post(
@@ -298,7 +299,7 @@ export function deviceRoutes({ db, auth, rt, engine }: Deps): Router {
       let [row] = await db.query<Found>(`select ${cols} from push_subscriptions where endpoint = $1`, [b.token]);
       if (!row) [row] = await db.query<Found>(`select ${cols} from push_subscriptions where user_id = $1 and install_id = $2`, [uid, b.installId]);
       // registro ATRASADO (o app já fez um mais novo, talvez de outra conta): não restaura o vínculo anterior
-      if (row?.reg_seq !== null && row?.reg_seq !== undefined && b.seq < Number(row.reg_seq)) throw new HttpError(409, 'Registro antigo ignorado.');
+      if (row?.reg_seq !== null && row?.reg_seq !== undefined && b.seq < Number(row.reg_seq)) throw new HttpError(412, 'Registro antigo ignorado.');
       const keep = !!row && row.user_id === uid && row.session_hash === session && !!row.bind_id;
       const binding = keep ? row.bind_id! : newBinding();
       if (row) {
@@ -325,6 +326,18 @@ export function deviceRoutes({ db, auth, rt, engine }: Deps): Router {
       );
       changed(uid);
       return { ok: true, enabled: true, deviceId: id, binding };
+    }),
+  );
+
+  /** O app pergunta ANTES de gerar um token: com o FCM desligado ele nem conversa com o Google. */
+  r.get(
+    '/devices/fcm/config',
+    auth,
+    wrap(async (req) => {
+      const e = eng();
+      limit(`dev-read:${req.user!.id}`, 120, 60_000);
+      const a = e.adapters.get('fcm');
+      return { enabled: a.implemented || a.simulated };
     }),
   );
 

@@ -1,5 +1,6 @@
 import { api } from './api';
 import { isDesktop } from './desktop';
+import { hasNativePush } from './androidPush';
 
 /**
  * Notificações no celular (web push): o navegador guarda uma "inscrição" e o servidor manda
@@ -30,6 +31,7 @@ export function pushSupported() {
   return (
     typeof window !== 'undefined' &&
     !isDesktop && // o app de Windows já mostra as notificações dele
+    !hasNativePush() && // o app Android com FCM recebe pelo canal nativo (um canal por aparelho, sem aviso duplicado)
     'serviceWorker' in navigator &&
     'PushManager' in window &&
     'Notification' in window

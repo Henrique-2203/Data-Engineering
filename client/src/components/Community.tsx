@@ -9,6 +9,7 @@ import { Modal, useSubmit } from './Modals';
 import { Avatar } from './Avatar';
 import { formatDateTime, renderContent } from './chat/format';
 import { disablePush, enablePush, needsHomeScreen, pushActive, pushSupported } from '../lib/push';
+import { hasNativePush } from '../lib/androidPush';
 import { voice } from '../voice/engine';
 import { askConfirm } from '../lib/ask';
 
@@ -849,7 +850,9 @@ export function PushSettings() {
   if (!pushSupported()) {
     return (
       <p className="muted small">
-        {typeof window !== 'undefined' && 'serviceWorker' in navigator
+        {hasNativePush()
+          ? 'Neste app Android os avisos chegam pelas notificações do próprio Android (ajuste cada tipo nas configurações do sistema).'
+          : typeof window !== 'undefined' && 'serviceWorker' in navigator
           ? 'No app de Windows as notificações já aparecem pelo próprio app.'
           : 'Este navegador não recebe notificações com o Resenha fechado.'}
       </p>
