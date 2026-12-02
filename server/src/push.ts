@@ -92,7 +92,7 @@ export const loadSubscriptions = (db: Db, userIds: string[]) =>
 /** Instalações ATIVAS de todos os canais (a credencial vem junto, só para o adaptador usar). */
 export const loadDevices = (db: Db, userIds: string[]) =>
   db.query<DeviceRow>(
-    "select id, user_id, install_id, platform, channel, endpoint, p256dh, auth, name from push_subscriptions where user_id = any($1) and state = 'active' order by created_at",
+    "select id, user_id, install_id, platform, channel, endpoint, p256dh, auth, name, bind_id from push_subscriptions where user_id = any($1) and state = 'active' order by created_at",
     [userIds],
   );
 

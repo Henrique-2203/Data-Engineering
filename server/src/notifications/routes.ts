@@ -183,7 +183,7 @@ export function notificationRoutes({ db, rt, auth, engine }: RouteDeps): Router 
         deliveries,
         oldestDueSeconds: oldest?.seconds ?? 0,
         recent,
-        health: { leaseLost: e.leaseLost, publishFailures: e.publishFailureCount, lastPublishFailures: e.publishFailures, reconcile: e.reconcileStats },
+        health: { leaseLost: e.leaseLost, publishFailures: e.publishFailureCount, lastPublishFailures: e.publishFailures, reconcile: e.reconcileStats, fcm: e.fcmHealth() },
         testMode: e.testMode,
       };
     }),

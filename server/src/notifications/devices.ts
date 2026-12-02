@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import type { Db } from '../db.ts';
@@ -42,6 +42,11 @@ export interface DeviceItem {
 
 const TS = (c: string) => `to_char((${c}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 const INSTALL = z.string().regex(/^[\w-]{8,64}$/);
+/** token de registro do FCM: só o formato (letras, números, `_`, `-` e `:`); nunca sai em API, log ou diagnóstico */
+const FCM_TOKEN = z.string().regex(/^[\w:-]{32,4096}$/);
+/** associação revogável (instalação x conta x sessão): aleatória, sem relação com o token nem com a conta */
+const BIND = z.string().regex(/^[\w-]{16,64}$/);
+const newBinding = () => randomBytes(18).toString('base64url');
 
 export function summarize(d: { state: string; permission: string; last_result: string | null; last_attempt_at: string | null; confirmed_at: string | null }): DeliverySummary {
   if (d.state === 'expired') return 'expired';
@@ -141,6 +146,15 @@ export function deviceRoutes({ db, auth, rt, engine }: Deps): Router {
       eng();
       limit(`dev-write:${req.user!.id}`, 30, 60_000);
       const row = await mine(String(req.params.id), req.user!.id);
+      // FCM: a MESMA sessão não recria a instalação revogada em silêncio (o app reabre e registraria de novo): só com novo login ou
+      // com um gesto explícito da pessoa naquele aparelho ("Ativar notificações neste aparelho", reauthorize=true)
+      if (row.channel === 'fcm' && row.install_id) {
+        await db.query(
+          `insert into device_revocations (user_id, install_id, session_hash) select user_id, install_id, session_hash from push_subscriptions where id = $1 and user_id = $2
+           on conflict (user_id, install_id) do update set session_hash = excluded.session_hash, revoked_at = now()`,
+          [row.id, req.user!.id],
+        );
+      }
       await db.query('delete from push_subscriptions where id = $1 and user_id = $2', [row.id, req.user!.id]);
       changed(req.user!.id);
       return { ok: true };
@@ -188,7 +202,7 @@ export function deviceRoutes({ db, auth, rt, engine }: Deps): Router {
       if (row.state !== 'active') throw new HttpError(409, 'Esta inscrição expirou. Abra o Resenha neste aparelho para renová-la.');
       const adapter = e.adapters.get(row.channel);
       if (!adapter.implemented && !adapter.simulated) throw new HttpError(409, 'Este tipo de aparelho ainda não recebe notificações em segundo plano.');
-      const [secret] = await db.query<DeviceRow>('select id, user_id, install_id, platform, channel, endpoint, p256dh, auth, name from push_subscriptions where id = $1 and user_id = $2', [row.id, uid]);
+      const [secret] = await db.query<DeviceRow>('select id, user_id, install_id, platform, channel, endpoint, p256dh, auth, name, bind_id from push_subscriptions where id = $1 and user_id = $2', [row.id, uid]);
       const rid = randomUUID();
       const msg: DeviceMessage = { title: 'Resenha: teste de notificação', body: 'Você pediu este teste para este aparelho.', tag: `test:${row.id}`, kind: 'test', did: row.id, rid };
       await db.query('update push_subscriptions set test_rid = $2, test_sent_at = now(), confirmed_at = null where id = $1', [row.id, rid]);
@@ -237,6 +251,107 @@ export function deviceRoutes({ db, auth, rt, engine }: Deps): Router {
       const up = await db.query('update push_subscriptions set confirmed_at = coalesce(confirmed_at, now()), last_seen_at = now() where id = $1 and user_id = $2 and test_rid = $3 returning id', [row.id, req.user!.id, rid]);
       if (up.length) changed(req.user!.id);
       return { ok: true, confirmed: up.length > 0 };
+    }),
+  );
+
+  // ---------------- Android nativo (FCM, N4.2) ----------------
+
+  /**
+   * Registra/renova o token FCM DESTA instalação para a conta e a sessão atuais (a conta vem SEMPRE da sessão). Devolve a associação
+   * (`binding`) que o app guarda e compara com a de cada mensagem antes de mostrar.
+   *  - mesmo token em outra conta (troca de conta no aparelho): a instalação passa para quem está logado; associação NOVA;
+   *  - mesma conta + installId com token novo (renovação/rotação): mesma instalação; associação mantida se a sessão é a mesma;
+   *  - repetir o mesmo registro: idempotente (mesma instalação, mesma associação);
+   *  - instalação revogada pelo dono nesta MESMA sessão: 409, a não ser que a pessoa autorize de novo (reauthorize=true, gesto explícito);
+   *  - FCM desligado (flag ou credenciais ausentes): {enabled:false} e NADA é gravado.
+   */
+  r.post(
+    '/devices/fcm/register',
+    auth,
+    wrap(async (req) => {
+      const e = eng();
+      const uid = req.user!.id;
+      limit(`dev-fcm:${uid}`, 30, 60 * 60_000);
+      const b = parse(
+        z.object({
+          installId: INSTALL,
+          token: FCM_TOKEN,
+          permission: z.enum(['granted', 'denied', 'default']),
+          name: z.string().trim().min(1).max(40).optional(),
+          appVersion: z.string().regex(/^[\w.+-]{1,32}$/).optional(),
+          reauthorize: z.boolean().optional(),
+          /** contador crescente do app (por instalação): ordena os registros mesmo que as respostas cheguem fora de ordem */
+          seq: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+        }),
+        req.body,
+      );
+      const adapter = e.adapters.get('fcm');
+      if (!adapter.implemented && !adapter.simulated) return { ok: false, enabled: false };
+      const session = req.sessionHash;
+      if (!session) throw new HttpError(401, 'Sessão expirada. Entre novamente.');
+      const [revoked] = await db.query<{ n: number }>('select 1 as n from device_revocations where user_id = $1 and install_id = $2 and session_hash = $3', [uid, b.installId, session]);
+      if (revoked && !b.reauthorize) throw new HttpError(409, 'As notificações deste aparelho foram desativadas. Ative de novo neste aparelho para voltar a receber.');
+      if (revoked) await db.query('delete from device_revocations where user_id = $1 and install_id = $2', [uid, b.installId]);
+      // 1) mesmo token: é a mesma instalação do app (a conta pode ter mudado); 2) renovação: mesma conta + installId
+      type Found = { id: string; user_id: string; session_hash: string | null; bind_id: string | null; reg_seq: string | null };
+      const cols = 'id, user_id, session_hash, bind_id, reg_seq::text as reg_seq';
+      let [row] = await db.query<Found>(`select ${cols} from push_subscriptions where endpoint = $1`, [b.token]);
+      if (!row) [row] = await db.query<Found>(`select ${cols} from push_subscriptions where user_id = $1 and install_id = $2`, [uid, b.installId]);
+      // registro ATRASADO (o app já fez um mais novo, talvez de outra conta): não restaura o vínculo anterior
+      if (row?.reg_seq !== null && row?.reg_seq !== undefined && b.seq < Number(row.reg_seq)) throw new HttpError(409, 'Registro antigo ignorado.');
+      const keep = !!row && row.user_id === uid && row.session_hash === session && !!row.bind_id;
+      const binding = keep ? row.bind_id! : newBinding();
+      if (row) {
+        // outra linha desta conta com o mesmo installId (ex.: a inscrição Web Push antiga da WebView): sai, um canal por instalação
+        await db.query('delete from push_subscriptions where user_id = $1 and install_id = $2 and id <> $3', [uid, b.installId, row.id]);
+        await db.query(
+          `update push_subscriptions set user_id = $2, endpoint = $3, p256dh = null, auth = null, install_id = $4, platform = 'android', channel = 'fcm',
+             permission = $5, name = coalesce($6, case when user_id = $2 then name end, 'Android'), app_version = $7, bind_id = $8, state = 'active', expired_at = null,
+             failures = 0, session_hash = $9, reg_seq = $10, last_seen_at = now(), confirmed_at = case when user_id = $2 then confirmed_at end, test_rid = case when user_id = $2 then test_rid end
+           where id = $1`,
+          [row.id, uid, b.token, b.installId, b.permission, b.name ?? null, b.appVersion ?? null, binding, session, b.seq],
+        );
+        if (row.user_id !== uid) changed(row.user_id);
+        changed(uid);
+        return { ok: true, enabled: true, deviceId: row.id, binding };
+      }
+      const [{ n }] = await db.query<{ n: number }>('select count(*)::int as n from push_subscriptions where user_id = $1', [uid]);
+      if (n >= 10) await db.query('delete from push_subscriptions where id = (select id from push_subscriptions where user_id = $1 order by last_seen_at limit 1)', [uid]);
+      const id = randomUUID();
+      await db.query(
+        `insert into push_subscriptions (id, user_id, endpoint, install_id, platform, channel, name, permission, app_version, bind_id, session_hash, reg_seq)
+         values ($1, $2, $3, $4, 'android', 'fcm', $5, $6, $7, $8, $9, $10)`,
+        [id, uid, b.token, b.installId, b.name ?? 'Android', b.permission, b.appVersion ?? null, binding, session, b.seq],
+      );
+      changed(uid);
+      return { ok: true, enabled: true, deviceId: id, binding };
+    }),
+  );
+
+  /** O app confere a PRÓPRIA associação (ao abrir/voltar e quando a lista de aparelhos muda): se não vale mais, limpa tudo do aparelho. */
+  r.post(
+    '/devices/fcm/status',
+    auth,
+    wrap(async (req) => {
+      eng();
+      limit(`dev-read:${req.user!.id}`, 120, 60_000);
+      const b = parse(z.object({ installId: INSTALL, binding: BIND }), req.body);
+      const [row] = await db.query<{ state: string }>("select state from push_subscriptions where user_id = $1 and install_id = $2 and channel = 'fcm' and bind_id = $3 and session_hash = $4", [req.user!.id, b.installId, b.binding, req.sessionHash ?? '']);
+      return { bound: !!row, active: row?.state === 'active' };
+    }),
+  );
+
+  /** Sair / desativar neste aparelho: remove a instalação FCM da PRÓPRIA conta (a sessão apagada também a remove, por FK). */
+  r.post(
+    '/devices/fcm/unregister',
+    auth,
+    wrap(async (req) => {
+      eng();
+      limit(`dev-write:${req.user!.id}`, 30, 60_000);
+      const { installId } = parse(z.object({ installId: INSTALL }), req.body);
+      const del = await db.query("delete from push_subscriptions where user_id = $1 and install_id = $2 and channel = 'fcm' returning id", [req.user!.id, installId]);
+      if (del.length) changed(req.user!.id);
+      return { ok: true, removed: del.length };
     }),
   );
 

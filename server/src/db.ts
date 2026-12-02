@@ -749,6 +749,20 @@ begin
     alter table notification_push_attempts add constraint notification_push_attempts_status_v2 check (status in ('accepted', 'temporary', 'permanent', 'skipped'));
   end if;
 end $$;
+-- v67: Android nativo com FCM (N4.2). bind_id = identificador de ASSOCIAÇÃO revogável (instalação x conta x sessão): nasce a cada registro,
+-- vai em toda mensagem FCM e o app só mostra o que traz a associação ATUAL dele (mensagem atrasada da conta anterior é descartada).
+-- device_revocations: instalação revogada pelo dono não é recriada em silêncio pela MESMA sessão (só com novo login ou gesto explícito).
+alter table push_subscriptions add column if not exists bind_id text;
+alter table push_subscriptions add column if not exists app_version text;
+-- reg_seq: contador crescente do próprio app; um registro ATRASADO (número menor) nunca desfaz um mais novo (troca de conta, rotação)
+alter table push_subscriptions add column if not exists reg_seq bigint;
+create table if not exists device_revocations (
+  user_id text not null references users(id) on delete cascade,
+  install_id text not null,
+  session_hash text references sessions(token_hash) on delete cascade,
+  revoked_at timestamptz not null default now(),
+  primary key (user_id, install_id)
+);
 -- v65: suporte conversacional (N3.1): o chamado continua sendo support_tickets + support_messages. Acrescenta quem encerrou e quando
 -- (encerramento efetivo x simples resposta), limite de reaberturas, tipo de cada mensagem (conversa x evento) e id do cliente (envio sem duplicar).
 alter table support_tickets add column if not exists closed_by text check (closed_by in ('user', 'team'));

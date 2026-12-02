@@ -28,6 +28,8 @@ export interface DeviceRow {
   p256dh: string | null;
   auth: string | null;
   name: string | null;
+  /** FCM (N4.2): associação revogável atual desta instalação (vai na mensagem; o app descarta o que não for dela) */
+  bind_id?: string | null;
 }
 
 /** Mensagem GENÉRICA (título e texto do catálogo; nunca assunto, nomes, e-mails, IPs, valores ou tokens). */
@@ -35,19 +37,24 @@ export interface DeviceMessage {
   title: string;
   body: string;
   tag: string;
-  kind: 'engine' | 'test';
+  /** engine = aviso do motor (nid); test = teste de instalação (did/rid); support = resposta do suporte à pessoa (sid) */
+  kind: 'engine' | 'test' | 'support';
   nid?: string;
   sid?: string;
   priority?: number;
   /** teste de instalação: id da instalação e do recibo, para o aparelho confirmar que mostrou */
   did?: string;
   rid?: string;
+  /** fim do prazo de ENTREGA (ISO): depois dele o provedor não deve mais entregar (FCM: android.ttl) */
+  expiresAt?: string;
 }
 
 export interface DeviceDelivery {
   id: string;
   result: 'accepted' | 'temporary' | 'permanent' | 'skipped';
   detail?: string;
+  /** falha temporária: o provedor pediu para esperar (Retry-After), em ms */
+  retryAfterMs?: number;
 }
 
 export interface DeviceAdapter {

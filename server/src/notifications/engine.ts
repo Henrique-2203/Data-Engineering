@@ -3,7 +3,8 @@ import type { Db } from '../db.ts';
 import { config } from '../config.ts';
 import { isPlatformAdmin } from '../reports.ts';
 import { createWebPushAdapter, loadDevices, type sendToSubscriptions } from '../push.ts';
-import { AdapterRegistry, SimulatedFcmAdapter, type DeviceMessage } from './adapters.ts';
+import { AdapterRegistry, SimulatedFcmAdapter, type DeviceAdapter, type DeviceMessage } from './adapters.ts';
+import { FcmAdapter, fcmReady, googleAdcAuth } from './fcm.ts';
 import { LOCKED_CATEGORIES, type DeliveryMode, type NotificationCategory, type NotificationPriority, type NotificationScope, type NotificationSocketEvent, type NotificationTarget } from '../../../shared/notifications.ts';
 import { DELIVERY_TTL_MS, EVENT_TYPES, type EventTypeName, isEventType } from './catalog.ts';
 import { setEngine } from './hub.ts';
@@ -61,6 +62,8 @@ export interface DeliveryContext {
   body: string;
   target: NotificationTarget;
   createdAt: string;
+  /** fim do prazo de ENTREGA desta linha da fila (ISO); o provedor recebe o tempo restante (FCM: ttl) */
+  expiresAt?: string;
 }
 
 /**
@@ -72,7 +75,7 @@ export interface DeliveryContext {
  *  - retry:    falha temporária (`accepted` = quantas inscrições já aceitaram, para fechar como parcial se esgotar);
  *  - failed:   falha definitiva; suppressed: decidido não enviar (preferência, revogação, sem aparelho...).
  */
-export type AdapterResult = { result: 'accepted' | 'partial' | 'emitted' | 'no_client' | 'retry' | 'failed' | 'suppressed'; detail?: string; accepted?: number };
+export type AdapterResult = { result: 'accepted' | 'partial' | 'emitted' | 'no_client' | 'retry' | 'failed' | 'suppressed'; detail?: string; accepted?: number; retryAfterMs?: number };
 
 // ----------------------------------------------------------------------------------------------
 // Decisão de entrega: função PURA (testável sem banco)
@@ -183,6 +186,11 @@ export interface EngineOptions {
   pushSender?: typeof sendToSubscriptions;
   /** testes: registra o simulador de FCM (sem credenciais nem rede) no canal fcm */
   simulateFcm?: boolean;
+  /**
+   * N4.2: adaptador FCM a usar (testes: FcmAdapter com OAuth fictício e transporte local). Sem isto, o FCM REAL só é registrado com
+   * FCM_ENABLED=1, FCM_PROJECT_ID e GOOGLE_APPLICATION_CREDENTIALS; faltando qualquer um, o canal fica "não implementado" e nada é enviado.
+   */
+  fcm?: DeviceAdapter | null;
   /** troca os transportes (testes) */
   adapters?: Partial<Record<'socket' | 'webpush', (ctx: DeliveryContext) => Promise<AdapterResult>>>;
 }
@@ -219,6 +227,8 @@ export class NotificationEngine {
     // central de operações (N3): ocorrências ativas; o aviso P0 reaproveita o catálogo e a fila da N1 (uma vez por geração da ocorrência)
     // adaptadores de entrega POR CANAL (N4.1): só o Web Push é real; fcm/electron ficam "não implementados" (nunca afirmam sucesso)
     this.adapters = new AdapterRegistry([createWebPushAdapter(db, opts.pushSender)]);
+    if (opts.fcm) this.adapters.register(opts.fcm);
+    else if (opts.fcm === undefined && fcmReady()) this.adapters.register(new FcmAdapter({ projectId: config.fcm.projectId!, auth: googleAdcAuth() }));
     if (opts.simulateFcm) {
       this.fcmSimulator = new SimulatedFcmAdapter();
       this.adapters.register(this.fcmSimulator);
@@ -234,6 +244,35 @@ export class NotificationEngine {
   readonly ops: OpsService;
   /** Adaptadores de entrega por canal (N4.1). */
   readonly adapters: AdapterRegistry;
+  /**
+   * Aviso DIRETO pelo FCM fora da fila (N4.2), para o fluxo que já existe sem fila: a resposta do suporte à pessoa (o Web Push dele continua
+   * no sendPush). Texto genérico + `sid` só. Só envia com o FCM REAL disponível (flag e credenciais); o aparelho com o app em primeiro plano
+   * é poupado (o Socket.IO já mostrou); a atividade em OUTRO aparelho não cala o celular. Sem retentativa, como o envio que já existia.
+   */
+  async deliverDirectFcm(userId: string, msg: DeviceMessage): Promise<number> {
+    if (this.stopped || !this.adapters.available('fcm')) return 0;
+    try {
+      const presence = this.opts.rt?.presence;
+      const devices = (await loadDevices(this.db, [userId])).filter((d) => d.channel === 'fcm' && !(d.install_id && presence?.isDeviceForeground(userId, d.install_id)));
+      if (!devices.length) return 0;
+      const out = await this.adapters.get('fcm').send(this.db, devices, { ...msg, expiresAt: msg.expiresAt ?? new Date(Date.now() + 12 * 3600_000).toISOString() });
+      for (const r of out) {
+        await this.db.query('update push_subscriptions set last_attempt_at = now(), last_result = $2, last_detail = $3 where id = $1', [r.id, r.result, r.result === 'accepted' ? null : (r.detail ?? null)]);
+        if (r.result === 'permanent' && r.detail === 'gone') await this.db.query("update push_subscriptions set state = 'expired', expired_at = now() where id = $1", [r.id]);
+      }
+      return out.filter((r) => r.result === 'accepted').length;
+    } catch (e) {
+      console.warn('[fcm] aviso direto falhou', sanitizeError(e));
+      return 0;
+    }
+  }
+
+  /** FCM (N4.2) para o diagnóstico da equipe: ligado ou não e só CONTAGENS por classe de resultado (nunca tokens, ids ou payloads) */
+  fcmHealth() {
+    const a = this.adapters.get('fcm');
+    const stats = a instanceof FcmAdapter ? { ...a.stats } : null;
+    return { available: this.adapters.available('fcm'), simulated: a.simulated, stats };
+  }
   /** só nos testes (simulateFcm): o que o simulador "enviou" */
   fcmSimulator: SimulatedFcmAdapter | null = null;
 
@@ -462,14 +501,14 @@ export class NotificationEngine {
     for (const x of spent) await this.settleExhausted(x.id, x.notification_id, x.channel, x.attempts, 0, 'tentativas esgotadas (reserva vencida)');
     // 2) reserva um lote: cada linha ganha um TOKEN de reserva (lease); só quem tem o token grava o resultado
     const lease = randomUUID();
-    const claimed = await db.query<{ id: string; notification_id: string; user_id: string; channel: 'socket' | 'webpush'; attempts: number }>(
+    const claimed = await db.query<{ id: string; notification_id: string; user_id: string; channel: 'socket' | 'webpush'; attempts: number; exp: string }>(
       `update notification_outbox o set status = 'processing', attempts = o.attempts + 1, lease = $3::text, locked_until = now() + make_interval(secs => $2::double precision)
        where o.id in (
          select id from notification_outbox
          where (status in ('queued', 'retry') and next_attempt_at <= now()) or (status = 'processing' and locked_until < now() and attempts < $4::int)
          order by next_attempt_at, id limit $1::int for update skip locked
        )
-       returning o.id, o.notification_id, o.user_id, o.channel, o.attempts`,
+       returning o.id, o.notification_id, o.user_id, o.channel, o.attempts, to_char(o.expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as exp`,
       [this.batch, this.lockSeconds, lease, this.maxAttempts],
     );
     if (!claimed.length) return 0;
@@ -544,7 +583,7 @@ export class NotificationEngine {
         await this.finish(c, lease, { result: 'suppressed', detail: decision.reason });
         continue;
       }
-      const ctx: DeliveryContext = { outboxId: c.id, notificationId: n.id, userId: n.user_id, username: n.username, channel: c.channel, attempts: c.attempts, scope: n.scope, category: n.category, priority: n.priority, title: n.title, body: n.body, target: n.target, createdAt: n.created_at };
+      const ctx: DeliveryContext = { outboxId: c.id, notificationId: n.id, userId: n.user_id, username: n.username, channel: c.channel, attempts: c.attempts, scope: n.scope, category: n.category, priority: n.priority, title: n.title, body: n.body, target: n.target, createdAt: n.created_at, expiresAt: c.exp };
       let res: AdapterResult;
       try {
         const adapter = this.opts.adapters?.[c.channel] ?? (c.channel === 'socket' ? this.socketAdapter : this.webpushAdapter);
@@ -613,7 +652,9 @@ export class NotificationEngine {
       }
       case 'retry':
         if (c.attempts < this.maxAttempts) {
-          if (!(await own("update notification_outbox set status = 'retry', locked_until = null, lease = null, last_error = $3, next_attempt_at = now() + make_interval(secs => $4::double precision / 1000)", detail, backoffMs(c.attempts))).length) return lost();
+          // o provedor pediu para esperar (Retry-After): nunca antes disso; o prazo de entrega continua valendo (vencido = expirada)
+          const wait = Math.min(Math.max(backoffMs(c.attempts), res.retryAfterMs ?? 0), 3_600_000);
+          if (!(await own("update notification_outbox set status = 'retry', locked_until = null, lease = null, last_error = $3, next_attempt_at = now() + make_interval(secs => $4::double precision / 1000)", detail, wait)).length) return lost();
           return this.record(c.id, c.notification_id, c.channel, 'temp_failed', c.attempts, detail ?? undefined);
         }
         // esgotou: parcial se alguma inscrição já aceitou; senão falha definitiva
@@ -664,7 +705,7 @@ export class NotificationEngine {
     if (!devices.length && !prior.some((p) => p.status === 'accepted')) return { result: 'suppressed', detail: 'no_device' };
     const done = new Map(prior.map((p) => [p.subscription_id, p.status]));
     const todo = devices.filter((d) => !done.has(d.id) || done.get(d.id) === 'temporary');
-    const payload: DeviceMessage = { title: ctx.title, body: ctx.body, tag: `n:${ctx.notificationId}`, kind: 'engine', nid: ctx.notificationId, priority: ctx.priority };
+    const payload: DeviceMessage = { title: ctx.title, body: ctx.body, tag: `n:${ctx.notificationId}`, kind: 'engine', nid: ctx.notificationId, priority: ctx.priority, expiresAt: ctx.expiresAt };
     const mark = async (id: string, status: St, detail?: string) => {
       await this.db.query(
         `insert into notification_push_attempts (outbox_id, subscription_id, status, attempts, last_error) values ($1, $2, $3, 1, $4)
@@ -678,22 +719,27 @@ export class NotificationEngine {
     const foreground = (d: { install_id: string | null }) => ctx.priority >= 3 && !!d.install_id && !!presence?.isDeviceForeground(ctx.userId, d.install_id);
     const send = todo.filter((d) => !foreground(d));
     for (const d of todo.filter(foreground)) await mark(d.id, 'skipped', 'foreground');
+    let retryAfterMs = 0;
     if (send.length) {
-      if (this.testMode) {
-        testOutbox.push({ channel: 'webpush', userId: ctx.userId, nid: ctx.notificationId, title: payload.title, body: payload.body, priority: ctx.priority, target: ctx.target, subscriptions: send.length });
-        for (const d of send) await mark(d.id, 'accepted');
-      } else {
-        for (const channel of ['webpush', 'fcm', 'electron'] as const) {
-          const group = send.filter((d) => d.channel === channel);
-          if (!group.length) continue;
-          const out = await this.adapters.get(channel).send(this.db, group, payload);
-          const byId = new Map(out.map((r) => [r.id, r]));
-          for (const d of group) {
-            const r = byId.get(d.id) ?? { result: 'permanent' as const, detail: 'sem resultado do adaptador' };
-            await mark(d.id, r.result, r.detail);
-            // credencial encerrada (provedor disse que não existe mais): a instalação passa a "expirada" (o aparelho reinscreve ao abrir)
-            if (r.result === 'permanent' && r.detail === 'gone') await this.db.query("update push_subscriptions set state = 'expired', expired_at = now() where id = $1", [d.id]);
-          }
+      // caixa de TESTE: nada sai de verdade, EXCETO o FCM real quando o dono o configurou explicitamente (teste real autorizado no laboratório)
+      const realFcm = this.testMode && this.adapters.available('fcm');
+      const simulatedHere = this.testMode ? send.filter((d) => !(realFcm && d.channel === 'fcm')) : [];
+      const real = this.testMode ? send.filter((d) => realFcm && d.channel === 'fcm') : send;
+      if (simulatedHere.length) {
+        testOutbox.push({ channel: 'webpush', userId: ctx.userId, nid: ctx.notificationId, title: payload.title, body: payload.body, priority: ctx.priority, target: ctx.target, subscriptions: simulatedHere.length });
+        for (const d of simulatedHere) await mark(d.id, 'accepted');
+      }
+      for (const channel of ['webpush', 'fcm', 'electron'] as const) {
+        const group = real.filter((d) => d.channel === channel);
+        if (!group.length) continue;
+        const out = await this.adapters.get(channel).send(this.db, group, payload);
+        const byId = new Map(out.map((r) => [r.id, r]));
+        for (const d of group) {
+          const r = byId.get(d.id) ?? { result: 'permanent' as const, detail: 'sem resultado do adaptador' };
+          await mark(d.id, r.result, r.detail);
+          if (r.result === 'temporary' && r.retryAfterMs) retryAfterMs = Math.max(retryAfterMs, r.retryAfterMs);
+          // credencial encerrada (provedor disse que não existe mais): a instalação passa a "expirada" (o aparelho reinscreve ao abrir)
+          if (r.result === 'permanent' && r.detail === 'gone') await this.db.query("update push_subscriptions set state = 'expired', expired_at = now() where id = $1", [d.id]);
         }
       }
     }
@@ -714,7 +760,7 @@ export class NotificationEngine {
     }
     const total = acc + tmp + perm;
     const extra = `${moved ? `; ${moved} saiu(íram) da conta` : ''}${skipped ? `; ${skipped} não tentada(s)` : ''}`;
-    if (tmp > 0) return { result: 'retry', accepted: acc, detail: `parcial: aceito por ${acc} de ${total}; ${tmp} com falha temporária${extra}` };
+    if (tmp > 0) return { result: 'retry', accepted: acc, detail: `parcial: aceito por ${acc} de ${total}; ${tmp} com falha temporária${extra}`, ...(retryAfterMs ? { retryAfterMs } : {}) };
     if (acc === 0) {
       if (perm > 0) return { result: 'failed', detail: `todas as ${perm} inscrição(ões) encerradas ou recusadas${extra}` };
       const why = now.find((r) => r.status === 'skipped')?.last_error;

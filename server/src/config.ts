@@ -33,6 +33,16 @@ export const config = {
     tickMs: Number(process.env.NOTIFICATION_TICK_MS) || 30 * 60_000,
     maxAttempts: Number(process.env.NOTIFICATION_MAX_ATTEMPTS) || 6,
   },
+  /**
+   * Firebase Cloud Messaging (N4.2, Android nativo). DESLIGADO por padrão. Só envia de verdade com as TRÊS condições: o motor ligado,
+   * FCM_ENABLED=1 e credenciais por Application Default Credentials (GOOGLE_APPLICATION_CREDENTIALS apontando para o arquivo JSON da
+   * conta de serviço; o conteúdo nunca é lido por este código, só pela biblioteca oficial do Google). FCM_PROJECT_ID é o id do projeto.
+   */
+  fcm: {
+    enabled: process.env.FCM_ENABLED === '1',
+    projectId: process.env.FCM_PROJECT_ID || null,
+    credentialsFile: process.env.GOOGLE_APPLICATION_CREDENTIALS || null,
+  },
   /** ADMIN_REQUIRE_2FA=1: o painel da equipe só abre para quem ativou a verificação em duas etapas */
   adminRequire2fa: process.env.ADMIN_REQUIRE_2FA === '1',
   maxVoicePeers: Number(process.env.MAX_VOICE_PEERS ?? 10),

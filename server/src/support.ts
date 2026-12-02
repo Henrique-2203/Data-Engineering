@@ -9,7 +9,7 @@ import { limit } from './security.ts';
 import { userJson, type requireAuth } from './auth.ts';
 import { alertUser } from './account.ts';
 import { sendPush } from './push.ts';
-import { notify } from './notifications/hub.ts';
+import { getEngine, notify } from './notifications/hub.ts';
 import { isPlatformAdmin } from './reports.ts';
 import type { SupportCategory, SupportTicket } from '../../shared/types.ts';
 
@@ -151,6 +151,8 @@ export function registerSupportRoutes(r: Router, db: Db, rt: Realtime, auth: Ret
         // a resposta da equipe avisa a pessoa (app, celular e e-mail), SEM o conteúdo do chamado nos avisos externos
         rt.emitUser(t.user.id, 'support:update', { id: t.id });
         await sendPush(db, [t.user.id], { title: 'Suporte do Resenha respondeu', body: 'Você tem uma resposta nova no seu chamado.', tag: `support:${t.id}`, sid: t.id }, { onlyAway: rt });
+        // Android nativo (N4.2): mesmo texto genérico e só o id do chamado; só sai com o FCM real ligado (motor + flag + credenciais)
+        await getEngine()?.deliverDirectFcm(t.user.id, { title: 'Suporte do Resenha respondeu', body: 'Você tem uma resposta nova no seu chamado.', tag: `support:${t.id}`, kind: 'support', sid: t.id, priority: 2 });
         await alertUser(db, t.user.id, 'O suporte do Resenha respondeu', [
           'A equipe respondeu o seu chamado de suporte.',
           'Para ler e responder, abra o Resenha e clique na boia 🛟 (Suporte), no pé da coluna de servidores, à esquerda. Ela fica com um número enquanto tiver resposta nova.',
