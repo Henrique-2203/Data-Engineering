@@ -97,6 +97,9 @@ try {
   assert(/Este aparelho/.test(txt), '"Este aparelho" marcado');
   assert(!/sim-ok-token|fcm-token|p256dh/i.test(txt), 'a tela não mostra token nem chaves');
   step('"Seus dispositivos" identifica a inscrição Android (FCM) deste aparelho, sem segredos');
+  const t = await lab.api(`/devices/${mine.id}/test`, {}, lab.users.equipe.token);
+  assert(t.result === 'accepted' && t.simulated === true && /SIMULADO/.test(t.message), `teste do dono no laboratório: aceito e marcado como SIMULADO (${JSON.stringify(t)})`);
+  step('"Enviar teste" no laboratório simulado: resultado honesto (SIMULADO), nada sai para o Google');
 
   // ---- 2. toque numa notificação com o app ABERTO: abre o detalhe sem recarregar ----
   await page.keyboard.press('Escape');

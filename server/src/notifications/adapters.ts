@@ -85,9 +85,12 @@ export class SimulatedFcmAdapter implements DeviceAdapter {
   readonly implemented = false;
   readonly simulated = true;
   readonly sent: { deviceId: string; message: DeviceMessage }[] = [];
+  /** laboratório (FCM_SIMULATED): o app Android de verdade manda um token real; aqui ele é "aceito" como SIMULADO, sem rede */
+  constructor(private readonly acceptAll = false) {}
   async send(_db: Db, devices: DeviceRow[], msg: DeviceMessage): Promise<DeviceDelivery[]> {
     return devices.map((d) => {
       this.sent.push({ deviceId: d.id, message: msg });
+      if (this.acceptAll) return { id: d.id, result: 'accepted' as const, detail: 'simulated' };
       if (d.endpoint.startsWith('sim-ok-')) return { id: d.id, result: 'accepted' as const, detail: 'simulated' };
       if (d.endpoint.startsWith('sim-temp-')) return { id: d.id, result: 'temporary' as const, detail: 'simulated' };
       if (d.endpoint.startsWith('sim-gone-')) return { id: d.id, result: 'permanent' as const, detail: 'gone' };

@@ -184,8 +184,8 @@ export interface EngineOptions {
   autoKick?: boolean;
   /** troca o envio ao provedor de Web Push (testes: simula aceite parcial, falhas temporárias e permanentes por inscrição) */
   pushSender?: typeof sendToSubscriptions;
-  /** testes: registra o simulador de FCM (sem credenciais nem rede) no canal fcm */
-  simulateFcm?: boolean;
+  /** testes: registra o simulador de FCM (sem credenciais nem rede) no canal fcm; 'lab' = aceita qualquer token (marcado como simulado) */
+  simulateFcm?: boolean | 'lab';
   /**
    * N4.2: adaptador FCM a usar (testes: FcmAdapter com OAuth fictício e transporte local). Sem isto, o FCM REAL só é registrado com
    * FCM_ENABLED=1, FCM_PROJECT_ID e GOOGLE_APPLICATION_CREDENTIALS; faltando qualquer um, o canal fica "não implementado" e nada é enviado.
@@ -230,7 +230,7 @@ export class NotificationEngine {
     if (opts.fcm) this.adapters.register(opts.fcm);
     else if (opts.fcm === undefined && fcmReady()) this.adapters.register(new FcmAdapter({ projectId: config.fcm.projectId!, auth: googleAdcAuth() }));
     if (opts.simulateFcm) {
-      this.fcmSimulator = new SimulatedFcmAdapter();
+      this.fcmSimulator = new SimulatedFcmAdapter(opts.simulateFcm === 'lab');
       this.adapters.register(this.fcmSimulator);
     }
     this.ops = new OpsService(db);
@@ -799,7 +799,7 @@ export function startNotificationEngine(db: Db, rt: RealtimeLike): NotificationE
     setEngine(null);
     return null;
   }
-  const engine = new NotificationEngine(db, { rt, simulateFcm: config.fcm.simulated });
+  const engine = new NotificationEngine(db, { rt, simulateFcm: config.fcm.simulated ? 'lab' : false });
   setEngine(engine);
   engine.start();
   console.log(`[notificações] motor ligado${config.notificationEngine.testOutbox ? ' (caixa de TESTE: nada é enviado de verdade)' : ''}`);

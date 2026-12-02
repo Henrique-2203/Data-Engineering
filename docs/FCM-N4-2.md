@@ -68,7 +68,7 @@ WebView (site): fcmRegistrar ─► GET /devices/fcm/config ─► token pela po
 | `FCM_ENABLED` | desligada | `1` liga o FCM **real** — só funciona junto das duas abaixo. |
 | `FCM_PROJECT_ID` | — | `resenhabr-1a314`. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | — | **caminho** do JSON da conta de serviço (lido só pela biblioteca do Google). Arquivo inexistente = FCM desligado. |
-| `FCM_SIMULATED` | desligada | `1` só no laboratório (com `NOTIFICATION_TEST_OUTBOX=1`, nunca em produção): canal simulado, nada sai para o Google. |
+| `FCM_SIMULATED` | desligada | `1` só no laboratório (com `NOTIFICATION_TEST_OUTBOX=1`, nunca em produção): canal simulado que aceita o token do app real **marcado como SIMULADO**; nada sai para o Google. Não use junto do modo real. |
 
 ## 5. Arquivos de configuração (nunca no git; o `.gitignore` já bloqueia)
 - **JSON privado da conta de serviço:** guarde **fora** da pasta do projeto (ex.: `C:\Users\<você>\ResenhaSegredos\fcm-conta-servico.json`) e
@@ -129,7 +129,7 @@ cd ..
 |---|---|---|
 | `node --import tsx e2e/fcm.ts` | requisição HTTP v1 (caminho, `Bearer` fictício, só dados, prioridade, ttl), sucesso, parcial, Retry-After, token encerrado, token inválido (3×), payload inválido sem revogar, autenticação, sem credencial = zero chamadas, limite, rede, prazo vencido, registro/repetição/rotação, Web Push antigo substituído, troca de conta, registro atrasado (412), logout/sessão, reinstalação, revogação sem recriação + reautorização, teste do dono + recibo, suporte, flag desligada, motor desligado, sem segredos em respostas e logs | ✅ 88 verificações |
 | `node --import tsx e2e/fcm-registrar.mts` | registrador do cliente contra a API real: inicial, repetição, rotação, **resposta atrasada após logout**, troca de conta no meio, concorrência, revogação remota, reautorização, sessão expirada, FCM desligado (nem pede token) | ✅ 22 verificações |
-| `node e2e/fcm-ui.mjs` | navegador + servidor do laboratório + ponte Android **simulada**: registro, "Seus dispositivos", toque sem recarregar, um canal por aparelho, revogação, logout, outra conta | ✅ |
+| `node e2e/fcm-ui.mjs` | navegador + servidor do laboratório + ponte Android **simulada**: registro, "Seus dispositivos", "Enviar teste" marcado SIMULADO, toque sem recarregar, um canal por aparelho, revogação, logout, outra conta | ✅ |
 | `PushLogicTest` (JUnit, rodado com `javac` + JUnit do Maven Central) | associação, vencida/inválida, primeiro plano, canais, deep links, tags/deduplicação, permissão Android 13 | ✅ 7 testes |
 | Compilação Java do app | todo o código Java contra o framework Android 35 (`android-all` do Robolectric) com **stubs** do Firebase | ✅ (só avisos de API obsoleta) |
 | Build Gradle/APK, emulador, aparelho | — | ❌ **não executado**: `dl.google.com`/Maven do Google bloqueado aqui; sem emulador |
