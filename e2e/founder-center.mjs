@@ -327,7 +327,7 @@ try {
   assert((await p.locator('.fc-pref', { hasText: 'Segurança' }).first().locator('.fc-lock svg').count()) === 1, 'com o cadeado');
   eq(await modeSel('Suporte').locator('option').count(), 4, 'Suporte oferece os 4 modos (allowed)');
   assert(/Resenha Daily ainda não está disponível/.test(await p.locator('.fc-prefs').innerText()), 'explica que o Resenha Daily ainda não existe');
-  assert((await p.locator('.fc-pref-group').count()) === 4, 'categorias agrupadas por finalidade');
+  assert((await p.locator('.fc-pref-group:not(.fc-devices)').count()) === 4, 'categorias agrupadas por finalidade');
   const rowH = await p.locator('.fc-pref').first().evaluate((e) => e.getBoundingClientRect().height);
   assert(rowH < 80, `linhas compactas (altura ${rowH})`);
   await modeSel('Suporte').selectOption('center');
