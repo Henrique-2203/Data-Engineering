@@ -1,6 +1,7 @@
 import { Bell, Home, ListChecks, LayoutPanelLeft, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { closeModal, openModal, useApp } from '../../store/app';
+import { setViewContext } from '../../lib/socket';
 import { initNotifications, syncNotifications, useNotifications } from '../../store/notifications';
 import { Avatar } from '../Avatar';
 import './founder.css';
@@ -77,6 +78,11 @@ export function FounderCenter({ tab: initialTab, notificationId, filter }: { tab
     setFounderOpen(true);
     return () => setFounderOpen(false);
   }, []);
+  // informa ao servidor o que esta instalação está vendo (só informativo para decidir avisos; nunca autoriza nada)
+  useEffect(() => {
+    setViewContext(`founder-${tab}`);
+    return () => setViewContext(null);
+  }, [tab]);
   useEffect(() => {
     if (admin && (engine === 'unknown' || engine === 'error')) void initNotifications();
   }, [admin, engine]);

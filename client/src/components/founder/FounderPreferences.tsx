@@ -1,13 +1,12 @@
-import { Check, Loader2, Lock, Smartphone } from 'lucide-react';
+import { Check, Loader2, Lock } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { DeliveryMode, NotificationCategory, NotificationPreference } from '../../../../shared/notifications';
 import { ApiError } from '../../lib/api';
 import { notificationsApi } from '../../lib/notificationsApi';
-import { pushActive, pushSupported } from '../../lib/push';
-import { openModal } from '../../store/app';
 import { useNotifications } from '../../store/notifications';
 import { EngineGate } from './EngineGate';
 import { categoryIcon, categoryLabel, Skeleton, StateBox } from './meta';
+import { FounderDevices } from './FounderDevices';
 
 const MODE_LABEL: Record<DeliveryMode, string> = { immediate: 'Imediato', digest: 'Resumo', center: 'Somente central', off: 'Desligado' };
 const MODE_HELP: Record<DeliveryMode, string> = {
@@ -65,7 +64,6 @@ export function FounderPreferences() {
     }
   }
 
-  const push = pushSupported() ? (pushActive() ? 'ativado' : 'desativado') : 'indisponível';
   const byCat = new Map((prefs ?? []).map((p) => [p.category, p]));
   const known = new Set(GROUPS.flatMap((g) => g.categories));
   const groups = [...GROUPS, ...((prefs ?? []).some((p) => !known.has(p.category)) ? [{ title: 'Outras', categories: (prefs ?? []).filter((p) => !known.has(p.category)).map((p) => p.category) }] : [])];
@@ -142,16 +140,7 @@ export function FounderPreferences() {
               </section>
             ) : null;
           })}
-        <div className="fc-device">
-          <Smartphone size={20} aria-hidden />
-          <div>
-            <b>Notificações neste aparelho: {push}</b>
-            <p className="fc-muted">O envio para o celular depende de o navegador estar inscrito. Ainda não foi validado com o app fechado ou o celular bloqueado.</p>
-          </div>
-          <button className="fc-btn" onClick={() => openModal({ kind: 'userSettings', section: 'notifications' })}>
-            Ajustar
-          </button>
-        </div>
+        <FounderDevices />
       </div>
     </EngineGate>
   );

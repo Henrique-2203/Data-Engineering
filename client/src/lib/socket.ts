@@ -24,6 +24,7 @@ import {
 import { useVoice } from '../store/voice';
 import { onIncomingMessage } from './notify';
 import { playSound } from './sounds';
+import { installId } from './push';
 import { bindNotificationSocket, onNotificationSocketReady } from '../store/notifications';
 
 let socket: Socket | null = null;
@@ -45,7 +46,7 @@ export function connectSocket() {
   disconnectSocket();
   // diz ao servidor se o Resenha está visível (quem não está com ele aberto recebe notificação no celular)
   const visible = () => document.visibilityState === 'visible';
-  const s = io({ transports: ['websocket', 'polling'], auth: (cb) => cb({ visible: visible() }) });
+  const s = io({ transports: ['websocket', 'polling'], auth: (cb) => cb({ visible: visible(), installId: installId() }) });
   socket = s;
   onVisibility = () => s.emit('client:active', visible());
   document.addEventListener('visibilitychange', onVisibility);
@@ -212,6 +213,8 @@ export function connectSocket() {
   // a equipe mexeu num chamado / a pessoa agiu em outro aparelho: as telas abertas atualizam (sem polling)
   s.on('support:changed', () => window.dispatchEvent(new Event('resenha:support-admin-update')));
   s.on('support:sync', () => window.dispatchEvent(new Event('resenha:support-sync')));
+  // teste de dispositivo confirmado / aparelho revogado em outro lugar: "Seus dispositivos" atualiza (sem polling)
+  s.on('devices:changed', () => window.dispatchEvent(new Event('resenha:devices-changed')));
   s.on('apoio:count', ({ pending }: { pending: number }) => set({ pendingApoio: pending }));
   s.on('apoio:changed', () => window.dispatchEvent(new Event('resenha:apoio-update')));
   s.on('apoio:update', ({ status }: { status: string }) => {
@@ -306,3 +309,6 @@ export function disconnectSocket() {
   socket?.disconnect();
   socket = null;
 }
+
+/** Contexto que a pessoa está vendo (ex.: "founder-alerts"): só informativo para o servidor decidir avisos; nunca autoriza nada. */
+export const setViewContext = (ctx: string | null) => void socket?.emit('client:context', ctx);
