@@ -6,3 +6,7 @@ local.properties
 *.jks
 *.keystore
 *.apk
+# Firebase (N4.2): arquivos de configuração ficam só no computador do dono
+google-services.json
+app/google-services.json
+app/src/*/google-services.json

@@ -37,6 +37,8 @@ final class Updater {
     private Updater() {}
 
     static void check(Activity a, boolean manual) {
+        // APK de laboratório (build type lab): nunca se "atualiza" para o app oficial
+        if (BuildConfig.UPDATE_URL.isEmpty()) return;
         if (!manual && asked) return;
         asked = true;
         new Thread(() -> {

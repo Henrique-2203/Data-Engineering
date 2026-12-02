@@ -4,6 +4,10 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
     }
+    plugins {
+        // Google Services (só processa o google-services.json; não instala nenhum produto Firebase). Versão em gradle.properties.
+        id 'com.google.gms.google-services' version "${gmsPluginVersion}"
+    }
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)

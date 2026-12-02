@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ícone do LAB com fundo laranja: não dá para confundir com o app oficial (fundo verde) -->
+    <color name="ic_launcher_background">#f5a524</color>
+</resources>

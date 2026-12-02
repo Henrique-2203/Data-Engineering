@@ -36,6 +36,10 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import com.google.firebase.messaging.FirebaseMessaging;
+
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -44,11 +48,20 @@ import java.util.List;
  * site chega aqui na hora. O que só o app faz:
  *  - mantém a call viva com o celular bloqueado ou em outro app (CallService, com a notificação da call);
  *  - pede microfone e câmera do jeito do Android;
- *  - baixa e instala as atualizações do próprio app (Updater).
+ *  - baixa e instala as atualizações do próprio app (Updater);
+ *  - recebe as notificações nativas pelo FCM (FcmService), ligadas à conta e à sessão atuais (N4.2).
  */
 public class MainActivity extends Activity {
     static MainActivity instance;
-    private static final String HOST = "resenhabr.com.br";
+    /** resenhabr.com.br no app oficial; o IP do computador no APK de laboratório (build type lab) */
+    private static final String HOST = BuildConfig.APP_HOST;
+    /** o toque veio de uma notificação nativa do Resenha (abre no app aberto, sem recarregar: não derruba uma call em andamento) */
+    static final String EXTRA_FROM_PUSH = "br.com.resenhabr.app.FROM_PUSH";
+    /** o app está na tela agora (P3/P4 não viram notificação do sistema: o próprio app já mostrou) */
+    static volatile boolean foreground;
+    /** a página principal carregada é do próprio Resenha (a ponte FCM só responde a ela) */
+    private volatile boolean ourPage;
+    private boolean pageReady;
     private static final int REQ_MEDIA = 1;
     private static final int REQ_FILE = 2;
     private static final int REQ_NOTIF = 3;
@@ -92,6 +105,14 @@ public class MainActivity extends Activity {
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 // guarda o endereço que a pessoa quer abrir (a tela de "sem conexão" não conta)
                 if (url != null && url.startsWith("http")) retryUrl = url;
+                pageReady = false;
+                Uri u = url != null ? Uri.parse(url) : null;
+                ourPage = u != null && HOST.equals(u.getHost());
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                pageReady = ourPage && url != null && url.startsWith(BuildConfig.APP_URL);
             }
 
             // Site fora do ar (ex.: o servidor está atualizando) ou sem internet: antes o WebView mostrava a página de erro
@@ -123,6 +144,7 @@ public class MainActivity extends Activity {
         else web.loadUrl(startUrl(getIntent()));
 
         Updater.check(this, false);
+        Notifier.ensureChannels(this);
         askNotificationsOnce();
     }
 
@@ -133,6 +155,13 @@ public class MainActivity extends Activity {
         if (p.getBoolean("askedNotif", false)) return;
         p.edit().putBoolean("askedNotif", true).apply();
         requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIF);
+    }
+
+    /** granted / denied / default (Android 13+ conta a permissão em tempo de execução; antes, o interruptor do sistema) */
+    String notificationPermission() {
+        boolean asked = getSharedPreferences("resenha", MODE_PRIVATE).getBoolean("askedNotif", false);
+        boolean runtime = Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS);
+        return PushLogic.permissionState(Build.VERSION.SDK_INT, runtime, notificationsOn(), asked);
     }
 
     private boolean notificationsOn() {
@@ -206,16 +235,63 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         Uri data = intent.getData();
-        if (data != null && HOST.equals(data.getHost())) web.loadUrl(data.toString());
+        if (data == null || !HOST.equals(data.getHost())) return;
+        // toque numa notificação com o app já aberto: avisa a página (que abre o destino sem recarregar e sem derrubar a call)
+        if (intent.getBooleanExtra(EXTRA_FROM_PUSH, false) && pageReady) {
+            String n = data.getQueryParameter("n");
+            String s = data.getQueryParameter("suporte");
+            JSONObject o = new JSONObject();
+            try {
+                if (PushLogic.validId(n)) o.put("n", n);
+                if (PushLogic.validId(s)) o.put("suporte", s);
+            } catch (Exception ignored) {
+                // sem destino: só abre o app
+            }
+            js("window.dispatchEvent(new CustomEvent('resenha:native-open',{detail:" + o + "}))");
+            return;
+        }
+        web.loadUrl(data.toString());
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        foreground = true;
         Updater.onResume(this);
+        // voltou para o app: a página confere se a associação de notificações ainda vale (revogação feita em outro aparelho)
+        js("window.dispatchEvent(new Event('resenha:native-resume'))");
     }
 
-    // De propósito NÃO chamamos web.onPause() ao sair do app: a call continua tocando em segundo plano.
+    @Override
+    protected void onPause() {
+        // de propósito NÃO chama web.onPause() (a call continua em segundo plano); só marca que o app saiu da tela
+        foreground = false;
+        super.onPause();
+    }
+
+    /** roda um trecho na página principal (só quando ela é do próprio Resenha) */
+    private void js(String code) {
+        runOnUiThread(() -> {
+            if (ourPage && web != null) web.evaluateJavascript(code, null);
+        });
+    }
+
+    /** o Firebase trocou o token (FcmService.onNewToken): a página registra o novo */
+    void onFcmTokenRotated() {
+        js("window.dispatchEvent(new Event('resenha:fcm-rotated'))");
+    }
+
+    private void deliver(String event, int id, String key, String value, String error) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("id", id);
+            if (value != null) o.put(key, value);
+            if (error != null) o.put("error", error);
+        } catch (Exception ignored) {
+            return;
+        }
+        js("window.dispatchEvent(new CustomEvent('" + event + "',{detail:" + o + "}))");
+    }
 
     @Override
     public void onBackPressed() {
@@ -369,6 +445,7 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         super.onRequestPermissionsResult(code, perms, results);
         if (code == REQ_NOTIF && CallService.running) CallService.refresh(this);
+        if (code == REQ_NOTIF) js("window.dispatchEvent(new Event('resenha:native-permission'))");
         if (code != REQ_MEDIA || pendingMedia == null) return;
         List<String> ok = new ArrayList<>();
         for (String r : pendingMedia.getResources()) {
@@ -465,6 +542,95 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void checkUpdate() {
             runOnUiThread(() -> Updater.check(MainActivity.this, true));
+        }
+
+        // ---------- notificações nativas (FCM, N4.2). Só a página principal do Resenha recebe as respostas. ----------
+
+        /** este APK tem o Firebase configurado e ele inicializou? (sem google-services.json no build: false, e o app segue sem FCM) */
+        @JavascriptInterface
+        public boolean fcmAvailable() {
+            return ourPage && FcmState.available(MainActivity.this);
+        }
+
+        /** permissão de notificação: granted / denied / default */
+        @JavascriptInterface
+        public String notificationPermission() {
+            return MainActivity.this.notificationPermission();
+        }
+
+        /** pedido explícito da pessoa ("Ativar notificações neste aparelho"); a resposta chega como 'resenha:native-permission' */
+        @JavascriptInterface
+        public void requestNotificationPermission() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
+                    getSharedPreferences("resenha", MODE_PRIVATE).edit().putBoolean("askedNotif", true).apply();
+                    requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIF);
+                } else if (!notificationsOn()) {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    } catch (Exception e) {
+                        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+                    }
+                } else {
+                    js("window.dispatchEvent(new Event('resenha:native-permission'))");
+                }
+            });
+        }
+
+        /** época atual: muda a cada saída/troca de conta; a associação só é aceita se a época não mudou no meio do registro */
+        @JavascriptInterface
+        public int fcmEpoch() {
+            return FcmState.epoch(MainActivity.this);
+        }
+
+        /** próximo número da ordem dos registros (o servidor ignora um registro atrasado com número menor) */
+        @JavascriptInterface
+        public double fcmNextSeq() {
+            return ourPage ? FcmState.nextSeq(MainActivity.this) : -1;
+        }
+
+        /** pede o token do FCM; chega SÓ na página principal como 'resenha:fcm-token' {id, token} (nunca vai para log) */
+        @JavascriptInterface
+        public void fcmRequestToken(final int id) {
+            if (!ourPage || !FcmState.available(MainActivity.this)) {
+                deliver("resenha:fcm-token", id, "token", null, "unavailable");
+                return;
+            }
+            try {
+                FirebaseMessaging.getInstance().getToken().addOnCompleteListener(t ->
+                    deliver("resenha:fcm-token", id, "token", t.isSuccessful() ? t.getResult() : null, t.isSuccessful() ? null : "failed"));
+            } catch (Exception e) {
+                deliver("resenha:fcm-token", id, "token", null, "failed");
+            }
+        }
+
+        /** a associação atual (para a página conferir no servidor); chega como 'resenha:fcm-binding' {id, binding} */
+        @JavascriptInterface
+        public void fcmGetBinding(final int id) {
+            deliver("resenha:fcm-binding", id, "binding", ourPage ? FcmState.binding(MainActivity.this) : null, null);
+        }
+
+        /** guarda a associação devolvida pelo servidor (recusada se a pessoa saiu/trocou de conta desde que o registro começou) */
+        @JavascriptInterface
+        public boolean fcmSetBinding(String binding, int epoch) {
+            return ourPage && FcmState.setBinding(MainActivity.this, binding, epoch);
+        }
+
+        /**
+         * Saiu, trocou de conta, foi revogado ou a sessão expirou: esquece a associação (avisos atrasados passam a ser descartados), limpa
+         * os avisos do Resenha da bandeja e apaga o token no Firebase (o próximo login gera outro).
+         */
+        @JavascriptInterface
+        public void fcmClear() {
+            if (!ourPage) return;
+            FcmState.clear(MainActivity.this);
+            if (FcmState.available(MainActivity.this)) {
+                try {
+                    FirebaseMessaging.getInstance().deleteToken();
+                } catch (Exception ignored) {
+                    // sem Firebase: nada a apagar
+                }
+            }
         }
     }
 }

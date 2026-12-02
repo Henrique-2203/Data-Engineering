@@ -2,6 +2,25 @@ plugins {
     id 'com.android.application'
 }
 
+// Firebase (N4.2): o google-services.json NUNCA entra no git (.gitignore). Sem ele o app compila e funciona igual, só sem FCM.
+//  - oficial (debug/release, pacote br.com.resenhabr.app): android/app/google-services.json
+//  - laboratório (pacote br.com.resenhabr.app.lab):         android/app/src/lab/google-services.json
+def gsOficial = file('google-services.json').exists()
+def gsLab = file('src/lab/google-services.json').exists()
+if (gsOficial || gsLab) {
+    apply plugin: 'com.google.gms.google-services'
+    // cada variante só processa o arquivo DELA; sem arquivo, a tarefa fica desligada e a variante sai sem FCM (em vez de quebrar o build)
+    tasks.configureEach { t ->
+        if (t.name == 'processDebugGoogleServices' || t.name == 'processReleaseGoogleServices') t.enabled = gsOficial
+        if (t.name == 'processLabGoogleServices') t.enabled = gsLab
+    }
+}
+
+// Laboratório: endereço do servidor LOCAL (PC na mesma rede Wi-Fi). Ex.: gradle assembleLab -PlabUrl=http://192.168.0.20:3300/app
+def labUrl = (project.findProperty('labUrl') ?: 'http://192.168.0.10:3300/app').toString()
+if (!(labUrl ==~ /^https?:\/\/[A-Za-z0-9.-]+(:\d{2,5})?\/app$/)) throw new GradleException("labUrl inválido (use http://IP:PORTA/app): ${labUrl}")
+def labHost = new URI(labUrl).host
+
 android {
     namespace 'br.com.resenhabr.app'
     compileSdk 35
@@ -15,7 +34,10 @@ android {
         versionCode 3
         versionName '1.0.2'
         buildConfigField 'String', 'APP_URL', '"https://resenhabr.com.br/app"'
+        buildConfigField 'String', 'APP_HOST', '"resenhabr.com.br"'
         buildConfigField 'String', 'UPDATE_URL', '"https://resenhabr.com.br/api/app/android"'
+        buildConfigField 'boolean', 'FCM_CONFIGURED', "${gsOficial}"
+        buildConfigField 'boolean', 'LAB', 'false'
     }
 
     buildFeatures {
@@ -41,6 +63,20 @@ android {
             minifyEnabled false
             signingConfig signingConfigs.release
         }
+        // APK EXPERIMENTAL de laboratório: outro pacote (convive com o app oficial), nome/ícone "LAB", servidor local por HTTP
+        // (só aqui: o oficial continua só HTTPS), sem atualização automática. Assinado com a chave de depuração do computador.
+        lab {
+            initWith debug
+            applicationIdSuffix '.lab'
+            versionNameSuffix '-lab'
+            matchingFallbacks = ['debug']
+            signingConfig signingConfigs.debug
+            buildConfigField 'String', 'APP_URL', "\"${labUrl}\""
+            buildConfigField 'String', 'APP_HOST', "\"${labHost}\""
+            buildConfigField 'String', 'UPDATE_URL', '""'
+            buildConfigField 'boolean', 'FCM_CONFIGURED', "${gsLab}"
+            buildConfigField 'boolean', 'LAB', 'true'
+        }
     }
 
     compileOptions {
@@ -52,4 +88,11 @@ android {
         checkReleaseBuilds false
         abortOnError false
     }
+}
+
+dependencies {
+    // SÓ o Firebase Cloud Messaging (sem Analytics, Firestore, Crashlytics ou outros produtos)
+    implementation platform("com.google.firebase:firebase-bom:${firebaseBomVersion}")
+    implementation 'com.google.firebase:firebase-messaging'
+    testImplementation 'junit:junit:4.13.2'
 }
