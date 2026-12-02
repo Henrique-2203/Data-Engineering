@@ -148,6 +148,7 @@ Auditoria das chamadas `notify()`: todas acontecem **depois** de gravar o fato (
 | `NOTIFICATION_TEST_OUTBOX` | desligada | `1` (fora de produção) guarda o que **seria** enviado e libera as rotas de teste. |
 | `NOTIFICATION_TICK_MS` | 30 min | Rede de segurança do worker (testes usam valores menores). |
 | `NOTIFICATION_MAX_ATTEMPTS` | 6 | Tentativas antes de falha definitiva. |
+| `FCM_ENABLED` + `FCM_PROJECT_ID` + `GOOGLE_APPLICATION_CREDENTIALS` | desligada | N4.2: FCM **real** só com as três (ver `docs/FCM-N4-2.md` §4). |
 
 ## 9. API (todas exigem login)
 `GET /api/notifications/status` · `GET /api/notifications` (`limit` ≤ 50, `cursor`, `after`, `scope`, `category`, `priority`, `unread`) · `GET /api/notifications/unread-count` · `GET /api/notifications/:id` · `POST /api/notifications/:id/read` · `POST /api/notifications/read` (`{ids}` até 100, ou `{all, scope?, category?}`) · `GET|PUT /api/notifications/preferences` · `POST /api/notifications/:id/received` (confirmação real do cliente) · `GET /api/notifications/diagnostics` (equipe; sem ids de pessoas) · só testes: `GET|DELETE /api/notifications/test-outbox`, `POST /api/notifications/test-event` (vai só para quem pediu).
@@ -232,7 +233,7 @@ Fundação para receber avisos com o app fechado. **Só Web Push existe de verda
 | Canal | Estado | Observação |
 |---|---|---|
 | Web Push | **real** | `web-push` por instalação; parcial e retentativas por inscrição preservados (N1.1) |
-| FCM | **simulado só em teste** | `SimulatedFcmAdapter`: sem credenciais, sem rede, sem Firebase; token `sim-ok-/sim-temp-/sim-gone-*`; só ativo com a opção `simulateFcm`; `available('fcm')` = falso |
+| FCM | **real desde a N4.2, desligado por padrão** | `FcmAdapter` (HTTP v1) só com `FCM_ENABLED=1` + projeto + credenciais; sem isso continua "não implementado". `SimulatedFcmAdapter` segue para testes/laboratório. Ver §17 |
 | Electron | não implementado | usaria a conexão Socket.IO ativa + `Notification` do Electron; hoje devolve `skipped` |
 | Socket.IO | real (canal próprio da fila) | emite por usuário; não é por instalação |
 
@@ -245,3 +246,9 @@ Fundação para receber avisos com o app fechado. **Só Web Push existe de verda
 **Interface.** Seção "Seus dispositivos" em Ajustes do Founder Center (design V2.1 mantido): lista, aparelho atual, renomear, revogar, teste e estado honesto; aviso fixo de que Android nativo e Windows ainda não recebem em segundo plano.
 
 **Limitações.** Web Push em navegador/PWA depende do navegador e do sistema (economia de bateria, app encerrado à força); **não validado em aparelho real**. O recibo `client_confirmed` hoje só existe para o teste de instalação. Plataforma/permissão são **informadas pelo cliente** (diagnóstico, não autorização). Preparação da N4.2: `docs/FCM-N4-2.md`.
+
+## 17. Android nativo com FCM (N4.2)
+Adaptador FCM HTTP v1 real, registro do token por conta e sessão, **associação revogável** em cada mensagem (o app descarta avisos de outra
+conta/sessão), ordem dos registros (`seq`, 412 para registro atrasado), bloqueio de recriação após revogação (409), Retry-After e prazo de
+entrega (`ttl`), resposta do suporte pelo FCM, `health.fcm` no diagnóstico. Tudo **desligado por padrão** e **só testado por simulação**.
+Arquitetura, segurança, variáveis, laboratório, APK LAB, primeira notificação real, testes e limitações: **`docs/FCM-N4-2.md`**.
