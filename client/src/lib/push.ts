@@ -14,6 +14,8 @@ const INSTALL_KEY = 'resenha.install';
  * Id ALEATÓRIO desta instalação (criado aqui, guardado só neste navegador/app). Não é hardware, IMEI nem IP: serve para o servidor
  * reconhecer a MESMA instalação ao renovar a inscrição e para mostrar "Seus dispositivos". Apagar os dados do site gera outro.
  */
+/** sem armazenamento local: um id ALEATÓRIO só desta abertura (antes era um texto fixo, igual em todos os aparelhos sem armazenamento) */
+let volatileId: string | null = null;
 export function installId(): string {
   try {
     let id = localStorage.getItem(INSTALL_KEY);
@@ -23,7 +25,8 @@ export function installId(): string {
     }
     return id;
   } catch {
-    return 'sem-armazenamento';
+    volatileId ??= (globalThis.crypto?.randomUUID?.() ?? `t${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`).replace(/[^\w-]/g, '');
+    return volatileId;
   }
 }
 

@@ -38,6 +38,11 @@ export const config = {
    * FCM_ENABLED=1 e credenciais por Application Default Credentials (GOOGLE_APPLICATION_CREDENTIALS apontando para o arquivo JSON da
    * conta de serviço; o conteúdo nunca é lido por este código, só pela biblioteca oficial do Google). FCM_PROJECT_ID é o id do projeto.
    */
+  /**
+   * Laboratório manual (N4.2.1): RESENHA_LAB=1, definido só pelos scripts lab:notifications / lab:fcm, e NUNCA vale com
+   * NODE_ENV=production. Só afrouxa limites de TESTE de aparelho (30/60 em 10 min em vez de 3/6); nada que venha do cliente liga isto.
+   */
+  labMode: process.env.RESENHA_LAB === '1' && process.env.NODE_ENV !== 'production',
   fcm: {
     enabled: process.env.FCM_ENABLED === '1',
     projectId: process.env.FCM_PROJECT_ID || null,

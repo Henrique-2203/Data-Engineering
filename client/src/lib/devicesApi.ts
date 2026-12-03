@@ -11,6 +11,9 @@ export interface DeviceItem {
   current: boolean;
   state: 'active' | 'expired';
   channelAvailable: boolean;
+  /** teste possível (real ou SIMULADO no laboratório) */
+  testAvailable: boolean;
+  simulated: boolean;
   permission: 'granted' | 'denied' | 'default' | 'unknown';
   createdAt: string;
   lastSeenAt: string;

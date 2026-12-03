@@ -93,6 +93,10 @@ try {
   const sec = page.getByRole('region', { name: 'Seus dispositivos' });
   await sec.waitFor();
   await sec.getByText('Android (FCM)').first().waitFor({ timeout: 10000 });
+  // N4.2.1: no laboratório SIMULADO o botão de teste aparece (antes ficava escondido) e a tela diz que é simulado
+  await sec.getByRole('button', { name: /Enviar teste SIMULADO para/ }).first().waitFor({ timeout: 10000 });
+  assert(/entrega SIMULADA/.test(await sec.innerText()), 'a tela identifica a entrega como SIMULADA (nada é enviado ao provedor)');
+  assert(!/ainda não recebe notificações em segundo plano/.test((await sec.locator('.fc-dev', { hasText: 'Android (FCM)' }).first().innerText())), 'o Android simulado não aparece como "não recebe" nem como entrega real');
   const txt = await sec.innerText();
   assert(/Este aparelho/.test(txt), '"Este aparelho" marcado');
   assert(!/sim-ok-token|fcm-token|p256dh/i.test(txt), 'a tela não mostra token nem chaves');

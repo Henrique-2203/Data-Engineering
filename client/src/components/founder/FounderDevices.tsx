@@ -136,7 +136,9 @@ export function FounderDevices() {
                   <b>
                     {d.name} {d.current && <span className="fc-chipstate st-resolved">Este aparelho</span>}
                   </b>
-                  <span className={`fc-dev-sum ${s.tone}`}>{d.channelAvailable ? s.text : 'Este tipo de aparelho ainda não recebe notificações em segundo plano'}</span>
+                  <span className={`fc-dev-sum ${s.tone}`}>
+                    {d.channelAvailable ? s.text : d.simulated ? `LABORATÓRIO · entrega SIMULADA (nada é enviado ao provedor) · ${s.text}` : 'Este tipo de aparelho ainda não recebe notificações em segundo plano'}
+                  </span>
                   <span className="fc-muted fc-dev-meta">
                     {CHANNEL[d.channel]} · permissão {PERMISSION[d.permission]} · visto {relTime(d.lastSeenAt, now)}
                     {d.lastAttemptAt ? ` · última tentativa ${relTime(d.lastAttemptAt, now)}` : ''}
@@ -149,8 +151,8 @@ export function FounderDevices() {
                   )}
                 </div>
                 <div className="fc-dev-actions">
-                  {d.channelAvailable && d.state === 'active' && (
-                    <button className="fc-iconbtn" aria-label={`Enviar teste para ${d.name}`} title="Enviar teste" disabled={busy === d.id} onClick={() => void test(d)}>
+                  {d.testAvailable && d.state === 'active' && (
+                    <button className="fc-iconbtn" aria-label={`Enviar teste ${!d.channelAvailable ? 'SIMULADO ' : ''}para ${d.name}`} title={!d.channelAvailable ? 'Enviar teste SIMULADO' : 'Enviar teste'} disabled={busy === d.id} onClick={() => void test(d)}>
                       <Send size={16} />
                     </button>
                   )}

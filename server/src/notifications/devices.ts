@@ -5,6 +5,7 @@ import type { Db } from '../db.ts';
 import { HttpError, parse, wrap } from '../http.ts';
 import { limit } from '../security.ts';
 import { pushSimulated, recordPushOutbox } from '../push.ts';
+import { config } from '../config.ts';
 import type { AdapterRegistry, DeviceChannel, DeviceMessage, DevicePlatform, DeviceRow } from './adapters.ts';
 import type { NotificationEngine } from './engine.ts';
 
@@ -23,8 +24,12 @@ export interface DeviceItem {
   /** este é o aparelho que fez a consulta (pelo installId) */
   current: boolean;
   state: 'active' | 'expired';
-  /** o canal desta instalação existe de verdade no produto (senão a interface diz que ainda não recebe) */
+  /** o canal desta instalação ENTREGA de verdade (adaptador real). Um simulador nunca conta como disponível. */
   channelAvailable: boolean;
+  /** dá para pedir o teste desta instalação: real, ou SIMULADO no laboratório (o resultado sai marcado como simulado) */
+  testAvailable: boolean;
+  /** o canal desta instalação está em modo SIMULADO (laboratório/testes): nada sai para o provedor */
+  simulated: boolean;
   permission: 'granted' | 'denied' | 'default' | 'unknown';
   createdAt: string;
   lastSeenAt: string;
@@ -76,22 +81,29 @@ export function deviceRoutes({ db, auth, rt, engine }: Deps): Router {
   const changed = (userId: string) => rt?.emitUser(userId, 'devices:changed', {});
 
   const SELECT = `select d.id, d.install_id, d.name, d.platform, d.channel, d.state, d.permission, ${TS('d.created_at')} as created, ${TS('d.last_seen_at')} as seen,
-      ${TS('d.last_attempt_at')} as attempt, d.last_result, d.last_detail, ${TS('d.confirmed_at')} as confirmed,
+      ${TS('d.last_attempt_at')} as attempt, d.last_result, d.last_detail, ${TS('d.confirmed_at')} as confirmed, d.session_hash,
       (select json_build_object('accepted', count(*) filter (where a.status = 'accepted'), 'temporary', count(*) filter (where a.status = 'temporary'),
         'permanent', count(*) filter (where a.status = 'permanent'), 'skipped', count(*) filter (where a.status = 'skipped'))
        from notification_push_attempts a where a.subscription_id = d.id and a.updated_at > now() - interval '7 days') as att
     from push_subscriptions d`;
-  type Row = { id: string; install_id: string | null; name: string | null; platform: DevicePlatform; channel: DeviceChannel; state: 'active' | 'expired'; permission: DeviceItem['permission']; created: string; seen: string; attempt: string | null; last_result: DeviceItem['lastResult']; last_detail: string | null; confirmed: string | null; att: DeviceItem['attempts7d'] | null };
-  const present = (row: Row, uid: string, current: string | undefined): DeviceItem => {
+  type Row = { id: string; install_id: string | null; name: string | null; platform: DevicePlatform; channel: DeviceChannel; state: 'active' | 'expired'; permission: DeviceItem['permission']; created: string; seen: string; attempt: string | null; last_result: DeviceItem['lastResult']; last_detail: string | null; confirmed: string | null; session_hash: string | null; att: DeviceItem['attempts7d'] | null };
+  /**
+   * "Este aparelho" = a MESMA instalação (installId deste app/navegador) E a mesma sessão que está pedindo a lista. Só o installId não
+   * basta: ele é informado pelo cliente e poderia coincidir (armazenamento copiado, navegador sem armazenamento). Inscrições antigas sem
+   * sessão gravada continuam sendo reconhecidas só pelo installId.
+   */
+  const present = (row: Row, uid: string, current: string | undefined, session?: string): DeviceItem => {
     const adapter = registry().get(row.channel);
     return {
       id: row.id,
       name: row.name ?? 'Aparelho sem nome',
       platform: row.platform,
       channel: row.channel,
-      current: !!current && row.install_id === current,
+      current: !!current && row.install_id === current && (!row.session_hash || row.session_hash === session),
       state: row.state,
       channelAvailable: adapter.implemented && !adapter.simulated,
+      testAvailable: adapter.implemented || adapter.simulated || (row.channel === 'webpush' && pushSimulated()),
+      simulated: adapter.simulated || (row.channel === 'webpush' && pushSimulated()),
       permission: row.permission,
       createdAt: row.created,
       lastSeenAt: row.seen,
@@ -120,7 +132,7 @@ export function deviceRoutes({ db, auth, rt, engine }: Deps): Router {
       limit(`dev-read:${req.user!.id}`, 120, 60_000);
       const { installId } = parse(z.object({ installId: INSTALL.optional() }), req.query);
       const rows = await db.query<Row>(`${SELECT} where d.user_id = $1 order by d.created_at`, [req.user!.id]);
-      return { devices: rows.map((x) => present(x, req.user!.id, installId)) };
+      return { devices: rows.map((x) => present(x, req.user!.id, installId, req.sessionHash)) };
     }),
   );
 
@@ -196,9 +208,11 @@ export function deviceRoutes({ db, auth, rt, engine }: Deps): Router {
     wrap(async (req) => {
       const e = eng();
       const uid = req.user!.id;
-      limit(`dev-test:${uid}`, 6, 10 * 60_000, 'Muitos testes seguidos. Espere um pouco.');
+      // produção: 6 por conta e 3 por aparelho a cada 10 min; laboratório manual (config.labMode, servidor): 60 e 30
+      const lab = config.labMode;
+      limit(`dev-test:${uid}`, lab ? 60 : 6, 10 * 60_000, 'Muitos testes seguidos. Espere um pouco.');
       const row = await mine(String(req.params.id), uid);
-      limit(`dev-test:${uid}:${row.id}`, 3, 10 * 60_000, 'Espere um pouco para testar este aparelho de novo.');
+      limit(`dev-test:${uid}:${row.id}`, lab ? 30 : 3, 10 * 60_000, 'Espere um pouco para testar este aparelho de novo.');
       if (row.state !== 'active') throw new HttpError(409, 'Esta inscrição expirou. Abra o Resenha neste aparelho para renová-la.');
       const adapter = e.adapters.get(row.channel);
       if (!adapter.implemented && !adapter.simulated) throw new HttpError(409, 'Este tipo de aparelho ainda não recebe notificações em segundo plano.');
