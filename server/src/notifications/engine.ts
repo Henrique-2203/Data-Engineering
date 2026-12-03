@@ -204,7 +204,17 @@ export class NotificationEngine {
   /** falhas de PUBLICAÇÃO (o aviso não nasceu): contagem + últimas, sem dados de pessoas (só tipo, hora e classe do erro) */
   publishFailureCount = 0;
   readonly publishFailures: { at: string; type: string; error: string }[] = [];
-  reconcileStats = { runs: 0, published: 0, lastAt: null as string | null, lastError: null as string | null };
+  reconcileStats = { runs: 0, published: 0, lastAt: null as string | null, lastError: null as string | null, sourceErrors: {} as Record<string, string> };
+  /**
+   * Recuperação de publicações que FALHARAM (N4.2.1). A publicação é idempotente pela dedupeKey, então tentar de novo nunca duplica.
+   * Só há timer quando existe falha pendente (sem falhas = nenhuma consulta extra; o Neon pode dormir). Depois das tentativas:
+   *  - tipo reconciliável (o fato está no banco): "awaiting_reconcile" — a reconciliação continua procurando por 48 h;
+   *  - tipo NÃO reconciliável (e-mail falhando, capacidade, backup ok, testes): "unrecoverable", visível no diagnóstico.
+   */
+  private readonly recovery = new Map<string, { input: PublishInput; attempts: number; firstAt: string; lastAt: string; error: string; state: 'pending' | 'recovered' | 'awaiting_reconcile' | 'unrecoverable' }>();
+  private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** espera entre as tentativas (ms); os testes encurtam */
+  recoveryDelaysMs = [30_000, 2 * 60_000, 10 * 60_000, 30 * 60_000];
   private lastCount = 0;
   private running: Promise<number> | null = null;
   private stopped = false;
@@ -348,8 +358,85 @@ export class NotificationEngine {
       this.publishFailures.push({ at: new Date().toISOString(), type: String(input.type).slice(0, 40), error: sanitizeError(err).slice(0, 160) });
       if (this.publishFailures.length > 20) this.publishFailures.shift();
       console.warn('[notificações] não foi possível publicar', sanitizeError(err));
+      this.queueRecovery(input, sanitizeError(err).slice(0, 160));
       return null;
     }
+  }
+
+  private queueRecovery(input: PublishInput, error: string) {
+    const now = new Date().toISOString();
+    const cur = this.recovery.get(input.dedupeKey);
+    if (cur && cur.state === 'pending') {
+      cur.lastAt = now;
+      cur.error = error;
+      return;
+    }
+    if (!cur && this.recovery.size >= 200) {
+      // memória limitada: o mais antigo já resolvido sai primeiro
+      const old = [...this.recovery.entries()].find(([, v]) => v.state !== 'pending');
+      if (old) this.recovery.delete(old[0]);
+      else return;
+    }
+    this.recovery.set(input.dedupeKey, { input, attempts: cur?.attempts ?? 0, firstAt: cur?.firstAt ?? now, lastAt: now, error, state: 'pending' });
+    this.scheduleRecovery();
+  }
+
+  private scheduleRecovery() {
+    if (this.stopped || this.recoveryTimer) return;
+    const pending = [...this.recovery.values()].filter((v) => v.state === 'pending');
+    if (!pending.length) return;
+    const attempts = Math.min(...pending.map((p) => p.attempts));
+    const delay = this.recoveryDelaysMs[Math.min(attempts, this.recoveryDelaysMs.length - 1)];
+    this.recoveryTimer = setTimeout(() => {
+      this.recoveryTimer = null;
+      void this.retryFailedPublishes();
+    }, delay);
+    this.recoveryTimer.unref?.();
+  }
+
+  /** Tenta de novo as publicações que falharam (idempotente) e, se o banco voltou, roda a reconciliação para pegar o que mais faltar. */
+  async retryFailedPublishes(): Promise<{ recovered: number; pending: number }> {
+    let recovered = 0;
+    const reconcilable = new Set(['support_new', 'support_user_reply', 'report_new', 'apoio_pending', 'signup_new', 'waitlist_new', 'backup_failed']);
+    for (const [key, item] of this.recovery) {
+      if (item.state !== 'pending' || this.stopped) continue;
+      item.attempts++;
+      // marca como "em nova tentativa" ANTES: se falhar de novo, publish() volta a enfileirar como pendente
+      item.state = 'recovered';
+      const res = await this.publish(item.input);
+      const now = this.recovery.get(key)!;
+      if (!res && now === item) {
+        // publish() devolveu nada SEM falhar (tipo/destinatários inválidos): não adianta repetir
+        now.state = 'unrecoverable';
+        continue;
+      }
+      if (res) {
+        now.state = 'recovered';
+        now.lastAt = new Date().toISOString();
+        recovered++;
+      } else if (now.attempts >= this.recoveryDelaysMs.length) {
+        now.state = reconcilable.has(String(item.input.type)) ? 'awaiting_reconcile' : 'unrecoverable';
+        console.warn(`[notificações] publicação de ${String(item.input.type).slice(0, 40)} não recuperada após ${now.attempts} tentativa(s): ${now.state}`);
+      }
+    }
+    // o banco respondeu de novo: procura fatos que ficaram sem aviso (também cobre falhas que nem chegaram a ser anotadas, ex.: queda do processo)
+    if (recovered) await this.reconcile();
+    const pending = [...this.recovery.values()].filter((v) => v.state === 'pending').length;
+    if (pending) this.scheduleRecovery();
+    return { recovered, pending };
+  }
+
+  /** Estado da recuperação para o diagnóstico da equipe (tipo, estado, tentativas e classe do erro; nunca ids de pessoas ou entidades). */
+  recoveryHealth() {
+    const items = [...this.recovery.values()];
+    const by = (s: string) => items.filter((i) => i.state === s).length;
+    return {
+      pending: by('pending'),
+      recovered: by('recovered'),
+      awaitingReconcile: by('awaiting_reconcile'),
+      unrecoverable: by('unrecoverable'),
+      items: items.slice(-20).map((i) => ({ type: String(i.input.type).slice(0, 40), state: i.state, attempts: i.attempts, firstAt: i.firstAt, lastAt: i.lastAt, error: i.error })),
+    };
   }
 
   /**
@@ -367,7 +454,14 @@ export class NotificationEngine {
       this.reconcileStats.runs++;
       this.reconcileStats.published += res.published;
       this.reconcileStats.lastAt = new Date().toISOString();
-      this.reconcileStats.lastError = null;
+      this.reconcileStats.sourceErrors = res.errors;
+      // uma fonte com erro não esconde as outras: o erro fica visível por fonte
+      this.reconcileStats.lastError = Object.keys(res.errors).length ? `falha em: ${Object.keys(res.errors).join(', ')}` : null;
+      // o que a reconciliação publicou deixa de estar "aguardando"
+      for (const v of this.recovery.values()) if (v.state === 'awaiting_reconcile' || v.state === 'pending') {
+        const [e] = await this.db.query<{ n: number }>('select 1 as n from notification_events where dedupe_key = $1', [v.input.dedupeKey]);
+        if (e) v.state = 'recovered';
+      }
       if (res.published) console.log(`[notificações] reconciliação publicou ${res.published} aviso(s) que faltavam`);
       return res;
     } catch (e) {
@@ -450,6 +544,8 @@ export class NotificationEngine {
   /** Para o worker e ESPERA o lote em andamento terminar (encerramento limpo do servidor). */
   async stop() {
     this.stopped = true;
+    if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
+    this.recoveryTimer = null;
     if (this.timer) clearInterval(this.timer);
     if (this.wake) clearTimeout(this.wake);
     this.timer = this.wake = null;

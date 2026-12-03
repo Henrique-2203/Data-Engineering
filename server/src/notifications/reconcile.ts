@@ -29,6 +29,8 @@ export interface ReconcileResult {
   checked: number;
   published: number;
   bySource: Record<string, number>;
+  /** fonte -> classe do erro (uma fonte que falha não impede as outras de serem conferidas) */
+  errors: Record<string, string>;
 }
 
 export async function reconcileEvents(db: Db, publish: ReconcilePublish, sinceMs: number): Promise<ReconcileResult> {
@@ -85,9 +87,15 @@ export async function reconcileEvents(db: Db, publish: ReconcilePublish, sinceMs
       sql: `select b.id, 'backup-failed:' || b.id as key from backups b where b.ok = false and b.finished_at >= $1::timestamptz and ${missing(`'backup-failed:' || b.id`)} order by b.finished_at limit ${MAX_PER_SOURCE}`,
     },
   ];
-  const out: ReconcileResult = { checked: 0, published: 0, bySource: {} };
+  const out: ReconcileResult = { checked: 0, published: 0, bySource: {}, errors: {} };
   for (const s of sources) {
-    const rows = await db.query<Row>(s.sql, [since]);
+    let rows: Row[];
+    try {
+      rows = await db.query<Row>(s.sql, [since]);
+    } catch (e) {
+      out.errors[s.source] = String((e as { code?: string })?.code ?? (e as Error)?.message ?? 'erro').slice(0, 40);
+      continue;
+    }
     out.checked += rows.length;
     for (const r of rows) {
       const res = await publish({ type: s.type, dedupeKey: r.key, entityType: s.entityType, entityId: r.id, ...(r.priority ? { priority: r.priority } : {}) });

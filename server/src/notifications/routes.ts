@@ -1,4 +1,5 @@
 import { Router, type RequestHandler } from 'express';
+import { dbStorageFault } from '../db.ts';
 import { z } from 'zod';
 import type { Db } from '../db.ts';
 import { config } from '../config.ts';
@@ -183,7 +184,7 @@ export function notificationRoutes({ db, rt, auth, engine }: RouteDeps): Router 
         deliveries,
         oldestDueSeconds: oldest?.seconds ?? 0,
         recent,
-        health: { leaseLost: e.leaseLost, publishFailures: e.publishFailureCount, lastPublishFailures: e.publishFailures, reconcile: e.reconcileStats, fcm: e.fcmHealth() },
+        health: { leaseLost: e.leaseLost, publishFailures: e.publishFailureCount, lastPublishFailures: e.publishFailures, reconcile: e.reconcileStats, fcm: e.fcmHealth(), publishRecovery: e.recoveryHealth(), storage: dbStorageFault() },
         testMode: e.testMode,
       };
     }),
