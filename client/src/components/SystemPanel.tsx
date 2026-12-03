@@ -15,7 +15,7 @@ interface Backup {
   error: string | null;
 }
 interface System {
-  storage: { where: 'r2' | 'db'; databaseBytes: number; databaseLimitBytes: number; filesBytes: number; filesLimitBytes: number };
+  storage: { where: 'r2' | 'db'; databaseBytes: number | null; databaseLimitBytes: number; filesBytes: number; filesLimitBytes: number };
   backupsEnabled: boolean;
   backupTarget: 'r2' | 'local';
   backups: Backup[];
@@ -233,9 +233,9 @@ export function SystemPanel() {
         </div>
         <div className="stat-tile">
           <span className="stat-label">Banco de dados</span>
-          <strong className="stat-value">{formatBytes(s.databaseBytes)}</strong>
-          <Bar used={s.databaseBytes} total={s.databaseLimitBytes} />
-          <span className="stat-note">de {formatBytes(s.databaseLimitBytes)} (mensagens, contas, servidores)</span>
+          <strong className="stat-value">{s.databaseBytes === null ? 'Indisponível' : formatBytes(s.databaseBytes)}</strong>
+          {s.databaseBytes !== null && <Bar used={s.databaseBytes} total={s.databaseLimitBytes} />}
+          <span className="stat-note">{s.databaseBytes === null ? 'o banco embutido (laboratório) não informou o tamanho agora' : `de ${formatBytes(s.databaseLimitBytes)} (mensagens, contas, servidores)`}</span>
         </div>
         <div className="stat-tile">
           <span className="stat-label">Último backup</span>

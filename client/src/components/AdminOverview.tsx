@@ -19,7 +19,7 @@ interface Data {
   codes: { totals: { withCode: number; total: number } } | null;
   apoio: { totals: { pending: number } } | null;
   system: {
-    storage: { databaseBytes: number; databaseLimitBytes: number; filesBytes: number; filesLimitBytes: number };
+    storage: { databaseBytes: number | null; databaseLimitBytes: number; filesBytes: number; filesLimitBytes: number };
     backups: { startedAt: string; ok: boolean | null }[];
     email: { enabled: boolean; lastOkAt: string | null; lastError: { at: string } | null };
   } | null;
@@ -102,7 +102,7 @@ export function AdminOverview({ go }: { go(t: AdminTab): void }) {
   const memUse = mem ? mem.usedMb / mem.limitMb : null;
   const lastBackup = d.system?.backups[0];
   const db = d.system?.storage;
-  const dbUse = db ? db.databaseBytes / db.databaseLimitBytes : null;
+  const dbUse = db && db.databaseBytes !== null ? db.databaseBytes / db.databaseLimitBytes : null;
   const email = d.system?.email;
   const use = (v: number | null): Tone => (v === null ? 'info' : v >= 0.8 ? 'bad' : v >= 0.6 ? 'warn' : 'ok');
   const apoioPending = d.apoio?.totals.pending ?? 0;
@@ -170,7 +170,7 @@ export function AdminOverview({ go }: { go(t: AdminTab): void }) {
         <div className="ov-grid">
           <Card go={go} to="system" label="Último backup" value={lastBackup ? when(lastBackup.startedAt) : '—'} tone={lastBackup?.ok ? 'ok' : lastBackup ? 'bad' : 'warn'} hint={lastBackup?.ok ? 'criptografado e conferido' : lastBackup ? 'falhou: veja Sistema' : 'nenhum backup ainda'} />
           <Card go={go} to="system" label="E-mails" value={email?.enabled ? (email.lastError ? 'com erro' : 'funcionando') : 'desligado'} tone={!email?.enabled ? 'warn' : email.lastError ? 'bad' : 'ok'} hint={email?.lastOkAt ? `último envio ${when(email.lastOkAt)}` : undefined} />
-          <Card go={go} to="system" label="Banco de dados" value={db ? `${(db.databaseBytes / 1024 / 1024).toFixed(1)} MB` : '—'} tone={use(dbUse)} hint={db ? `de ${Math.round(db.databaseLimitBytes / 1024 / 1024)} MB (${pct(dbUse)})` : undefined} />
+          <Card go={go} to="system" label="Banco de dados" value={db && db.databaseBytes !== null ? `${(db.databaseBytes / 1024 / 1024).toFixed(1)} MB` : db ? 'Indisponível' : '—'} tone={use(dbUse)} hint={db && db.databaseBytes !== null ? `de ${Math.round(db.databaseLimitBytes / 1024 / 1024)} MB (${pct(dbUse)})` : undefined} />
         </div>
       </section>
     </div>

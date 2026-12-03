@@ -33,7 +33,8 @@ sampler.unref();
 export interface Capacity {
   cpu: { avgPct: number; peakPct: number; limitPct: number };
   memory: { usedMb: number; limitMb: number };
-  database: { usedMb: number; limitMb: number };
+  /** usedMb null = indisponível (banco embutido sem leitura de tamanho) */
+  database: { usedMb: number | null; limitMb: number };
   files: { usedMb: number; limitMb: number; where: 'r2' | 'db' };
   turn: { monthMb: number; quotaMb: number | null; cloudflareLimitMb: number | null; paused: boolean };
   /** internet que o servidor gastou no mês (o Render cobra o que passar da parte grátis) */
@@ -53,7 +54,7 @@ export async function capacity(db: Db, rt: Realtime): Promise<Capacity> {
   return {
     cpu: { avgPct: Math.round(avg), peakPct: Math.round(Math.max(0, ...window)), limitPct: Math.round(cpuLimit * 100) },
     memory: { usedMb: Math.round(process.memoryUsage().rss / 1048576), limitMb: memoryLimitMb },
-    database: { usedMb: Math.round(s.databaseBytes / 1048576), limitMb: Math.round(s.databaseLimitBytes / 1048576) },
+    database: { usedMb: s.databaseBytes === null ? null : Math.round(s.databaseBytes / 1048576), limitMb: Math.round(s.databaseLimitBytes / 1048576) },
     files: { usedMb: Math.round(s.filesBytes / 1048576), limitMb: Math.round(s.filesLimitBytes / 1048576), where: s.where },
     turn: {
       monthMb: Math.round(month),
@@ -84,7 +85,7 @@ export function capacityUsage(c: Capacity): { key: string; pct: number }[] | nul
   const all: [string, number | null][] = [
     ['cpu', p(c.cpu.avgPct, c.cpu.limitPct)],
     ['memory', p(c.memory.usedMb, c.memory.limitMb)],
-    ['database', p(c.database.usedMb, c.database.limitMb)],
+    ['database', c.database.usedMb === null ? null : p(c.database.usedMb, c.database.limitMb)],
     ['files', p(c.files.usedMb, c.files.limitMb)],
     ['bandwidth', c.bandwidth.alertMb ? p(c.bandwidth.monthMb, c.bandwidth.alertMb) : null],
     ['turn', c.turn.quotaMb ? p(c.turn.monthMb, c.turn.quotaMb) : null],
@@ -101,7 +102,7 @@ export function overLimits(c: Capacity): { key: string; text: string }[] {
   const p = (used: number, limit: number | null) => (limit ? used / limit : 0);
   if (p(c.cpu.avgPct, c.cpu.limitPct) >= 0.8) out.push({ key: 'cpu', text: `Processador: ${c.cpu.avgPct}% de 1 núcleo em média no último minuto (o plano dá ${c.cpu.limitPct}%).` });
   if (p(c.memory.usedMb, c.memory.limitMb) >= 0.8) out.push({ key: 'memory', text: `Memória: ${c.memory.usedMb} MB de ${c.memory.limitMb} MB.` });
-  if (p(c.database.usedMb, c.database.limitMb) >= 0.8) out.push({ key: 'database', text: `Banco de dados: ${c.database.usedMb} MB de ${c.database.limitMb} MB.` });
+  if (c.database.usedMb !== null && p(c.database.usedMb, c.database.limitMb) >= 0.8) out.push({ key: 'database', text: `Banco de dados: ${c.database.usedMb} MB de ${c.database.limitMb} MB.` });
   if (p(c.files.usedMb, c.files.limitMb) >= 0.8) out.push({ key: 'files', text: `Arquivos: ${c.files.usedMb} MB de ${c.files.limitMb} MB.` });
   if (c.bandwidth.alertMb && p(c.bandwidth.monthMb, c.bandwidth.alertMb) >= 0.8)
     out.push({

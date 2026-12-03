@@ -1,4 +1,5 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
 import { config } from './config.ts';
 import { DEFAULT_EVERYONE_PERMISSIONS, Perm } from '../../shared/permissions.ts';
 
@@ -8,6 +9,37 @@ export interface Db {
   close(): Promise<void>;
   /** Lê tudo numa "foto" consistente do banco (usado pelo backup). */
   snapshot<T>(fn: (query: Db['query']) => Promise<T>): Promise<T>;
+}
+
+/**
+ * Saúde do ARMAZENAMENTO do banco (N4.2.1). Erros da classe 58 do Postgres (58P01 arquivo/pasta não existe, 58P02 já existe, 58030 E/S)
+ * significam que os arquivos do banco sumiram ou mudaram no disco POR FORA do servidor (no laboratório do Windows o banco embutido ficava
+ * em %TEMP%, que o sistema ou o antivírus podem limpar). Nada é escondido: o erro continua subindo para quem chamou, e aqui fica o registro
+ * (sem dados de pessoas) para o diagnóstico e um aviso claro no console, uma vez.
+ */
+export interface StorageFault {
+  at: string;
+  code: string;
+  routine: string | null;
+  /** pastas essenciais do banco embutido que não existem mais no disco (conferido na hora da falha) */
+  missing: string[];
+  count: number;
+}
+let storageFault: StorageFault | null = null;
+export const dbStorageFault = () => storageFault;
+const ESSENTIAL = ['PG_VERSION', 'base', 'global', 'pg_tblspc', 'pg_wal'];
+function noteDbError(e: unknown, embeddedDir: string | null) {
+  const code = String((e as { code?: string })?.code ?? '');
+  if (!/^58/.test(code)) return;
+  const missing = embeddedDir ? ESSENTIAL.filter((f) => !existsSync(path.join(embeddedDir, f))) : [];
+  const first = !storageFault;
+  storageFault = { at: new Date().toISOString(), code, routine: (e as { routine?: string })?.routine ?? null, missing, count: (storageFault?.count ?? 0) + 1 };
+  if (first)
+    console.error(
+      `[db] ARMAZENAMENTO DO BANCO DANIFICADO (${code}): arquivos do banco sumiram ou mudaram no disco por fora do servidor` +
+        (missing.length ? `; faltam: ${missing.join(', ')}` : '') +
+        '. Os dados gravados depois disso não são confiáveis. No laboratório: pare e suba de novo (o banco do laboratório é descartável).',
+    );
 }
 
 const SCHEMA = /* sql */ `
@@ -825,7 +857,14 @@ export async function createDb(): Promise<Db> {
     const { default: pg } = await import('pg');
     const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 5 });
     db = {
-      query: async (sql, params) => (await pool.query(sql, params as any[])).rows,
+      query: async (sql, params) => {
+        try {
+          return (await pool.query(sql, params as any[])).rows;
+        } catch (e) {
+          noteDbError(e, null);
+          throw e;
+        }
+      },
       exec: async (sql) => {
         await pool.query(sql);
       },
@@ -850,10 +889,19 @@ export async function createDb(): Promise<Db> {
     const { PGlite } = await import('@electric-sql/pglite');
     mkdirSync(config.dataDir, { recursive: true });
     const lite = await PGlite.create(config.dataDir);
+    const dir = path.resolve(config.dataDir);
+    const watch = async <T>(p: Promise<T>): Promise<T> => {
+      try {
+        return await p;
+      } catch (e) {
+        noteDbError(e, dir);
+        throw e;
+      }
+    };
     db = {
-      query: async (sql, params) => (await lite.query<any>(sql, params as any[])).rows,
+      query: async (sql, params) => (await watch(lite.query<any>(sql, params as any[]))).rows,
       exec: async (sql) => {
-        await lite.exec(sql);
+        await watch(lite.exec(sql));
       },
       close: () => lite.close(),
       // o PGlite tem uma conexão só: uma transação longa travaria o app, então lê direto

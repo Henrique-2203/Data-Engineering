@@ -7,3 +7,6 @@ data/
 e2e/screenshots/
 promo/out/
 promo/qrcam/assets/*.y4m
+
+# bancos descartáveis do laboratório manual (npm run lab:notifications / lab:fcm)
+.lab-data/

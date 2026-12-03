@@ -8,7 +8,7 @@
 // celular da MESMA rede Wi-Fi abra http://<IP do computador>:3300/app (só para teste; não exponha à internet).
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,8 +16,26 @@ import { fileURLToPath } from 'node:url';
 export const LAB_PASSWORD = 'Lab-Forte-Xis-42';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function startLab({ port = 3300, seed = 'full', engine = true, env = {} } = {}) {
-  const dataDir = mkdtempSync(path.join(tmpdir(), 'resenha-lab-'));
+/** Pasta do banco do laboratório usado À MÃO (lab:notifications / lab:fcm): dentro do projeto, ignorada pelo git, NUNCA em %TEMP%. */
+export const LAB_DATA_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.lab-data');
+
+/**
+ * dataRoot: onde criar o banco descartável. Testes automáticos usam a pasta temporária do sistema (padrão); o laboratório manual usa
+ * LAB_DATA_ROOT, porque no Windows a limpeza de temporários (Armazenamento/Storage Sense, antivírus) pode apagar arquivos do banco
+ * COM o servidor rodando (N4.2.1: reproduzido; gera "could not open directory pg_tblspc" e "could not create directory base/5").
+ */
+export async function startLab({ port = 3300, seed = 'full', engine = true, env = {}, dataRoot = tmpdir() } = {}) {
+  const base = `http://localhost:${port}`;
+  // já existe algo respondendo nesta porta (laboratório antigo ainda aberto?): não sobe outro "por cima" sem avisar
+  try {
+    const old = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(1500) });
+    if (old) throw Object.assign(new Error(`Já existe um servidor respondendo na porta ${port} (provavelmente um laboratório antigo ainda aberto). Feche-o antes (veja docs/FCM-N4-2.md §6).`), { portBusy: true });
+  } catch (e) {
+    if (e.portBusy) throw e;
+    /* porta livre: segue */
+  }
+  mkdirSync(dataRoot, { recursive: true });
+  const dataDir = mkdtempSync(path.join(dataRoot, 'resenha-lab-'));
   const server = spawn(process.execPath, ['--import', 'tsx', 'server/src/index.ts'], {
     env: {
       ...process.env,
@@ -35,7 +53,8 @@ export async function startLab({ port = 3300, seed = 'full', engine = true, env 
     stdio: ['ignore', 'ignore', 'pipe'],
   });
   server.stderr.on('data', (d) => /\[ice\]|BACKUP_KEY/.test(String(d)) || process.stderr.write(`[servidor] ${d}`));
-  const base = `http://localhost:${port}`;
+  let exited = null;
+  server.on('exit', (code) => (exited = code ?? -1));
   const api = async (p, body, token, method) => {
     const res = await fetch(`${base}/api${p}`, {
       method: method ?? (body ? 'POST' : 'GET'),
@@ -45,6 +64,8 @@ export async function startLab({ port = 3300, seed = 'full', engine = true, env 
     return { status: res.status, ...(await res.json().catch(() => ({}))) };
   };
   for (let i = 0; i < 120; i++) {
+    // o servidor deste laboratório caiu ao subir (porta ocupada, banco com problema...): erro claro em vez de usar outro servidor
+    if (exited !== null) throw new Error(`O servidor do laboratório parou ao iniciar (código ${exited}). Veja as mensagens [servidor] acima.`);
     try {
       if ((await fetch(`${base}/api/health`)).ok) break;
     } catch {
@@ -52,6 +73,7 @@ export async function startLab({ port = 3300, seed = 'full', engine = true, env 
     }
     await sleep(500);
   }
+  if (exited !== null) throw new Error(`O servidor do laboratório parou ao iniciar (código ${exited}).`);
   const users = {};
   const reg = async (u, displayName = u) => (users[u] = (await api('/auth/register', { username: u, password: LAB_PASSWORD, displayName, acceptTerms: true })));
   const lab = { base, api, server, users, reg, dataDir, stop: () => server.kill() };
@@ -91,11 +113,12 @@ export async function seedLab(lab, seed = 'full') {
 // ---- uso direto: node scripts/notifications-lab.mjs ----
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.LAB_PORT) || 3300;
-  const lab = await startLab({ port, seed: process.env.LAB_SEED === 'none' ? 'empty' : 'full' });
+  const lab = await startLab({ port, seed: process.env.LAB_SEED === 'none' ? 'empty' : 'full', dataRoot: LAB_DATA_ROOT, env: { RESENHA_LAB: '1', DATABASE_URL: '' } });
   console.log(`\nLaboratório de notificações pronto (nada é enviado de verdade; banco temporário).`);
   console.log(`  Endereço:  ${lab.base}/app   (no celular da mesma rede: http://<IP do computador>:${port}/app)`);
   console.log(`  Equipe:    usuário "equipe" ou "fundador"   senha "${LAB_PASSWORD}"`);
   console.log(`  Comuns:    ana, bia, caio, dani (mesma senha) — usuário comum NÃO vê o Founder Center`);
+  console.log(`  Banco descartável: ${lab.dataDir}`);
   console.log(`  Para parar: Ctrl+C\n`);
   const stop = () => {
     lab.stop();

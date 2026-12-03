@@ -163,14 +163,20 @@ export async function loadChannel(db: Db, channelId: string): Promise<ChannelRow
 
 /** Uso do armazenamento inteiro (só a equipe vê; para as pessoas aparecem as cotas delas). */
 export async function storageUsage(db: Db) {
-  const [row] = await db.query<{ db: string | number; files: string | number }>(
-    `select pg_database_size(current_database()) as db,
-       (select coalesce(sum(size), 0) from attachments) + (select coalesce(sum(size), 0) from images) as files`,
-  );
+  const [row] = await db.query<{ files: string | number }>(`select (select coalesce(sum(size), 0) from attachments) + (select coalesce(sum(size), 0) from images) as files`);
+  // tamanho do banco: no Postgres de verdade (Neon) falha = erro de verdade (sobe); no banco EMBUTIDO (laboratório/testes) a leitura do
+  // tamanho depende de pastas internas no disco e, se não der para medir, a métrica fica INDISPONÍVEL (null), nunca 0
+  let dbBytes: number | null;
+  try {
+    dbBytes = Number((await db.query<{ db: string | number }>('select pg_database_size(current_database()) as db'))[0].db);
+  } catch (e) {
+    if (config.databaseUrl) throw e;
+    dbBytes = null;
+  }
   const r2 = r2Configured();
   return {
     where: r2 ? ('r2' as const) : ('db' as const),
-    databaseBytes: Number(row.db),
+    databaseBytes: dbBytes,
     databaseLimitBytes: config.maxStorageMb * 1024 * 1024,
     filesBytes: Number(row.files),
     filesLimitBytes: r2 ? config.storageLimitGb * 1024 ** 3 : config.maxStorageMb * 1024 * 1024,
@@ -182,7 +188,9 @@ const PAUSED = 'Os envios de arquivos estão pausados por alguns instantes para 
 /** Trava de segurança do armazenamento inteiro (nunca estoura o plano grátis nem gera conta surpresa). */
 export async function requireStorage(db: Db, extraBytes: number) {
   const u = await storageUsage(db);
-  if (u.where === 'db' ? u.databaseBytes + extraBytes > u.databaseLimitBytes : u.filesBytes + extraBytes > u.filesLimitBytes) {
+  // banco embutido sem leitura de tamanho: confere pelo que dá para medir (os arquivos guardados nele)
+  const dbUsed = u.databaseBytes ?? u.filesBytes;
+  if (u.where === 'db' ? dbUsed + extraBytes > u.databaseLimitBytes : u.filesBytes + extraBytes > u.filesLimitBytes) {
     console.warn(`[storage] limite atingido (${u.where}): envios pausados`);
     throw new HttpError(507, PAUSED);
   }
