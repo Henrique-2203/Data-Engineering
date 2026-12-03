@@ -1,8 +1,10 @@
 # N4.2: notificações nativas no Android (Firebase Cloud Messaging)
 
 **Estado:** implementado na branch `claude/notification-engine`, **fora do deploy**, motor e FCM **desligados por padrão**.
-Tudo foi testado **por simulação** (OAuth fictício, servidor HTTP local imitando o FCM, ponte Android simulada no navegador). **Nada foi
-validado em celular real** e o APK **não foi compilado** neste ambiente (o repositório Maven do Google está bloqueado aqui; ver §9).
+Os testes automáticos deste repositório são **simulados** (OAuth fictício, servidor HTTP local imitando o FCM, ponte Android simulada).
+**Teste real relatado pelo dono (Windows + celular, 02/12/2026, não reexecutado aqui):** APK LAB compilado e instalado, OAuth e FCM HTTP v1
+funcionando, avisos manuais recebidos com o app aberto, fechado, com o celular bloqueado e com economia de energia, recibo no Founder Center,
+limite de testes funcionando (diagnóstico: 6 envios, 6 aceitos, 0 erros). Problemas encontrados nesse teste e corrigidos na N4.2.1: §11.
 
 ## 1. Arquitetura
 ```
@@ -83,8 +85,9 @@ WebView (site): fcmRegistrar ─► GET /devices/fcm/config ─► token pela po
   mas sai **sem** FCM. Nenhum projeto novo nem plano pago.
 
 ## 6. Laboratório no Windows (PowerShell, na pasta do projeto)
-Banco **PGlite temporário**; `DATABASE_URL` é ignorada (nunca Neon/Render). O PC e o celular precisam estar na **mesma Wi-Fi**; o Windows
-pode pedir para liberar o Node na rede **privada**.
+Banco **PGlite descartável** em `.lab-data\` **dentro da pasta do projeto** (ignorada pelo git; **não** mais em `%TEMP%`, ver §11);
+`DATABASE_URL` é ignorada (nunca Neon/Render). O PC e o celular precisam estar na **mesma Wi-Fi**; o Windows pode pedir para liberar o Node
+na rede **privada**. Se já houver um laboratório antigo na mesma porta, o novo **recusa** subir e avisa (feche o antigo antes).
 ```powershell
 npm ci
 npm run build
@@ -147,3 +150,86 @@ cd ..
 - FCM não cobra por mensagem e o projeto segue no plano Spark; confirmar cotas atuais na documentação oficial antes de ampliar o uso.
 - Produção (futuro, só com autorização): no Render, a chave iria como **Secret File** com `GOOGLE_APPLICATION_CREDENTIALS` apontando para ele,
   mais `FCM_ENABLED=1` e `FCM_PROJECT_ID`. Nada disso foi feito.
+
+## 11. N4.2.1: confiabilidade e estabilidade do laboratório
+**O que aconteceu no teste real:** um chamado aberto pela conta `ana` foi gravado, mas o aviso não nasceu (`publishFailures: 1`,
+`could not create directory "base/5": File exists`); também apareceram `TablespaceCreateDbspace` (58P02), falhas ao marcar como lida e
+`could not open directory "pg_tblspc": No such file or directory`.
+
+**Causa (o que está comprovado e o que é hipótese):**
+- **Comprovado (reproduzido aqui com PGlite 0.5.15, num banco descartável):** esses três erros aparecem exatamente quando arquivos/pastas
+  do banco embutido **somem do disco com o servidor rodando**: sem a pasta vazia `pg_tblspc` → a leitura de tamanho do banco falha com
+  `could not open directory "pg_tblspc"`; sem `base/5` → criar arquivos novos (tabela que cresce, marcar como lida, publicar) falha com
+  `could not create directory "base/5": File exists` (58P02) e `could not open file "base/5/…"`. Consultas a dados já abertos continuam
+  funcionando, por isso o resto do app "parecia normal".
+- **Comprovado no código:** um único processo usa uma única instância do PGlite; nada no repositório apaga, move ou compartilha a pasta do
+  banco; a consulta de capacidade (`pg_database_size`) funciona no PGlite saudável.
+- **Hipótese (não confirmada):** no Windows, o banco do laboratório ficava em `%TEMP%\resenha-lab-*`; a limpeza de temporários
+  (Sensor de Armazenamento / Limpeza de Disco), o antivírus ou outra ferramenta removeu arquivos e pastas dele durante o uso. Outra hipótese
+  menor: um laboratório antigo ainda aberto na mesma porta (o script antigo não percebia). Um defeito do PGlite no Windows não foi
+  descartado, mas os sintomas batem com remoção externa.
+
+**Correções:**
+- O laboratório manual (`lab:fcm`, `lab:notifications`) guarda o banco em `.lab-data\` dentro do projeto (fora do `%TEMP%`), mostra o
+  caminho, **recusa** subir se a porta já responde e falha com mensagem clara se o servidor cair ao iniciar.
+- O servidor **detecta** erros de armazenamento (classe 58) e mostra no diagnóstico (`health.storage`: código, rotina e quais pastas
+  essenciais sumiram) e um aviso único no console. Nada é escondido: o erro continua chegando a quem chamou.
+- **Publicação que falha é recuperada:** nova tentativa em 30 s, 2 min, 10 min e 30 min (idempotente pela chave; nunca duplica). Só há
+  timer enquanto existir falha pendente (sem falhas = nenhuma consulta extra; o Neon continua podendo dormir). Depois disso o estado fica
+  claro em `health.publishRecovery`: `recovered`, `awaiting_reconcile` (o fato está no banco; a reconciliação procura por 48 h) ou
+  `unrecoverable` (fato só em memória: e-mail falhando, capacidade). Uma fonte da reconciliação com erro não impede as outras
+  (`health.reconcile.sourceErrors`). A pessoa que abre o chamado nunca recebe erro por causa do aviso; a ocorrência continua ligada ao chamado.
+- **Capacidade:** se o banco embutido não conseguir medir o tamanho, aparece **"Indisponível"** (nunca 0 nem alerta falso de limite). No
+  Postgres de produção uma falha continua sendo erro.
+- **Modo simulado:** "Seus dispositivos" separa `channelAvailable` (entrega real) de `testAvailable` + `simulated`. No laboratório
+  simulado o botão aparece como **"Enviar teste SIMULADO"**, a tela diz "entrega SIMULADA" e nada é chamado no Firebase. Em produção um
+  simulador nunca é apresentado como entrega real (e nem é registrado).
+- **"Este aparelho":** só quando a instalação (`installId`) **e a sessão** são as do aparelho que está usando a tela; o id de reserva sem
+  armazenamento local deixou de ser um texto fixo igual para todos. A causa exata do caso visto (celular marcado no computador) **não foi
+  reproduzida**; a correção impede que uma coincidência de `installId` marque o aparelho errado.
+- **Limites de teste:** produção continua 3 por aparelho e 6 por conta a cada 10 min. Laboratório manual (`RESENHA_LAB=1`, colocado só
+  pelos scripts e ignorado com `NODE_ENV=production`): 30 e 60. Nada enviado pelo cliente muda isso.
+- **Pendente da N5 (não implementado):** a menção `@todos` não gera aviso no Android (é notificação pessoal).
+
+**Recompilar o APK? Não.** A N4.2.1 não mudou nada em `android/`; o site novo vem do servidor do laboratório.
+
+**Atualizar e reiniciar o laboratório (PowerShell, na pasta do projeto):**
+```powershell
+# 1) feche o laboratório antigo: Ctrl+C na janela dele. Confira que a porta ficou livre (não deve listar nada):
+Get-NetTCPConnection -LocalPort 3300 -State Listen -ErrorAction SilentlyContinue
+# se listar, veja quem é e feche SÓ se for o node do laboratório:
+Get-Process -Id (Get-NetTCPConnection -LocalPort 3300 -State Listen).OwningProcess
+git fetch origin claude/notification-engine
+git checkout claude/notification-engine
+git pull --ff-only origin claude/notification-engine
+npm ci
+npm run build
+$env:FCM_PROJECT_ID = "resenhabr-1a314"
+$env:GOOGLE_APPLICATION_CREDENTIALS = "C:\Users\<você>\ResenhaSegredos\fcm-conta-servico.json"
+$env:LAB_FCM = "real"
+npm run lab:fcm
+```
+
+**Diagnóstico no Windows se o erro voltar (sem apagar nada do banco):**
+1. Com o servidor rodando, abra no navegador do PC (logado como `equipe`) `http://localhost:3300/api/notifications/diagnostics` e anote
+   `health.storage`, `health.publishFailures` e `health.publishRecovery`.
+2. Na pasta mostrada em "Banco descartável", confira (`True` = existe): `Test-Path "<pasta>\pg_tblspc"`, `Test-Path "<pasta>\base\5"`,
+   `Test-Path "<pasta>\PG_VERSION"`. `False` com o servidor rodando = algo de fora apagou (fato). Não crie nem apague nada lá.
+3. Veja se havia outro servidor: `Get-Process node` e a porta (passo 1 acima).
+4. Configurações → Sistema → Armazenamento → **Sensor de Armazenamento** (está ligado? limpa temporários?) e Segurança do Windows →
+   Proteção contra vírus → **Histórico de proteção** (alguma ação na pasta do projeto ou em `%TEMP%\resenha-lab-*`?).
+5. Validação: deixe o laboratório 2 h aberto, abra um chamado como `ana` a cada ~15 min; `publishFailures` deve ficar 0 e `storage` null.
+
+**Roteiro curto do teste real de suporte (Android):**
+1. Laboratório no modo real (acima); no celular, Resenha LAB logado como `equipe`; feche o app e bloqueie o celular.
+2. No PC, numa janela anônima, entre como `ana` em `http://localhost:3300/app` → Suporte (boia) → abra um chamado.
+3. Esperado: no celular, "Novo chamado de suporte"; ao tocar (e desbloquear), abre o aviso no Founder Center.
+4. No Founder Center: o alerta aparece; em Seus dispositivos, "última tentativa" do celular atualizada.
+5. Responda como `equipe` e depois responda de novo como `ana`: chega "Nova resposta em um chamado".
+6. Confira o diagnóstico (passo 1 do diagnóstico): `publishFailures` 0, `storage` null, `fcm.stats.accepted` aumentou.
+
+**Testes desta etapa (simulados, neste ambiente):** `node --import tsx e2e/notifications-recovery.ts` (43 verificações: cadeia chamado →
+central → fila → FCM, resposta da pessoa, falha temporária + recuperação sem duplicar, falha persistente identificada, denúncia/cadastro/
+apoio, preferências, leitura e sincronização, dois aparelhos e "Este aparelho", modo simulado, limites laboratório x produção, reinício,
+pastas do banco apagadas por fora) e `e2e/fcm-ui.mjs` (botão "Enviar teste SIMULADO" na tela). Nenhum teste Windows/Android foi refeito aqui.
+

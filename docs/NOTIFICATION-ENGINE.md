@@ -252,3 +252,8 @@ Adaptador FCM HTTP v1 real, registro do token por conta e sessão, **associaçã
 conta/sessão), ordem dos registros (`seq`, 412 para registro atrasado), bloqueio de recriação após revogação (409), Retry-After e prazo de
 entrega (`ttl`), resposta do suporte pelo FCM, `health.fcm` no diagnóstico. Tudo **desligado por padrão** e **só testado por simulação**.
 Arquitetura, segurança, variáveis, laboratório, APK LAB, primeira notificação real, testes e limitações: **`docs/FCM-N4-2.md`**.
+
+**N4.2.1:** publicação que falha é tentada de novo (30 s → 30 min, idempotente, só com falha pendente) e termina como `recovered`,
+`awaiting_reconcile` ou `unrecoverable` (`health.publishRecovery`); reconciliação isolada por fonte; dano no armazenamento do banco em
+`health.storage`; capacidade "indisponível" no banco embutido; teste simulado separado de entrega real; "Este aparelho" por instalação + sessão;
+limites de teste do laboratório. Detalhes e causa do incidente do laboratório: `docs/FCM-N4-2.md` §11.
