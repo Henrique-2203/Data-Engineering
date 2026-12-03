@@ -3,7 +3,7 @@
 // Uso: npm run build && node e2e/files.mjs            (arquivos no banco)
 //      node e2e/files.mjs --r2                        (arquivos num S3 local, simulando o Cloudflare R2; precisa do moto_server)
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -19,7 +19,10 @@ const PORT = R2 ? 3152 : 3151;
 const BASE = `http://localhost:${PORT}`;
 const shots = path.resolve('e2e/screenshots');
 mkdirSync(shots, { recursive: true });
-const DATA_DIR = tempDir('resenha-files-');
+// DATA_DIR aninhado: o servidor grava os backups em <DATA_DIR>/../backups, que assim fica dentro da
+// pasta temporária deste teste (apagada no fim) e não em /tmp/backups, compartilhada com outras execuções.
+const TEST_DIR = tempDir('resenha-files-');
+const DATA_DIR = path.join(TEST_DIR, 'data');
 const step = (msg) => console.log(`✓ ${msg}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const assert = (cond, msg) => {
@@ -247,10 +250,9 @@ try {
   assert(sys.backups[0].ok && sys.backups[0].verified, 'backup feito e conferido');
   assert(sys.storage.where === (R2 ? 'r2' : 'db'), 'mostra onde os arquivos estão');
   if (!R2) {
-    const dir = path.join(path.dirname(DATA_DIR), 'backups');
-    const files = readdirSync(dir).filter((f) => f.endsWith('.rsnbk'));
-    assert(files.length >= 1, 'arquivo de backup salvo');
-    const file = path.join(dir, files[0]);
+    // Confere o backup que ESTA execução acabou de criar (pelo id), não o primeiro arquivo da pasta.
+    const file = path.join(TEST_DIR, 'backups', sys.backups[0].id);
+    assert(existsSync(file), `arquivo de backup salvo: ${file}`);
     assert(!readFileSync(file).includes(Buffer.from('segredo123')) && !readFileSync(file).includes(Buffer.from('Galera')), 'backup ilegível sem a chave');
     const check = spawnSync(process.execPath, ['--import', 'tsx', 'server/scripts/restore-backup.ts', file, '--check'], {
       env: { ...process.env, BACKUP_KEY: 'chave-secreta-de-teste-0123456789' },
