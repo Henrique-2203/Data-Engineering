@@ -10,6 +10,7 @@ import { Modal, useSubmit } from './Modals';
 import { Avatar } from './Avatar';
 import { DiagnosticsView, FindingsList } from './CallReport';
 import { type CallDiagnostics, explain } from '../voice/diagnostics';
+import { uuidv4 } from '../lib/uuid';
 
 const isDiagnostics = (d: unknown): d is CallDiagnostics => !!d && typeof d === 'object' && (d as { v?: number }).v === 1 && Array.isArray((d as CallDiagnostics).peers);
 
@@ -31,7 +32,7 @@ const drafts = new Map<string, string>();
 const sendIds = new Map<string, string>();
 const sendId = (key: string) => {
   let id = sendIds.get(key);
-  if (!id) sendIds.set(key, (id = crypto.randomUUID()));
+  if (!id) sendIds.set(key, (id = uuidv4()));
   return id;
 };
 const SYNC_EVENTS = ['resenha:support-update', 'resenha:support-sync'] as const;

@@ -16,6 +16,7 @@ import { StickerPicker } from '../StickerPicker';
 import { encodeEmojis, expressionGroups, fileUrl, plainEmojis } from '../../lib/expressions';
 import { encodeChannels } from '../../lib/channelMentions';
 import { Hash, Volume2 } from 'lucide-react';
+import { uuidv4 } from '../../lib/uuid';
 
 /** Texto antes do cursor termina com ":algo" (2+ letras)? Retorna o que foi digitado depois dos dois-pontos. */
 const emojiQuery = (before: string) => /(^|\s):([a-z0-9_]{2,32})$/i.exec(before)?.[2].toLowerCase() ?? null;
@@ -139,7 +140,7 @@ export function Composer({ channel, replyTo, onCancelReply, onSent, ref }: Props
     const room = MAX_ATTACHMENTS - pending.length;
     if (files.length > room) toast(`No máximo ${MAX_ATTACHMENTS} arquivos por mensagem.`);
     for (const file of files.slice(0, Math.max(0, room))) {
-      const key = crypto.randomUUID();
+      const key = uuidv4();
       const preview = isImageFile(file) ? URL.createObjectURL(file) : '';
       setPending((p) => [...p, { key, preview, name: file.name || 'arquivo', size: file.size, progress: 0, status: 'uploading' }]);
       uploadAttachment(file, channel.id, (progress) => setPending((p) => p.map((x) => (x.key === key ? { ...x, progress } : x)))).then(

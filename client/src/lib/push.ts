@@ -1,6 +1,7 @@
 import { api } from './api';
 import { isDesktop } from './desktop';
 import { hasNativePush } from './androidPush';
+import { uuidv4 } from './uuid';
 
 /**
  * Notificações no celular (web push): o navegador guarda uma "inscrição" e o servidor manda
@@ -20,12 +21,12 @@ export function installId(): string {
   try {
     let id = localStorage.getItem(INSTALL_KEY);
     if (!id || !/^[\w-]{8,64}$/.test(id)) {
-      id = crypto.randomUUID();
+      id = uuidv4();
       localStorage.setItem(INSTALL_KEY, id);
     }
     return id;
   } catch {
-    volatileId ??= (globalThis.crypto?.randomUUID?.() ?? `t${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`).replace(/[^\w-]/g, '');
+    volatileId ??= uuidv4();
     return volatileId;
   }
 }

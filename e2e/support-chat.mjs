@@ -1,7 +1,8 @@
 // Suporte conversacional (N3.1) NO NAVEGADOR, contra o laboratório (banco temporário, produtores reais): conversa em balões, "Funcionou!" /
 // "Ainda preciso de ajuda", reabrir, rascunhos por chamado, envio sem duplicar, tempo real entre aparelhos, acesso direto vindo do Founder
 // Center e mobile. Gera 2 screenshots em e2e/screenshots/founder/n31 (pasta ignorada pelo git, nunca servida pelo app).
-// Uso: npm run build && node e2e/support-chat.mjs
+// Uso: npm run build && node e2e/support-chat.mjs [--insecure]
+// --insecure: simula contexto HTTP não seguro (ex.: Android LAB pela rede local), onde crypto.randomUUID NÃO existe (só getRandomValues).
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -12,6 +13,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const shots = path.resolve('e2e/screenshots/founder/n31');
 mkdirSync(shots, { recursive: true });
+const INSECURE = process.argv.includes('--insecure');
 const step = (m) => console.log(`✓ ${m}`);
 const assert = (c, m) => {
   if (!c) throw new Error(`FALHOU: ${m}`);
@@ -29,7 +31,9 @@ try {
     const mobile = vp.width < 700;
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile });
     await ctx.addInitScript((t) => localStorage.setItem('resenha.token', t), tok(user));
+    if (INSECURE) await ctx.addInitScript(() => { Object.defineProperty(Crypto.prototype, 'randomUUID', { value: undefined, configurable: true }); });
     const page = await ctx.newPage();
+    page.on('console', (m) => { if (/randomUUID/.test(m.text())) console.error('[console]', m.text()); });
     page.on('pageerror', (e) => console.error('[pageerror]', e.message));
     autoConfirm(page);
     await page.goto(`${lab.base}/app`);
@@ -70,6 +74,7 @@ try {
   step('o usuário vê a conversa em balões por remetente, o estado e as ações depois da resposta da equipe');
 
   // ---- 2. "Ainda preciso de ajuda" (com texto) e envio sem duplicar ----
+  await pa.evaluate(() => { window.__bodies = []; const f = window.fetch; window.fetch = (u, o) => { if (o?.body && /support/.test(String(u))) window.__bodies.push(String(o.body)); return f(u, o); }; });
   await dlg.getByRole('button', { name: 'Ainda preciso de ajuda' }).click();
   const box = dlg.getByLabel('Responder');
   assert((await box.getAttribute('placeholder')).includes('ainda não funcionou'), 'o campo pede para explicar o que ainda não funcionou');
@@ -79,6 +84,8 @@ try {
   await dlg.getByText('Já liguei a supressão').waitFor();
   await dlg.getByText('Ainda preciso de ajuda', { exact: true }).first().waitFor();
   const t1 = (await api('/support', null, 'ana')).tickets.find((t) => t.id === TID);
+  const ids = (await pa.evaluate(() => window.__bodies)).map((b) => JSON.parse(b).clientId);
+  assert(ids.length >= 1 && ids.every((i) => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(i)) && new Set(ids).size === 1, `clientId UUID v4 e idêntico nas retentativas/duplo toque: ${ids}`);
   eq([t1.status, t1.messages.filter((m) => m.kind === 'still_needs_help').length], ['open', 1], 'duplo toque: UMA mensagem; o chamado volta para a fila da equipe');
   assert((await dlg.locator('.ticket-banner').innerText()).includes('Aguardando a equipe'), 'estado: aguardando a equipe');
   step('"Ainda preciso de ajuda" volta o chamado à fila da equipe, com o texto, sem duplicar no duplo toque');
@@ -114,8 +121,11 @@ try {
   await row.getByRole('button', { name: 'Responder' }).scrollIntoViewIfNeeded();
   await pe.waitForTimeout(500);
   await pe.screenshot({ path: `${shots}/2-atendimento-admin-mobile.png` });
+  await pe.evaluate(() => { window.__bodies = []; const f = window.fetch; window.fetch = (u, o) => { if (o?.body && /support/.test(String(u))) window.__bodies.push(String(o.body)); return f(u, o); }; });
   await row.getByRole('button', { name: 'Responder' }).click();
   await pe.getByText('Resposta enviada.').waitFor();
+  const aid = (await pe.evaluate(() => window.__bodies)).map((b) => JSON.parse(b).clientId);
+  assert(aid.length === 1 && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(aid[0]), `resposta administrativa com clientId UUID v4: ${aid}`);
   step('atendimento: filtros por situação, resposta nova identificada, rascunhos isolados por chamado e conversa do lado da equipe');
 
   // ---- 4. tempo real: a pessoa recebe a resposta SEM recarregar ----
