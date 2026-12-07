@@ -2,9 +2,8 @@ import { useRef, type ReactNode } from 'react';
 import { AudioLines, Gamepad2, Maximize2, MonitorUp, Palette, Smartphone, Users, X } from 'lucide-react';
 import { useAndroidRelease } from '../AndroidDownload';
 import { PREVIEW_CAPTURES, SLOTS } from './assets';
-import { HeroDemo } from './HeroDemo';
 import { PhoneDemo } from './LandingHero';
-import { HeroVideo, MediaSlot } from './Media';
+import { MediaSlot } from './Media';
 import { useInViewOnce } from './motion';
 
 const FEATURES = [
@@ -65,7 +64,7 @@ export function LandingBento() {
         <div className="lp2-container">
           <header className="lp2-section-head">
             <h2 id="lp2-screens-title" className="lp2-h2">{PREVIEW_CAPTURES ? 'Chamadas com áudio de alta fidelidade.' : 'No PC ou no bolso.'}</h2>
-            <p className="lp2-sub">{PREVIEW_CAPTURES ? 'Áudio Opus de até 510 kbps por canal, com supressão de ruído no microfone e controle de volume por participante. No desktop e no celular.' : 'Veja como o chat e as chamadas se encaixam em cada tela.'}</p>
+            <p className="lp2-sub">{PREVIEW_CAPTURES ? 'Áudio Opus de até 510 kbps por canal, com supressão de ruído no microfone e controle de volume por participante. No desktop e no celular.' : 'A mesma call no computador e no celular: todo mundo na tela e os controles sempre à mão.'}</p>
           </header>
           {PREVIEW_CAPTURES ? (
             <div className="lp2-call-comparison">
@@ -81,33 +80,29 @@ export function LandingBento() {
               </figure>
             </div>
           ) : (
-            <div className="lp2-screen-grid">
-              <div className="lp2-screen-desktop">
+            <div className="lp2-call-comparison">
+              <figure>
                 <div className="lp2-window">
-                  {SLOTS.community.ready ? <MediaSlot slot={SLOTS.community} /> : <HeroDemo animate={false} />}
+                  <img className="lp2-capture" src="/landing/call-desktop.webp" width={1919} height={1033} alt="Chamada do Resenha no computador, com três participantes lado a lado e os controles de microfone, fone, câmera e tela na parte de baixo" loading="lazy" decoding="async" />
                 </div>
-                <p className="lp2-screen-caption">Desktop · Chat e voz lado a lado</p>
-              </div>
-              <div className="lp2-screen-mobile lp2-screen-mobile-call">
-                <PhoneDemo call />
-                <p className="lp2-screen-caption">Celular · Chamada</p>
-              </div>
-              <div className="lp2-screen-mobile">
-                <PhoneDemo />
-                <p className="lp2-screen-caption">Celular · Chat</p>
-              </div>
+                <figcaption className="lp2-screen-caption"><strong>Computador</strong> · Todo mundo lado a lado</figcaption>
+              </figure>
+              <figure className="lp2-call-phone">
+                <img className="lp2-capture" src="/landing/call-mobile.webp" width={738} height={1600} alt="A mesma chamada no celular, com os participantes empilhados e os controles na parte de baixo da tela" loading="lazy" decoding="async" />
+                <figcaption className="lp2-screen-caption"><strong>Celular</strong> · Controles na ponta do dedo</figcaption>
+              </figure>
             </div>
           )}
         </div>
       </section>
 
-      <section id="videos" className={`lp2-section lp2-video-section${PREVIEW_CAPTURES ? ' lp2-watch-together' : ''}`} aria-labelledby="lp2-videos-title">
-        <div className="lp2-container">
-          {PREVIEW_CAPTURES ? (
+      {PREVIEW_CAPTURES && (
+        <section id="assistir-juntos" className="lp2-section lp2-watch-together" aria-labelledby="lp2-watch-title">
+          <div className="lp2-container">
             <div className="lp2-watch-layout">
               <header>
                 <MascotSticker name="joinha" />
-                <h2 id="lp2-videos-title" className="lp2-h2">Assistir juntos</h2>
+                <h2 id="lp2-watch-title" className="lp2-h2">Assistir juntos</h2>
                 <p className="lp2-sub">Sabe aquele clipe que todo mundo precisa ver? Cole o link do YouTube na chamada e a galera assiste em sincronia.</p>
                 <p className="lp2-sub">Dá para pausar no momento certo, voltar naquela jogada e deixar o próximo vídeo na fila.</p>
               </header>
@@ -126,18 +121,29 @@ export function LandingBento() {
                 <img {...PREVIEW_CAPTURES.watchTogether} loading="lazy" decoding="async" />
               </dialog>
             </div>
-          ) : (
-            <>
-              <header className="lp2-section-head lp2-video-intro">
-                <div>
-                  <h2 id="lp2-videos-title" className="lp2-h2">Transmissão de tela</h2>
-                  <p className="lp2-sub">Veja a prévia do recurso em vídeo.</p>
-                </div>
-                <MascotSticker name="joinha" />
-              </header>
-              <HeroVideo />
-            </>
-          )}
+          </div>
+        </section>
+      )}
+
+      <section id="videos" className="lp2-section lp2-video-section" aria-labelledby="lp2-videos-title">
+        <div className="lp2-container">
+          <header className="lp2-section-head lp2-video-intro">
+            <div>
+              <h2 id="lp2-videos-title" className="lp2-h2">Transmissão de tela</h2>
+              <p className="lp2-sub">Mostre seu jogo ou qualquer janela para a galera, com o áudio junto, em até 1080p. O canto da transmissão mostra FPS, resolução e taxa de envio em tempo real.</p>
+            </div>
+            <MascotSticker name="joinha" />
+          </header>
+          <div className="lp2-stream-grid">
+            <figure className="lp2-stream-shot">
+              <img src="/landing/tela-turbo.webp" width={1919} height={1023} loading="lazy" decoding="async" alt="Chamada do Resenha no desktop com uma gameplay transmitida em modo Turbo, 1920x1080 a 40 FPS, e os participantes numa faixa embaixo" />
+              <figcaption><strong>Turbo em 1080p.</strong> A transmissão é codificada uma vez só para todo mundo, o que deixa tudo mais leve e estável. Quem assiste ajusta a qualidade.</figcaption>
+            </figure>
+            <figure className="lp2-stream-shot">
+              <img src="/landing/tela-gameplay.webp" width={1919} height={1030} loading="lazy" decoding="async" alt="Outra chamada do Resenha com um jogo transmitido a 65 FPS e os participantes na coluna ao lado" />
+              <figcaption><strong>Jogo na tela, com áudio.</strong> Os participantes ficam ao lado e os números de captura e envio aparecem no canto.</figcaption>
+            </figure>
+          </div>
         </div>
       </section>
     </>

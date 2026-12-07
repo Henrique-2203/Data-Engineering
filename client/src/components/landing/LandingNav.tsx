@@ -7,7 +7,7 @@ import type { LpThemeMode } from './theme';
 const LINKS = [
   { href: '#recursos', label: 'Recursos' },
   { href: '#telas', label: 'Telas' },
-  { href: '#videos', label: 'Vídeos' },
+  { href: '#videos', label: 'Transmissão' },
   { href: '#comparar', label: 'Comparar' },
   { href: '#baixar', label: 'Plataformas' },
 ] as const;

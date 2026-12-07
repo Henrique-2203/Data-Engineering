@@ -1,3 +1,4 @@
+import { useTextareaSize } from '../../lib/useTextareaSize';
 import { MESSAGE_LIMIT } from '../../../../shared/chatLimits';
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type Ref } from 'react';
 import { loadCommands } from '../../lib/botCommands';
@@ -118,24 +119,23 @@ export function Composer({ channel, replyTo, onCancelReply, onSent, ref }: Props
       p.forEach((x) => URL.revokeObjectURL(x.preview));
       return [];
     });
-    if (!isTouch()) inputRef.current?.focus();
+    if (!isTouch()) inputRef.current?.focus({ preventScroll: true });
   }, [channel.id]);
 
   useEffect(() => {
-    if (replyTo) inputRef.current?.focus();
+    if (replyTo) inputRef.current?.focus({ preventScroll: true });
   }, [replyTo]);
 
   useLayoutEffect(() => {
     const el = inputRef.current;
     if (!el) return;
     if (pendingCaret.current !== null) {
-      el.focus();
+      el.focus({ preventScroll: true });
       el.setSelectionRange(pendingCaret.current, pendingCaret.current);
       pendingCaret.current = null;
     }
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
   }, [text]);
+  useTextareaSize(inputRef, text);
 
   function addFiles(files: File[]) {
     const room = MAX_ATTACHMENTS - pending.length;
@@ -154,7 +154,7 @@ export function Composer({ channel, replyTo, onCancelReply, onSent, ref }: Props
     }
   }
 
-  useImperativeHandle(ref, () => ({ addFiles, focus: () => inputRef.current?.focus() }));
+  useImperativeHandle(ref, () => ({ addFiles, focus: () => inputRef.current?.focus({ preventScroll: true }) }));
 
   function removePending(key: string) {
     setPending((p) => {
@@ -212,7 +212,7 @@ export function Composer({ channel, replyTo, onCancelReply, onSent, ref }: Props
       toast((err as Error).message);
     } finally {
       setSending(false);
-      if (!isTouch()) inputRef.current?.focus();
+      if (!isTouch()) inputRef.current?.focus({ preventScroll: true });
     }
   }
 

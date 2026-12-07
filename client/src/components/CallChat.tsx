@@ -1,5 +1,6 @@
+import { useTextareaSize } from '../lib/useTextareaSize';
 import { CALL_MESSAGE_LIMIT } from '../../../shared/chatLimits';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Hash, Lock, MessageSquare, SendHorizontal, Trash2, Tv, X } from 'lucide-react';
 import type { CallChatMessage, Channel } from '../../../shared/types';
 import { findMember, toast, useApp } from '../store/app';
@@ -90,29 +91,17 @@ function PrivateCallChat({ channel }: { channel: Channel }) {
     return () => document.removeEventListener('visibilitychange', read);
   }, [joined, unread]);
 
-  useLayoutEffect(() => {
-    const input = inputRef.current;
-    if (!input) return;
-    function fit() {
-      if (!input) return;
-      input.style.height = 'auto';
-      input.style.height = `${Math.min(120, input.scrollHeight)}px`;
-    }
-    fit();
-    let width = input.offsetWidth;
-    const resize = new ResizeObserver(() => {
-      if (input.offsetWidth === width) return;
-      width = input.offsetWidth;
-      fit();
-    });
-    resize.observe(input);
-    return () => resize.disconnect();
-  }, [draft, joined]);
+  useTextareaSize(inputRef, draft, joined);
 
   useEffect(() => {
     const el = listRef.current;
-    if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [messages.length]);
+    if (!el) return;
+    const follow = () => { if (stick.current) el.scrollTop = el.scrollHeight; };
+    follow();
+    const observer = new ResizeObserver(follow);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [joined, messages.length]);
 
   async function send() {
     const text = draft.trim();
