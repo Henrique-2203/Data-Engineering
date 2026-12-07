@@ -122,11 +122,16 @@ export function ChatView({ channel, callPanel }: { channel: Channel; callPanel?:
   useEffect(() => {
     const el = listRef.current;
     if (!el) return;
-    const onLoad = () => {
-      if (stickToBottom.current) el.scrollTop = el.scrollHeight;
+    const follow = () => {
+      if (stickToBottom.current && !el.contains(document.activeElement)) el.scrollTop = el.scrollHeight;
     };
-    el.addEventListener('load', onLoad, true);
-    return () => el.removeEventListener('load', onLoad, true);
+    el.addEventListener('load', follow, true);
+    const observer = new ResizeObserver(follow);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      el.removeEventListener('load', follow, true);
+    };
   }, []);
 
   function onScroll() {

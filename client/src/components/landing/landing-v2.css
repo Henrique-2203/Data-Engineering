@@ -994,7 +994,7 @@ html[data-lp-theme='light'] .lp2 .lp2-headline-final {
   margin-inline-end: clamp(6px, 1vw, 12px);
   transform: rotate(9deg);
 }
-.lp2 .lp2-video-section .lp2-video {
+.lp2 .lp2-video-section .lp2-screen-share {
   max-width: 1150px;
   margin-inline: auto;
   overflow: hidden;

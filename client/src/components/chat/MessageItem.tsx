@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { BotTag, EmbedView } from '../Bots';
 import { createPortal } from 'react-dom';
 import { Copy, CornerUpLeft, Flag, Image as ImageIcon, Pencil, Pin, PinOff, Reply, SmilePlus, Trash2, X } from 'lucide-react';
@@ -15,6 +15,7 @@ import { memberColor } from '../../lib/perms';
 import { Avatar } from '../Avatar';
 import { EmojiPicker } from '../EmojiPicker';
 import { formatDateTime, formatTime, renderContent } from './format';
+import { useTextareaSize } from '../../lib/useTextareaSize';
 import { askConfirm } from '../../lib/ask';
 
 interface Props {
@@ -103,19 +104,25 @@ export const MessageItem = memo(function MessageItem({ message, grouped, channel
     setDraft(plainChannels(plainEmojis(message.content)));
     setEditing(true);
   }
-  // a caixa de edição cresce com o texto e fica à vista (no celular o teclado sobe por cima)
-  useEffect(() => {
-    const el = editRef.current;
-    if (!editing || !el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight + 2, 280)}px`;
-  }, [editing, draft]);
-  useEffect(() => {
-    if (!editing) return;
-    const el = editRef.current;
-    if (!el) return;
-    el.setSelectionRange(el.value.length, el.value.length);
-    window.setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 250);
+  useTextareaSize(editRef, draft, editing);
+  useLayoutEffect(() => {
+    const field = editRef.current;
+    const list = field?.closest<HTMLElement>('.messages');
+    if (!editing || !field || !list) return;
+    field.focus({ preventScroll: true });
+    field.setSelectionRange(field.value.length, field.value.length);
+    const reveal = () => {
+      const viewport = list.getBoundingClientRect();
+      const editor = field.getBoundingClientRect();
+      const visibleBottom = window.visualViewport
+        ? Math.min(viewport.bottom, window.visualViewport.offsetTop + window.visualViewport.height)
+        : viewport.bottom;
+      if (editor.top < viewport.top + 8) list.scrollTop += editor.top - viewport.top - 8;
+      else if (editor.bottom > visibleBottom - 8) list.scrollTop += editor.bottom - visibleBottom + 8;
+    };
+    reveal();
+    window.visualViewport?.addEventListener('resize', reveal);
+    return () => window.visualViewport?.removeEventListener('resize', reveal);
   }, [editing]);
 
   async function copyText() {
@@ -192,7 +199,7 @@ export const MessageItem = memo(function MessageItem({ message, grouped, channel
             <textarea
               ref={editRef}
               value={draft}
-              autoFocus
+              rows={1}
               aria-label="Editar mensagem"
               enterKeyHint={isTouch() ? 'enter' : 'done'}
               onChange={(e) => setDraft(e.target.value)}

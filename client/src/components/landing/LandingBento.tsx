@@ -4,7 +4,7 @@ import { useAndroidRelease } from '../AndroidDownload';
 import { PREVIEW_CAPTURES, SLOTS } from './assets';
 import { HeroDemo } from './HeroDemo';
 import { PhoneDemo } from './LandingHero';
-import { HeroVideo, MediaSlot } from './Media';
+import { MediaSlot } from './Media';
 import { useInViewOnce } from './motion';
 
 const FEATURES = [
@@ -101,13 +101,13 @@ export function LandingBento() {
         </div>
       </section>
 
-      <section id="videos" className={`lp2-section lp2-video-section${PREVIEW_CAPTURES ? ' lp2-watch-together' : ''}`} aria-labelledby="lp2-videos-title">
-        <div className="lp2-container">
-          {PREVIEW_CAPTURES ? (
+      {PREVIEW_CAPTURES && (
+        <section id="assistir-juntos" className="lp2-section lp2-watch-together" aria-labelledby="lp2-watch-title">
+          <div className="lp2-container">
             <div className="lp2-watch-layout">
               <header>
                 <MascotSticker name="joinha" />
-                <h2 id="lp2-videos-title" className="lp2-h2">Assistir juntos</h2>
+                <h2 id="lp2-watch-title" className="lp2-h2">Assistir juntos</h2>
                 <p className="lp2-sub">Sabe aquele clipe que todo mundo precisa ver? Cole o link do YouTube na chamada e a galera assiste em sincronia.</p>
                 <p className="lp2-sub">Dá para pausar no momento certo, voltar naquela jogada e deixar o próximo vídeo na fila.</p>
               </header>
@@ -126,18 +126,20 @@ export function LandingBento() {
                 <img {...PREVIEW_CAPTURES.watchTogether} loading="lazy" decoding="async" />
               </dialog>
             </div>
-          ) : (
-            <>
-              <header className="lp2-section-head lp2-video-intro">
-                <div>
-                  <h2 id="lp2-videos-title" className="lp2-h2">Transmissão de tela</h2>
-                  <p className="lp2-sub">Veja a prévia do recurso em vídeo.</p>
-                </div>
-                <MascotSticker name="joinha" />
-              </header>
-              <HeroVideo />
-            </>
-          )}
+          </div>
+        </section>
+      )}
+
+      <section id="videos" className="lp2-section lp2-video-section" aria-labelledby="lp2-videos-title">
+        <div className="lp2-container">
+          <header className="lp2-section-head lp2-video-intro">
+            <div>
+              <h2 id="lp2-videos-title" className="lp2-h2">Transmissão de tela</h2>
+              <p className="lp2-sub">Veja como a tela compartilhada aparece durante uma chamada no Resenha.</p>
+            </div>
+            <MascotSticker name="joinha" />
+          </header>
+          <MediaSlot slot={SLOTS.screenShare} className="lp2-screen-share" />
         </div>
       </section>
     </>
