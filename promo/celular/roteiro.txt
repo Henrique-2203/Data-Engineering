@@ -1,5 +1,18 @@
-Todo mundo acha que não tem pra celular. Olha eu saindo do zero e entrando numa call.
+ROTEIRO FINAL — "Tem pra celular?" (~42–45 s)
+(roteiro completo para ler; o editor usa roteiro-narracao.txt para a voz da ElevenLabs)
+
+[VOCÊ, rosto e voz — rosto-inicio.mp4]
+Você acha que o Resenha não tem pra celular? Ele tem, e eu vou te mostrar do zero até entrar numa call.
+(já gravado: take 2)
+
+[NARRADOR, ElevenLabs — Android]
 No Android é pelo site: baixa o app, cria a conta e já cai no servidor do Resenha.
+
+[NARRADOR, ElevenLabs — iPhone]
 No iPhone ainda não tem na App Store, é pelo Safari. E tem um porém: se sair do app ou bloquear a tela, o microfone pausa. E pelo iPhone você assiste a tela dos amigos, mas não transmite.
-No PC roda direto no navegador. E transmitindo em Full HD a 56 FPS, o Resenha usou uns 300 a 400 mega de RAM a menos que o Discord só aberto, sem call nenhuma.
+
+[NARRADOR, ElevenLabs — PC + prova]
+No PC roda direto no navegador. E transmitindo em Full HD a 56 FPS, o Resenha usou uns 300 a 400 mega de RAM a menos que o Discord só aberto... sem call nenhuma.
+
+[VOCÊ, rosto e voz — rosto-fim.mp4]
 Sem convite, sem lista de espera e de graça. Comenta CELULAR que eu te mando o link.

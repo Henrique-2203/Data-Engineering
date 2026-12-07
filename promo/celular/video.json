@@ -1,9 +1,10 @@
 {
   "saida": "resenha-tem-pra-celular",
-  "narracao": "gravacoes/narracao.m4a",
+  "narracao": "gravacoes/narracao.mp3",
   "verde": [
     "celular",
-    "zero",
+    "tem",
+    "do zero",
     "call",
     "android",
     "servidor do resenha",
@@ -25,63 +26,69 @@
   "segmentos": [
     {
       "id": "gancho",
-      "tipo": "texto",
-      "texto": "TEM PRA\\N{\\c&H97DC3D&}CELULAR?",
-      "dur": 3.4,
-      "fala": 1,
-      "fundo": {
-        "arq": "gravacoes/android.mp4",
-        "t": 1
-      }
+      "textoGrande": "TEM PRA\\N{\\c&H97DC3D&}CELULAR?",
+      "textoGrandeAte": 2.6,
+      "cortes": [
+        {
+          "arq": "gravacoes/rosto-inicio.mp4",
+          "de": 0,
+          "ate": 5.4,
+          "vel": 1,
+          "som": 1.5,
+          "cor": "eq=contrast=1.1:saturation=1.15:gamma=0.95",
+          "diz": "Você acha que o Resenha não tem pra celular? Ele tem, e eu vou te mostrar do zero até entrar numa call."
+        }
+      ]
     },
     {
       "id": "android",
       "titulo": "ANDROID",
-      "fala": 2,
+      "fala": 1,
       "cortes": [
         {
           "arq": "gravacoes/android.mp4",
           "de": 0,
           "ate": 6,
-          "vel": 2
+          "vel": 3
         },
         {
           "arq": "gravacoes/android.mp4",
           "de": 6,
           "ate": 15,
-          "vel": 3,
+          "vel": 4.5,
           "aviso": "Ainda não está na Play Store: o celular pede para permitir. É normal."
         },
         {
           "arq": "gravacoes/android-servidor.mp4",
           "de": 0,
-          "ate": 5,
+          "ate": 3,
           "vel": 1,
           "som": 0.5
         }
-      ]
+      ],
+      "atraso": 0.6
     },
     {
       "id": "iphone",
       "titulo": "IPHONE",
-      "fala": 3,
+      "fala": 2,
       "cortes": [
         {
           "arq": "gravacoes/iphone.mp4",
           "de": 0,
           "ate": 8,
-          "vel": 2
+          "vel": 3
         },
         {
           "arq": "gravacoes/iphone.mp4",
           "de": 8,
           "ate": 12,
-          "vel": 1.5
+          "vel": 2
         },
         {
           "arq": "gravacoes/iphone.mp4",
           "de": 12,
-          "ate": 18,
+          "ate": 16,
           "vel": 1,
           "som": 0.8,
           "aviso": "No iPhone: saiu do app ou bloqueou a tela, o microfone pausa (limite do iOS)."
@@ -89,23 +96,24 @@
         {
           "arq": "gravacoes/iphone.mp4",
           "de": 18,
-          "ate": 22,
+          "ate": 21.5,
           "vel": 1,
           "som": 0.8,
           "aviso": "Pelo iPhone: assiste a tela dos amigos, mas não transmite."
         }
-      ]
+      ],
+      "atraso": 0.6
     },
     {
       "id": "pc",
       "titulo": "PC + PROVA",
-      "fala": 4,
+      "fala": 3,
       "cortes": [
         {
           "arq": "gravacoes/pc.mp4",
           "de": 0,
           "ate": 4,
-          "vel": 1.5,
+          "vel": 2,
           "aviso": "No navegador: sem instalar."
         },
         {
@@ -127,7 +135,7 @@
         {
           "arq": "gravacoes/ram.mp4",
           "de": 0,
-          "ate": 5,
+          "ate": 3.5,
           "vel": 1,
           "som": 0,
           "aviso": "Teste real: call transmitindo em Full HD / 56 FPS."
@@ -135,26 +143,28 @@
         {
           "arq": "gravacoes/ram.mp4",
           "de": 5,
-          "ate": 11,
+          "ate": 8.5,
           "vel": 1,
           "som": 0,
           "aviso": "Gerenciador de Tarefas do Windows, no mesmo PC e na mesma hora."
         }
-      ]
+      ],
+      "atraso": 0.6
     },
     {
       "id": "fim",
-      "titulo": "RESENHABR.COM.BR",
-      "fala": 5,
       "cortes": [
         {
-          "arq": "gravacoes/rosto.mp4",
-          "de": 0,
+          "arq": "gravacoes/rosto-fim.mp4",
+          "de": 0.5,
           "ate": 6,
           "vel": 1,
-          "som": 0
+          "som": 1.5,
+          "diz": "Sem convite, sem lista de espera e de graça. Comenta CELULAR que eu te mando o link.",
+          "cor": "eq=contrast=1.1:saturation=1.15:gamma=0.95"
         }
       ]
     }
-  ]
+  ],
+  "roteiroNarracao": "roteiro-narracao.txt"
 }

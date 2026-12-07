@@ -63,7 +63,7 @@ function renderCut(c, i) {
     inputs.push('-ss', String(c.lado.de), '-to', String(c.lado.ate), '-i', s2);
     const half = H / 2 - 4;
     vf = `${fitFilter(src, W, half, c, '0:v')}[top];${fitFilter(s2, W, half, { ...c.lado, vel }, '1:v')}[bot];color=c=0x3ddc97:s=${W}x8:r=${FPS}:d=${dur}[sep];[top][sep][bot]vstack=inputs=3,${zoom(frames)}[v]`;
-  } else vf = `${fitFilter(src, W, H, c, '0:v')},${zoom(frames)}[v]`;
+  } else vf = `${fitFilter(src, W, H, c, '0:v')}${c.cor ? `,${c.cor}` : ''},${zoom(frames)}[v]`; // "cor": ajuste leve de imagem (ex.: rosto)
   // som real do app/call só nos trechos em velocidade normal (acelerado vira barulho)
   const hasAudio = probe(src).audio && vel === 1 && (c.som ?? 0.6) > 0;
   const af = hasAudio ? `[0:a]asetpts=PTS-STARTPTS,volume=${c.som ?? 0.6},aresample=48000[a]` : `anullsrc=r=48000:cl=stereo,atrim=0:${dur}[a]`;
@@ -85,14 +85,14 @@ function renderTextCard(s, i) {
 }
 
 // ---------- 2) voz: alinha cada fala do roteiro com a gravação da narração ----------
-const lines = readFileSync(path.join(DIR, 'roteiro.txt'), 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
+const ROTEIRO_NARRACAO = path.join(DIR, cfg.roteiroNarracao ?? 'roteiro-narracao.txt'); // só as falas do narrador (ElevenLabs)
 const alignFile = path.join(OUT, 'alinhamento.json');
 let align = null;
 if (cfg.narracao && existsSync(at(cfg.narracao))) {
   if (!existsSync(alignFile)) {
     const model = process.env.ASR_MODEL;
     if (!model) throw new Error('Para alinhar a narração: ASR_MODEL=<pasta do modelo Parakeet> (veja promo/align-voice.py) ou ponha promo/out/celular/alinhamento.json');
-    const r = spawnSync('python3', [path.resolve('promo/align-voice.py'), model, at(cfg.narracao), path.join(DIR, 'roteiro.txt'), alignFile], { stdio: 'inherit' });
+    const r = spawnSync('python3', [path.resolve('promo/align-voice.py'), model, at(cfg.narracao), ROTEIRO_NARRACAO, alignFile], { stdio: 'inherit' });
     if (r.status !== 0) throw new Error('alinhamento falhou');
   }
   align = JSON.parse(readFileSync(alignFile, 'utf8'));
@@ -139,6 +139,26 @@ for (const s of segments) {
   if (cursor > s.end + 0.05) console.warn(`⚠️  A fala de "${s.id}" (${(cursor - s.start).toFixed(1)} s) passa do trecho (${(s.end - s.start).toFixed(1)} s): aumente os cortes ou encurte a fala.`);
 }
 
+// falas com a SUA voz (vídeo de rosto): o som já vem do próprio vídeo; aqui só alinhamos para a legenda
+for (const s of segments)
+  for (const [k, c] of s.cuts.entries()) {
+    if (!c.diz) continue;
+    const id = `${s.id}-${k}`;
+    const file = path.join(OUT, `alinhamento-${id}.json`);
+    if (!existsSync(file)) {
+      const model = process.env.ASR_MODEL;
+      if (!model) throw new Error(`Para a legenda da sua fala em "${s.id}": ASR_MODEL=<pasta do modelo Parakeet> (veja promo/align-voice.py)`);
+      const wav = path.join(TMP, `voz-${id}.wav`);
+      const txt = path.join(TMP, `diz-${id}.txt`);
+      run(['-ss', String(c.de), '-to', String(c.ate), '-i', at(c.arq), '-vn', '-ac', '1', '-ar', '16000', wav], `voz ${id}`);
+      writeFileSync(txt, `${c.diz}\n`);
+      const r = spawnSync('python3', [path.resolve('promo/align-voice.py'), model, wav, txt, file], { stdio: 'inherit' });
+      if (r.status !== 0) throw new Error(`alinhamento da sua fala (${id}) falhou`);
+    }
+    const a = JSON.parse(readFileSync(file, 'utf8'))[0];
+    if (a) placed.push({ seg: s.id, own: true, at: c.start + a.start, words: a.words.map(([w, b, e]) => [w, c.start + b, c.start + e]) });
+  }
+
 // ---------- 4) legenda queimada (ASS) ----------
 const ass = (sec) => {
   const cs = Math.max(0, Math.round(sec * 100));
@@ -159,6 +179,8 @@ function greenMask(words) {
 const events = [];
 // títulos de cada trecho (no alto, longe dos botões do Instagram)
 for (const s of segments) if (s.titulo) events.push(`Dialogue: 2,${ass(s.start)},${ass(s.end)},Titulo,,0,0,0,,${s.titulo}`);
+// título grande por cima do vídeo (ex.: "TEM PRA CELULAR?" sobre o seu rosto), no alto para não tapar o rosto
+for (const s of segments) if (s.textoGrande) events.push(`Dialogue: 3,${ass(s.start)},${ass(s.start + (s.textoGrandeAte ?? 2.5))},Gancho,,0,0,0,,{\\an8\\pos(${W / 2},260)\\fad(0,200)}${s.textoGrande}`);
 // cartão do gancho
 for (const s of segments) if (s.tipo === 'texto') events.push(`Dialogue: 3,${ass(s.start)},${ass(s.end)},Gancho,,0,0,0,,{\\fad(0,120)}${s.texto}`);
 // avisos pequenos (ex.: "o celular pede para permitir")
@@ -225,10 +247,11 @@ if (previa > 0) {
 const mixIn = ['-i', base];
 let filter = '[0:a]aresample=48000[app]';
 let outA = '[app]';
-if (placed.length) {
+const narr = placed.filter((p) => !p.own);
+if (narr.length) {
   mixIn.push('-i', at(cfg.narracao));
-  const parts = placed.map((p, k) => `[1:a]atrim=${Math.max(0, p.from - 0.08)}:${p.to + 0.15},asetpts=PTS-STARTPTS,aresample=48000,adelay=${Math.round((p.at - 0.08) * 1000)}|${Math.round((p.at - 0.08) * 1000)}[v${k}]`);
-  filter += `;${parts.join(';')};${placed.map((_, k) => `[v${k}]`).join('')}amix=inputs=${placed.length}:normalize=0,apad,atrim=0:${TOTAL},asplit[voz][sc];[app][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300[appduck];[appduck][voz]amix=inputs=2:normalize=0[mix]`;
+  const parts = narr.map((p, k) => `[1:a]atrim=${Math.max(0, p.from - 0.08)}:${p.to + 0.15},asetpts=PTS-STARTPTS,aresample=48000,adelay=${Math.round((p.at - 0.08) * 1000)}|${Math.round((p.at - 0.08) * 1000)}[v${k}]`);
+  filter += `;${parts.join(';')};${narr.map((_, k) => `[v${k}]`).join('')}amix=inputs=${narr.length}:normalize=0,apad,atrim=0:${TOTAL},asplit[voz][sc];[app][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300[appduck];[appduck][voz]amix=inputs=2:normalize=0[mix]`;
   outA = '[mix]';
 }
 const mixed = path.join(TMP, 'audio.wav');

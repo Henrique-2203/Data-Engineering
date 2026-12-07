@@ -1,8 +1,9 @@
-"TEM PRA CELULAR?" — como gravar e gerar o vídeo (Reels/TikTok/Shorts, 9:16, ~40 s)
+"TEM PRA CELULAR?" — como gravar e gerar o vídeo (Reels/TikTok/Shorts, 9:16, ~42–45 s)
 =====================================================================================
 
 A regra do vídeo: TUDO é gravação de tela de verdade. O programa só corta, acelera, dá zoom leve,
-coloca lado a lado, queima a legenda (palavras-chave em verde) e mistura a sua voz com o som real.
+coloca lado a lado, queima a legenda (palavras-chave em verde) e mistura as vozes com o som real.
+Quem fala: VOCÊ (rosto e voz) no começo e no fim; o NARRADOR (voz da ElevenLabs) no meio.
 Sem música por cima da prova.
 
 ANTES DE GRAVAR (5 minutos)
@@ -34,9 +35,15 @@ pc.mp4       (PC, navegador comum, SEM o app de Windows; ~20 s cru)
 
 pc-recebendo.mp4  (no MESMO momento, gravando o outro aparelho que ASSISTE a transmissão)
    Mostre os números da transmissão no quadro (ex.: 1920×1080). Se aparecer menos que 1920×1080,
-   NÃO fale "Full HD": troque a fala 4 do roteiro e o rótulo no video.json.
+   NÃO fale "Full HD": troque a fala do PC nos roteiros e o rótulo no video.json.
 
-rosto.mp4    (~6 s) você, celular em pé, falando o fechamento para a câmera (a voz vem da narração).
+rosto-inicio.mp4  (~6 s) VOCÊ, celular em pé na altura dos olhos, luz de frente (janela), lugar quieto.
+   Espere 1 segundo calado e fale com a SUA voz, olhando para a lente, tom de conversa:
+   "Você acha que o Resenha não tem pra celular? Ele tem, e eu vou te mostrar do zero até entrar numa call."
+   (O "TEM PRA CELULAR?" grande aparece por cima do seu rosto nos primeiros 2,6 s.)
+
+rosto-fim.mp4     (~6 s) mesmo lugar e mesma roupa. Espere 1 segundo e fale:
+   "Sem convite, sem lista de espera e de graça. Comenta CELULAR que eu te mando o link."
 
 ram.mp4      (A PROVA; ~15 s) Gerenciador de Tarefas do Windows (Ctrl+Shift+Esc → Processos), com o
    Resenha transmitindo em Full HD/56 FPS e o Discord só aberto, NO MESMO PC E NA MESMA HORA.
@@ -45,9 +52,10 @@ ram.mp4      (A PROVA; ~15 s) Gerenciador de Tarefas do Windows (Ctrl+Shift+Esc 
      Se estava no Chrome, a memória do Chrome soma TODAS as abas (feche as outras abas antes).
    - Grave de novo se o número mudar muito: o vídeo diz "uns 300 a 400 mega a mais"; tem que bater com a tela.
 
-narracao.m4a (sua voz; gravador do celular, lugar quieto, ~20 cm do microfone)
-   Leia o roteiro.txt, UMA FALA POR VEZ, com ~1 segundo de silêncio entre elas. Tom animado,
-   sem "fala galera". Pode errar e repetir? Grave de novo a fala inteira (não corte no meio).
+narracao.mp3 (voz da ElevenLabs, só o MEIO do vídeo)
+   Cole na ElevenLabs as 3 falas do roteiro.txt marcadas "NARRADOR" (com as tags [casual], [calm]...),
+   uma por linha, gere e baixe em MP3. O programa acha sozinho onde cada fala começa
+   (o texto sem tags está em roteiro-narracao.txt; se mudar uma fala, mude nos dois arquivos).
 
 AJUSTAR (video.json)
 --------------------
@@ -55,7 +63,8 @@ Cada "corte" diz de qual gravação, de que segundo ("de") até que segundo ("at
 1 = normal com som real, 2 ou 3 = acelerado e sem som). Abra cada gravação, anote os segundos dos
 momentos bons e troque os números. "som" é o volume do som real (0 a 1). "aviso" é o texto pequeno.
 O lado a lado usa "lado" (a outra gravação, nos mesmos segundos) e "rotulos".
-Meta: gancho ~4 s · Android ~9 s · iPhone ~10 s · PC + prova ~11 s · fim ~6 s (total ~40 s). O programa avisa se uma fala
+Meta: você ~5 s · Android ~9 s · iPhone ~10 s · PC + prova ~11 s · você ~5 s (total ~42–45 s).
+Nos rostos, "de"/"ate" cortam o silêncio antes e depois da sua fala. O programa avisa se uma fala
 não couber no trecho.
 
 GERAR
@@ -65,7 +74,7 @@ GERAR
      ASR_MODEL=<pasta do modelo> node promo/celular/render.mjs --previa 2,8,15,25,33   (fotos para conferir)
      ASR_MODEL=<pasta do modelo> node promo/celular/render.mjs                          (vídeo final)
    Saída: promo/out/celular/resenha-tem-pra-celular.mp4 (+ capa .jpg). Volume no padrão das redes (-14 LUFS).
-   Trocou a narração? Apague promo/out/celular/alinhamento.json para alinhar de novo.
+   Trocou a narração ou regravou o rosto? Apague promo/out/celular/alinhamento*.json para alinhar de novo.
 
 POSTAR
 ------

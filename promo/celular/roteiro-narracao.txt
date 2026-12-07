@@ -1,0 +1,3 @@
+No Android é pelo site: baixa o app, cria a conta e já cai no servidor do Resenha.
+No iPhone ainda não tem na App Store, é pelo Safari. E tem um porém: se sair do app ou bloquear a tela, o microfone pausa. E pelo iPhone você assiste a tela dos amigos, mas não transmite.
+No PC roda direto no navegador. E transmitindo em Full HD a 56 FPS, o Resenha usou uns 300 a 400 mega de RAM a menos que o Discord só aberto, sem call nenhuma.
