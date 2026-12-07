@@ -135,11 +135,20 @@ export function LandingBento() {
           <header className="lp2-section-head lp2-video-intro">
             <div>
               <h2 id="lp2-videos-title" className="lp2-h2">Transmissão de tela</h2>
-              <p className="lp2-sub">Veja como a tela compartilhada aparece durante uma chamada no Resenha.</p>
+              <p className="lp2-sub">Mostre seu jogo ou qualquer janela para a galera, com o áudio junto, em até 1080p. O canto da transmissão mostra FPS, resolução e taxa de envio em tempo real.</p>
             </div>
             <MascotSticker name="joinha" />
           </header>
-          <MediaSlot slot={SLOTS.screenShare} className="lp2-screen-share" />
+          <div className="lp2-stream-grid">
+            <figure className="lp2-stream-shot">
+              <img src="/landing/tela-turbo.webp" width={1919} height={1023} loading="lazy" decoding="async" alt="Chamada do Resenha no desktop com uma gameplay transmitida em modo Turbo, 1920x1080 a 40 FPS, e os participantes numa faixa embaixo" />
+              <figcaption><strong>Turbo em 1080p.</strong> A transmissão é codificada uma vez só para todo mundo, o que deixa tudo mais leve e estável. Quem assiste ajusta a qualidade.</figcaption>
+            </figure>
+            <figure className="lp2-stream-shot">
+              <img src="/landing/tela-gameplay.webp" width={1919} height={1030} loading="lazy" decoding="async" alt="Outra chamada do Resenha com um jogo transmitido a 65 FPS e os participantes na coluna ao lado" />
+              <figcaption><strong>Jogo na tela, com áudio.</strong> Os participantes ficam ao lado e os números de captura e envio aparecem no canto.</figcaption>
+            </figure>
+          </div>
         </div>
       </section>
     </>

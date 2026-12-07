@@ -994,12 +994,33 @@ html[data-lp-theme='light'] .lp2 .lp2-headline-final {
   margin-inline-end: clamp(6px, 1vw, 12px);
   transform: rotate(9deg);
 }
-.lp2 .lp2-video-section .lp2-screen-share {
+.lp2 .lp2-video-section .lp2-stream-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: clamp(20px, 3vw, 36px);
   max-width: 1150px;
   margin-inline: auto;
-  overflow: hidden;
+}
+.lp2 .lp2-stream-shot {
+  margin: 0;
+  min-width: 0;
+}
+.lp2 .lp2-stream-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
   border: 1px solid var(--lp2-border);
   border-radius: var(--lp2-radius-lg);
+}
+.lp2 .lp2-stream-shot figcaption {
+  margin-top: 12px;
+  color: var(--lp2-text-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.lp2 .lp2-stream-shot figcaption strong { color: var(--lp2-text); }
+@media (min-width: 960px) {
+  .lp2 .lp2-video-section .lp2-stream-grid { grid-template-columns: 1fr 1fr; }
 }
 .lp2 .lp2-watch-together {
   background: radial-gradient(ellipse at 78% 55%, var(--lp2-stage-glow), transparent 60%);
