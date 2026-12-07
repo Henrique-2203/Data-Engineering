@@ -111,7 +111,7 @@ function Overview({ guild }: { guild: Guild }) {
       picked,
       kind === 'icon'
         ? { aspect: 1, shape: 'rounded', title: 'Ajustar o ícone do servidor', outWidth: 512 }
-        : { aspect: 960 / 400, shape: 'rect', title: 'Ajustar o banner do servidor', outWidth: 1920 },
+        : { aspect: 16 / 9, shape: 'rect', title: 'Ajustar o banner do servidor', outWidth: 1920 },
     );
     if (!file) return;
     setBusy(kind);
@@ -155,7 +155,7 @@ function Overview({ guild }: { guild: Guild }) {
         </div>
         <div className="field banner-field">
           <span>Banner (topo da lista de canais)</span>
-          <span className="muted small img-sizes">📐 Qualquer tamanho serve: ao escolher, você <strong>ajusta a parte que aparece</strong> (banner ideal 960 × 400; ícone quadrado).</span>
+          <span className="muted small img-sizes">📐 Qualquer tamanho serve: ao escolher, você <strong>ajusta a parte que aparece</strong> (banner ideal 1920 × 1080; ícone quadrado).</span>
           <div className="banner-preview" style={guild.bannerId ? { backgroundImage: `url(${imageUrl(guild.bannerId)})` } : undefined}>
             {!guild.bannerId && <span className="muted small">Sem banner</span>}
           </div>

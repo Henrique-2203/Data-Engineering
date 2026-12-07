@@ -1,5 +1,6 @@
 // Chat privado da call: só quem está na call vê, nada fica salvo e some quando a call acaba.
 // Uso: npm run build && node e2e/call-private-chat.mjs
+import { useCallTool } from './_ui.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -68,6 +69,7 @@ try {
   const open = async (token) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 860 }, permissions: ['microphone'] });
     await ctx.addInitScript((t) => localStorage.setItem('resenha.token', t), token);
+    await ctx.route('**/api/embed?url=*', (r) => r.fulfill({ json: { embed: { title: 'Vídeo de teste' } } }));
     await ctx.route('https://www.youtube-nocookie.com/embed/**', (r) => r.fulfill({ contentType: 'text/html', body: '<body>player</body>' }));
     const page = await ctx.newPage();
     page.on('pageerror', (e) => console.error('[pageerror]', e));
@@ -92,6 +94,18 @@ try {
   assert((await pa.getByRole('tab', { name: /Só da call/ }).getAttribute('aria-selected')) === 'true', 'abre no chat privado');
   await pa.getByText('Só quem está na call vê. Nada fica salvo').waitFor();
   const box = pa.getByLabel('Mensagem só para quem está na call');
+  assert(await box.getAttribute('maxlength') === '1000', 'o limite do chat privado fica visível');
+  const divider = pa.getByRole('separator', { name: 'Largura do chat da call' });
+  const size = () => pa.locator('.call-chat-aside').boundingBox();
+  const before = await size();
+  await divider.press('ArrowLeft');
+  const after = await size();
+  assert(after.width > before.width, 'a divisória ajusta a largura do chat');
+  await pa.setViewportSize({ width: 1024, height: 700 });
+  const controls = await pa.locator('.voice-controls').boundingBox();
+  const chat = await size();
+  assert(controls.x + controls.width <= chat.x, 'a barra da call não cobre o chat ao lado');
+  await pa.setViewportSize({ width: 1440, height: 900 });
   await box.fill('segredo da call 🤫');
   await box.press('Enter');
   await pa.locator('.call-private-list').getByText('segredo da call').waitFor();
@@ -131,12 +145,19 @@ try {
   step('moderação automática vale no chat privado; apagar a própria mensagem some para todos');
 
   // "Assistir juntos" avisa no chat privado
-  await pa.getByRole('button', { name: 'Assistir juntos (YouTube)' }).click();
+  await useCallTool(pa, 'Assistir juntos');
   await pa.getByLabel('Link do YouTube').fill('https://youtu.be/aaaaaaaaaaa');
-  await pa.getByRole('dialog', { name: 'Assistir juntos' }).getByRole('button', { name: 'Assistir juntos' }).click();
+  await pa.locator('.call-tools-pop form').getByRole('button', { name: 'Assistir juntos' }).click();
   await pb.locator('.call-private-event', { hasText: 'Ana colocou' }).waitFor({ timeout: 5000 });
   await pa.locator('.call-private-event', { hasText: 'Você colocou' }).waitFor();
+  await pa.getByRole('button', { name: 'Opções do vídeo' }).click();
   await pa.getByRole('button', { name: 'Parar para todos' }).click();
+  await pa.locator('.call-chat-aside').getByRole('button', { name: 'Fechar o chat da call' }).click();
+  await pa.getByRole('button', { name: 'Sair da chamada' }).click();
+  await join(pa);
+  await pa.getByRole('button', { name: 'Abrir o chat da call', exact: true }).waitFor();
+  await pa.getByRole('button', { name: 'Abrir o chat da call', exact: true }).click();
+  await pa.locator('.call-private-list').getByText('segredo da call').waitFor();
   step('"Assistir juntos" aparece no chat privado ("Ana colocou … para assistir junto")');
 
   // a aba "Canal" continua sendo o chat salvo do canal de voz
@@ -152,6 +173,7 @@ try {
   // Caio entra: vê o que foi conversado nesta call; quando todo mundo sai, tudo some
   const pc = await open(caio.token);
   await join(pc);
+  await pc.getByRole('button', { name: 'Abrir o chat da call', exact: true }).waitFor();
   await pc.getByRole('button', { name: /Abrir o chat da call/ }).click();
   await pc.locator('.call-private-list').getByText('segredo da call').waitFor();
   for (const p of [pa, pb, pc]) await p.getByRole('button', { name: 'Sair da chamada' }).click();

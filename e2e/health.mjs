@@ -1,5 +1,6 @@
 // Saúde das calls: números anônimos somados por dia, painel da equipe e a opção de desligar.
 // Uso: npm run build && node e2e/health.mjs
+import { useCallTool } from './_ui.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -97,7 +98,7 @@ try {
     await page.getByRole('button', { name: 'Sala de voz' }).first().click();
     await page.getByText('Voz conectada').waitFor({ timeout: 15000 });
   }
-  await b.page.getByRole('button', { name: 'Transmitir tela' }).click();
+  await useCallTool(b.page, 'Transmitir tela');
   await b.page.getByRole('button', { name: 'Escolher tela e transmitir' }).click();
   await a.page.getByRole('button', { name: 'Assistir transmissão' }).click();
   await a.page.locator('.tile.screen video').waitFor({ timeout: 15000 });

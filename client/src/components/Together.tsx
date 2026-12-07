@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Bot, Captions, CaptionsOff, HeadphoneOff, Headphones, ListPlus, Maximize2, Minimize2, Pause, Play, Settings, SkipForward, Square, Trash2, Tv, Volume2, VolumeX, X } from 'lucide-react';
 import type { TogetherState } from '../../../shared/types';
 import { parseEmbedUrl } from '../../../shared/embedUrl';
@@ -17,6 +17,20 @@ const YT_ORIGIN = 'https://www.youtube-nocookie.com';
 class YtController {
   time = 0;
   duration = 0;
+  private observedDuration: { seconds: number; at: number } | null = null;
+  private liveData: { videoId: string; live: boolean } | null = null;
+  private growingDuration = false;
+
+  isLive(videoId: string) {
+    return this.liveData?.videoId === videoId ? this.liveData.live : this.growingDuration;
+  }
+
+  resetVideo() {
+    this.duration = 0;
+    this.observedDuration = null;
+    this.liveData = null;
+    this.growingDuration = false;
+  }
   /** -1 não começou, 0 acabou, 1 tocando, 2 pausado, 3 carregando, 5 pronto */
   state = -1;
   ready = false;
@@ -28,13 +42,32 @@ class YtController {
     } catch {
       return;
     }
+    if (!d || typeof d !== 'object') return;
     if (d.event === 'onReady' || d.event === 'initialDelivery') this.ready = true;
     if (d.event === 'onStateChange' && typeof d.info === 'number') this.state = d.info;
-    if (d.event === 'infoDelivery' && d.info && typeof d.info === 'object') {
-      const i = d.info as { currentTime?: number; playerState?: number; duration?: number };
+    if ((d.event === 'infoDelivery' || d.event === 'initialDelivery') && d.info && typeof d.info === 'object') {
+      const i = d.info as {
+        currentTime?: number;
+        playerState?: number;
+        duration?: number;
+        videoData?: { video_id?: string; isLive?: boolean };
+      };
       if (typeof i.currentTime === 'number') this.time = i.currentTime;
       if (typeof i.playerState === 'number') this.state = i.playerState;
-      if (typeof i.duration === 'number' && i.duration > 0) this.duration = i.duration;
+      const video = i.videoData;
+      if (video?.video_id && typeof video.isLive === 'boolean') this.liveData = { videoId: video.video_id, live: video.isLive };
+      if (typeof i.duration === 'number' && Number.isFinite(i.duration) && i.duration > 0) {
+        this.duration = i.duration;
+        const now = Date.now();
+        const first = this.observedDuration;
+        if (!first) this.observedDuration = { seconds: i.duration, at: now };
+        else if (now - first.at >= 8000) {
+          const elapsed = (now - first.at) / 1000;
+          // Em lives, a duração do player do YouTube avança com a transmissão.
+          this.growingDuration = Math.abs(i.duration - first.seconds - elapsed) < 2.5;
+          this.observedDuration = { seconds: i.duration, at: now };
+        }
+      }
       this.ready = true;
     }
     this.onChange?.();
@@ -145,22 +178,24 @@ function TogetherPlayer({ big }: { big?: boolean }) {
   const focus = useVoice((s) => s.focus);
   const frame = useRef<HTMLIFrameElement>(null);
   const ctl = useRef<YtController | null>(null);
-  // controles do YouTube (qualidade, legendas, idioma): escolha de cada um, recarrega o player
-  const [native, setNative] = useState(() => pref('resenha.togetherYtControls') === '1');
-  // legendas: escolha de cada um (null = o padrão do YouTube)
+  const detectedLiveId = useRef<string | null>(null);
+  const liveReload = useRef<{ src: string; videoId: string; position: number | null } | null>(null);
+  const pendingLiveSeek = useRef<{ videoId: string; position: number | null; until: number } | null>(null);
   const [captions, setCaptions] = useState<boolean | null>(() => {
     const v = pref('resenha.togetherCaptions');
     return v === '1' ? true : v === '0' ? false : null;
   });
-  // o primeiro vídeo vai no endereço do iframe; os próximos entram por loadVideoById (sem recarregar)
-  const loaded = useRef<string | null>(state.videoId);
-  const src = useMemo(() => {
-    loaded.current = stateNow().videoId;
-    const s = stateNow();
+  // Só troca o iframe ao trocar de controlador. A fila continua usando a API do player.
+  const [nativeSrc, setNativeSrc] = useState<string | null>(null);
+  const native = nativeSrc !== null && !state.dj;
+  const makeSrc = (useNative: boolean, position: number | null = state.live ? null : together.expected(state)) => {
     const cc = captions === null ? '' : `&cc_load_policy=${captions ? 1 : 0}`;
-    return `${YT_ORIGIN}/embed/${s.videoId}?enablejsapi=1&controls=${native ? 1 : 0}&rel=0&playsinline=1&autoplay=1&disablekb=${native ? 0 : 1}&iv_load_policy=3&hl=pt-BR&cc_lang_pref=pt${cc}&start=${Math.floor(together.expected(s))}&origin=${encodeURIComponent(location.origin)}`;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [native]);
+    const start = position === null ? '' : `&start=${Math.max(0, Math.floor(position))}`;
+    return `${YT_ORIGIN}/embed/${state.videoId}?enablejsapi=1&controls=${useNative ? 1 : 0}&rel=0&playsinline=1&autoplay=${state.playing ? 1 : 0}&disablekb=${useNative ? 0 : 1}&fs=0&iv_load_policy=3&hl=pt-BR&cc_lang_pref=pt${cc}${start}&origin=${encodeURIComponent(location.origin)}`;
+  };
+  const [resenhaSrc, setResenhaSrc] = useState(() => makeSrc(false));
+  const src = native ? nativeSrc : resenhaSrc;
+  const loaded = useRef(state.videoId);
   const [, redraw] = useState(0);
   const [volume, setVolume] = useState(() => Number(pref('resenha.togetherVolume') ?? 80));
   // DJ do bot: lembra se a pessoa silenciou a música (vale para as próximas) e silencia sozinho quando ela ensurdece na call
@@ -175,21 +210,7 @@ function TogetherPlayer({ big }: { big?: boolean }) {
       return next;
     });
   };
-  const [showQueue, setShowQueue] = useState(false);
-  // barras somem sozinhas depois de 3 s sem mexer o mouse (continuam com o vídeo pausado)
-  const [awake, setAwake] = useState(true);
-  const sleepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const wake = () => {
-    setAwake(true);
-    if (sleepTimer.current) clearTimeout(sleepTimer.current);
-    sleepTimer.current = setTimeout(() => setAwake(false), 3000);
-  };
-  useEffect(() => {
-    wake();
-    return () => {
-      if (sleepTimer.current) clearTimeout(sleepTimer.current);
-    };
-  }, []);
+  const [menu, setMenu] = useState<'queue' | 'options' | null>(null);
   const stateRef = useRef<TogetherState>(state);
   stateRef.current = state;
   const by = useApp(() => {
@@ -197,16 +218,12 @@ function TogetherPlayer({ big }: { big?: boolean }) {
     return findMember(g, state.by)?.displayName ?? 'alguém';
   });
 
-  // ---------- sincronia ----------
-  // O que o MEU player fez sem eu (o Resenha) pedir = a pessoa mexeu nele: pausou, tocou ou pulou pela
-  // barra/teclas do YouTube ou clicando no vídeo. Isso vale para todos NA HORA. O que o Resenha pediu
-  // (seguindo os outros ou corrigindo a posição) não conta. E enquanto o servidor confirma, o meu player
-  // segue a MINHA ação: antes, a correção automática desfazia o pause e puxava o pulo de volta.
-  const mine = useRef({ play: Date.now(), seek: Date.now() }); // quando o Resenha pediu play/pause e seek/load
-  const loadAt = useRef(Date.now()); // player (re)carregando: espera ele se acertar antes de ler ações
+  const loadAt = useRef(Date.now());
+  const nativeSample = useRef<{ playing: number; time: number; at: number } | null>(null);
+  const nativePlayback = useRef(-1);
+  const correction = useRef<{ position: number; until: number } | null>(null);
+  const transportUpdate = useRef(state.at);
   const intent = useRef<{ playing: boolean; position: number; at: number } | null>(null);
-  const sample = useRef<{ time: number; at: number; state: number } | null>(null);
-  const sharedAt = useRef(0);
   /** o que o meu player deve fazer agora: a minha ação ainda não confirmada, ou o estado de todos */
   const target = (s: TogetherState) => {
     const i = intent.current;
@@ -214,16 +231,24 @@ function TogetherPlayer({ big }: { big?: boolean }) {
     intent.current = null;
     return { playing: s.playing, want: together.expected(s) };
   };
-  /** pausar, tocar ou pular para todos (pelos botões do Resenha ou pelo próprio player) */
-  const act = (kind: 'pause' | 'resume' | 'seek', position: number) => {
+  /** pausar, tocar ou pular para todos pelos controles do Resenha */
+  const act = (kind: 'pause' | 'resume' | 'seek', position: number, fromNative = false) => {
     const cur = target(stateRef.current);
     intent.current = { playing: kind === 'pause' ? false : kind === 'resume' ? true : cur.playing, position, at: Date.now() };
-    if (kind === 'pause') together.pause(position);
-    else if (kind === 'resume') together.resume(position);
-    else together.seek(position);
+    if (kind === 'pause') {
+      if (!fromNative) ctl.current?.cmd('pauseVideo');
+      together.pause(position);
+    } else if (kind === 'resume') {
+      if (!fromNative) ctl.current?.cmd('playVideo');
+      together.resume(position);
+    } else {
+      if (!fromNative) ctl.current?.cmd('seekTo', [position, true]);
+      together.seek(position);
+    }
+    redraw((n) => n + 1);
   };
   useEffect(() => {
-    sharedAt.current = Date.now();
+    transportUpdate.current = state.at;
     // o servidor confirmou a minha ação: volta a seguir o estado de todos
     const i = intent.current;
     if (i && i.playing === state.playing) {
@@ -232,37 +257,52 @@ function TogetherPlayer({ big }: { big?: boolean }) {
     }
   }, [state.at, state.playing, state.videoId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // monta o controlador uma vez por iframe; cada mensagem do player passa por observe()
   useEffect(() => {
     if (!frame.current) return;
     const c = new YtController(frame.current);
     ctl.current = c;
     loadAt.current = Date.now();
-    sample.current = null;
-    const observe = () => {
-      const s = stateRef.current;
-      if (!c.ready || !s) return;
-      const now = Date.now();
-      const prev = sample.current;
-      sample.current = { time: c.time, at: now, state: c.state };
-      // só com leituras seguidas, o vídeo certo e a tela visível (um PC que dormiu não puxa os outros)
-      if (!prev || loaded.current !== s.videoId || document.visibilityState !== 'visible') return;
-      if (s.dj) return; // DJ: o player fica escondido, ninguém mexe nele; quem manda é o bot (nada de "pausou/pulou" falso)
-      if (now - loadAt.current < 4000) return;
-      const t = target(s);
-      if (now - mine.current.play > 1200) {
-        if (c.state === 2 && prev.state !== 2 && t.playing) return act('pause', c.time);
-        if (c.state === 1 && prev.state !== 1 && !t.playing) return act('resume', c.time);
-      }
-      // pulo: o tempo andou bem diferente do relógio (vale mesmo passando por "carregando")
-      if (now - mine.current.seek > 2500) {
-        const expectedLocal = prev.state === 1 ? prev.time + (now - prev.at) / 1000 : prev.time;
-        if (Math.abs(c.time - expectedLocal) > 2 && Math.abs(c.time - t.want) > 2) return act('seek', c.time);
-      }
-    };
+    nativeSample.current = null;
+    correction.current = null;
+    nativePlayback.current = -1;
     c.onChange = () => {
-      observe();
+      const shared = stateRef.current;
+      if (loaded.current === shared.videoId && c.isLive(shared.videoId)) detectedLiveId.current = shared.videoId;
+      const pendingSeek = pendingLiveSeek.current;
+      if (pendingSeek?.videoId === shared.videoId && (Date.now() >= pendingSeek.until ||
+          (c.duration > 0 && Math.abs(c.time - Math.min(pendingSeek.position ?? c.duration, c.duration)) < 3))) {
+        pendingLiveSeek.current = null;
+      }
+      const reload = liveReload.current;
+      if (reload?.src === src && reload.videoId === shared.videoId && c.duration > 0 && (c.state === 1 || c.state === 2)) {
+        liveReload.current = null;
+        const position = Math.min(reload.position ?? c.duration, c.duration);
+        if (Math.abs(c.time - position) > 3) {
+          pendingLiveSeek.current = { videoId: shared.videoId, position: reload.position, until: Date.now() + 3000 };
+          c.cmd('seekTo', [position, true]);
+        }
+      }
       redraw((n) => n + 1);
+      if (!native || !c.ready) return;
+
+      const now = Date.now();
+      const before = nativeSample.current;
+      const lastPlayback = nativePlayback.current;
+      if (c.state === 1 || c.state === 2) nativePlayback.current = c.state;
+      nativeSample.current = { playing: c.state, time: c.time, at: now };
+      if (!before || loaded.current !== shared.videoId || now - loadAt.current < 2500 ||
+          document.visibilityState !== 'visible' || !Number.isFinite(c.time)) return;
+
+      const view = target(shared);
+      // O estado do servidor já inclui comandos remotos. Só repassa uma transição que divergiu desse estado.
+      if (c.state === 2 && lastPlayback === 1 && view.playing) return act('pause', c.time, true);
+      if (c.state === 1 && lastPlayback === 2 && !view.playing) return act('resume', c.time, true);
+      if (shared.live || detectedLiveId.current === shared.videoId || (c.state !== 1 && c.state !== 2)) return;
+      const predicted = before.time + (before.playing === 1 ? (now - before.at) / 1000 : 0);
+      if (Math.abs(c.time - predicted) <= 2 || Math.abs(c.time - view.want) <= 2) return;
+      const pending = correction.current;
+      if (pending && now <= pending.until && Math.abs(c.time - pending.position) <= 2) return;
+      if (transportUpdate.current === shared.at) act('seek', c.time, true);
     };
     const hello = setInterval(() => !c.ready && c.listen(), 500);
     return () => {
@@ -270,7 +310,7 @@ function TogetherPlayer({ big }: { big?: boolean }) {
       c.destroy();
       ctl.current = null;
     };
-  }, [native]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a cada segundo: confere vídeo, play/pause e posição (seguindo os outros ou a minha última ação)
   useEffect(() => {
@@ -281,38 +321,46 @@ function TogetherPlayer({ big }: { big?: boolean }) {
       const now = Date.now();
       if (loaded.current !== s.videoId) {
         loaded.current = s.videoId;
-        sample.current = null;
+        liveReload.current = null;
+        pendingLiveSeek.current = null;
+        detectedLiveId.current = null;
+        c.resetVideo();
+        nativeSample.current = null;
+        nativePlayback.current = -1;
         intent.current = null;
         loadAt.current = now;
-        mine.current = { play: now, seek: now };
-        c.cmd('loadVideoById', [{ videoId: s.videoId, startSeconds: Math.floor(together.expected(s)) }]);
+        const start = s.live ? {} : { startSeconds: Math.floor(together.expected(s)) };
+        c.cmd(s.playing ? 'loadVideoById' : 'cueVideoById', [{ videoId: s.videoId, ...start }]);
         return;
       }
-      if (c.state === 0 && s.playing) {
+      if (now - loadAt.current < 1500) return;
+      const tg = target(s);
+      if (c.state === 0 && tg.playing && s.playing) {
         together.ended(s.videoId, c.time, c.duration);
         return;
       }
-      const tg = target(s);
       if (tg.playing && c.state !== 1 && c.state !== 3) {
-        mine.current.play = now;
         c.cmd('playVideo');
       }
       if (!tg.playing && c.state === 1) {
-        mine.current.play = now;
         c.cmd('pauseVideo');
       }
       // fora de sincronia por mais de 2 s: corrige
-      if (c.state !== 3 && Math.abs(c.time - tg.want) > 2) {
-        mine.current.seek = now;
+      if (!s.live && detectedLiveId.current !== s.videoId && c.state !== 3 && Math.abs(c.time - tg.want) > 2) {
+        correction.current = { position: tg.want, until: now + 2000 };
         c.cmd('seekTo', [tg.want, true]);
       }
     }, 1000);
     return () => clearInterval(t);
-  }, [native]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // barra de tempo do Resenha: mostra onde a pessoa está arrastando e só manda o pulo quando ela solta
   const [drag, setDrag] = useState<number | null>(null);
   const dragTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    setDrag(null);
+    return () => { if (dragTimer.current) clearTimeout(dragTimer.current); };
+  }, [state.videoId]);
   const dragTo = (v: number) => {
     setDrag(v);
     if (dragTimer.current) clearTimeout(dragTimer.current);
@@ -330,7 +378,7 @@ function TogetherPlayer({ big }: { big?: boolean }) {
     c.cmd('setVolume', [volume]);
     c.cmd(muted ? 'mute' : 'unMute');
     savePref('resenha.togetherVolume', String(volume));
-  }, [volume, muted, ready]);
+  }, [volume, muted, ready, src]);
   useEffect(() => {
     const c = ctl.current;
     if (!c?.ready || captions === null) return;
@@ -338,47 +386,57 @@ function TogetherPlayer({ big }: { big?: boolean }) {
       c.cmd('loadModule', ['captions']);
       c.cmd('setOption', ['captions', 'reload', true]);
     } else c.cmd('unloadModule', ['captions']);
-  }, [captions, ready, state.videoId]);
+  }, [captions, ready, state.videoId, src]);
 
   const c = ctl.current;
   // o que mostrar: a minha ação ainda não confirmada, ou o estado de todos
   const view = target(state);
   const now = view.want;
   const duration = c?.duration ?? 0;
-  // com os controles do YouTube a faixa fica fora do vídeo: não precisa sumir
-  const showBars = native || awake || !state.playing || showQueue;
-
-  const toggleNative = () => {
-    savePref('resenha.togetherYtControls', native ? '0' : '1');
-    setNative((v) => !v);
-  };
+  const live = c?.state !== 0 && (!!state.live || detectedLiveId.current === state.videoId);
   const toggleCaptions = () => {
     const next = !(captions ?? false);
     savePref('resenha.togetherCaptions', next ? '1' : '0');
     setCaptions(next);
   };
-  const ytBtn = (
-    <button
-      className={`icon-btn overlay${native ? ' active' : ''}`}
-      aria-label={native ? 'Usar os controles do Resenha' : 'Qualidade e legendas (controles do YouTube)'}
-      aria-pressed={native}
-      title={
-        native
-          ? 'Voltar para os controles do Resenha'
-          : 'Qualidade, legendas e idioma pelo menu ⚙ do YouTube (só para você). Pausar e pular por ele vale para todos.'
-      }
-      onClick={toggleNative}
-    >
-      <Settings size={15} />
-    </button>
-  );
+  const changeController = () => {
+    // A posição compartilhada é relativa à call. Na live, só o player conhece a posição real.
+    // Perto da borda ao vivo, deixar o YouTube escolher a posição evita reabrir no início.
+    const localTime = loaded.current === state.videoId ? c?.time : undefined;
+    const seek = pendingLiveSeek.current;
+    const reload = liveReload.current;
+    let livePosition = localTime && duration - localTime > 10 ? localTime : null;
+    if (seek?.videoId === state.videoId && Date.now() < seek.until) livePosition = seek.position;
+    else if (reload?.videoId === state.videoId) livePosition = reload.position;
+    const nextSrc = makeSrc(!native, live ? livePosition : now);
+    pendingLiveSeek.current = null;
+    liveReload.current = live ? { src: nextSrc, videoId: state.videoId, position: livePosition } : null;
+    loaded.current = state.videoId;
+    setMenu(null);
+    if (native) {
+      setResenhaSrc(nextSrc);
+      setNativeSrc(null);
+    } else {
+      setNativeSrc(nextSrc);
+    }
+  };
+  const goLive = () => {
+    if (!c?.ready || loaded.current !== state.videoId) return;
+    liveReload.current = null;
+    pendingLiveSeek.current = { videoId: state.videoId, position: null, until: Date.now() + 3000 };
+    if (duration > 0) {
+      c.cmd('seekTo', [duration, true]);
+    } else {
+      c.cmd(view.playing ? 'loadVideoById' : 'cueVideoById', [{ videoId: state.videoId }]);
+    }
+  };
   const stopBtn = (
     <button className="icon-btn overlay" aria-label="Parar para todos" title="Parar o vídeo para todo mundo da call" onClick={() => together.stop()}>
       <Square size={14} />
     </button>
   );
   const queueBtn = (
-    <button className="icon-btn overlay" aria-label="Fila" title="Fila e adicionar vídeos" aria-expanded={showQueue} onClick={() => setShowQueue((v) => !v)}>
+    <button className="icon-btn overlay" aria-label="Fila" title="Fila e adicionar vídeos" aria-expanded={menu === 'queue'} onClick={() => setMenu((value) => value === 'queue' ? null : 'queue')}>
       <ListPlus size={16} />
       {state.queue.length > 0 && <span className="together-count">{state.queue.length}</span>}
     </button>
@@ -459,24 +517,19 @@ function TogetherPlayer({ big }: { big?: boolean }) {
             {queueBtn}
           </div>
         </div>
-        {showQueue && <TogetherQueue state={state} />}
+        {menu === 'queue' && <TogetherQueue state={state} />}
       </div>
     );
   }
 
   return (
-    <div
-      className={`tile together${big ? ' big' : ''}${native ? ' native' : ''}${showBars ? '' : ' bars-hidden'}`}
-      onMouseMove={wake}
-      onMouseEnter={wake}
-      onTouchStart={wake}
-      onFocus={wake}
-    >
+    <div className={`tile together together-unified${native ? ' together-native' : ''}${big ? ' big' : ''}`}>
       <iframe
-        key={native ? 'yt' : 'resenha'}
+        key={native ? 'youtube' : 'resenha'}
         ref={frame}
         title={state.title ?? 'YouTube'}
         src={src}
+        tabIndex={native ? 0 : -1}
         allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"
@@ -485,17 +538,10 @@ function TogetherPlayer({ big }: { big?: boolean }) {
         <span className="together-badge">
           <Tv size={13} /> Assistindo juntos
         </span>
+        {live && <span className="together-live" role="status">AO VIVO</span>}
         <span className="ellipsis together-title">{state.title ?? 'Vídeo do YouTube'}</span>
-        <span className="muted small ellipsis">por {by}</span>
+        <span className="muted small ellipsis together-credit">por {by}</span>
         <span className="together-top-actions">
-          {native && (
-            <>
-              {nextBtn}
-              {queueBtn}
-              {stopBtn}
-            </>
-          )}
-          {ytBtn}
           <button
             className="icon-btn overlay"
             aria-label={focus === 'together' ? 'Tirar do destaque' : 'Destacar'}
@@ -514,61 +560,78 @@ function TogetherPlayer({ big }: { big?: boolean }) {
           </button>
         </span>
       </div>
-      {!native && (
-        <div className="together-controls">
-          <button
-            className="icon-btn overlay"
-            aria-label={view.playing ? 'Pausar para todos' : 'Tocar para todos'}
-            title={view.playing ? 'Pausar para todos' : 'Tocar para todos'}
-            onClick={() => (view.playing ? act('pause', now) : act('resume', now))}
-          >
-            {view.playing ? <Pause size={16} /> : <Play size={16} />}
-          </button>
-          <span className="small together-time">
-            {fmt(now)}
-            {duration ? ` / ${fmt(duration)}` : ''}
-          </span>
-          <input
-            type="range"
-            className="together-seek"
-            min={0}
-            max={Math.max(1, Math.floor(duration || now + 1))}
-            value={Math.floor(drag ?? now)}
-            aria-label="Posição do vídeo (para todos)"
-            onChange={(e) => dragTo(Number(e.target.value))}
-          />
-          {nextBtn}
+      <div className="together-controls" role="group" aria-label={native ? 'Ações da sessão' : 'Controles do vídeo'}>
+          {!native && (
+            <button
+              className="icon-btn overlay"
+              aria-label={view.playing ? 'Pausar para todos' : 'Tocar para todos'}
+              title={view.playing ? 'Pausar para todos' : 'Tocar para todos'}
+              onClick={() => (view.playing ? act('pause', now) : act('resume', now))}
+            >
+              {view.playing ? <Pause size={16} /> : <Play size={16} />}
+            </button>
+          )}
           {queueBtn}
-          {stopBtn}
-          <button
-            className={`icon-btn overlay${captions ? ' active' : ''}`}
-            aria-label={captions ? 'Desligar legendas (só para você)' : 'Ligar legendas (só para você)'}
-            aria-pressed={!!captions}
-            title={captions ? 'Desligar legendas (só para você)' : 'Ligar legendas (só para você)'}
-            onClick={toggleCaptions}
-          >
-            {captions ? <Captions size={16} /> : <CaptionsOff size={16} />}
-          </button>
-          <button className="icon-btn overlay" aria-label={muted ? 'Ativar o som (só para você)' : 'Silenciar (só para você)'} onClick={() => setMuted((m) => !m)}>
-            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-          </button>
-          <input
-            type="range"
-            className="together-volume"
-            min={0}
-            max={100}
-            value={volume}
-            aria-label="Volume do vídeo (só para você)"
-            onChange={(e) => setVolume(Number(e.target.value))}
-          />
-        </div>
-      )}
-      {showQueue && <TogetherQueue state={state} />}
+          <div className="together-options-anchor">
+            <button className="icon-btn overlay" aria-label="Opções do vídeo" title="Opções do vídeo" aria-expanded={menu === 'options'} onClick={() => setMenu((value) => value === 'options' ? null : 'options')}>
+              <Settings size={17} />
+            </button>
+            {menu === 'options' && (
+              <div className="together-options-content" role="group" aria-label="Opções do vídeo">
+                {!native && (
+                  <>
+                    <button className="call-tool-action" aria-pressed={!!captions} onClick={toggleCaptions}>
+                      {captions ? <Captions size={16} /> : <CaptionsOff size={16} />} {captions ? 'Desligar legendas' : 'Ligar legendas'}
+                    </button>
+                    <button className="call-tool-action" onClick={() => setMuted((m) => !m)}>
+                      {muted ? <VolumeX size={16} /> : <Volume2 size={16} />} {muted ? 'Ativar som' : 'Silenciar vídeo'}
+                    </button>
+                    <label className="together-volume-option">
+                      Volume do vídeo
+                      <input type="range" min={0} max={100} value={volume} onChange={(e) => setVolume(Number(e.target.value))} />
+                    </label>
+                    <button type="button" className="call-tool-action" onClick={changeController}>
+                      <Settings size={16} /> Qualidade do vídeo
+                    </button>
+                  </>
+                )}
+                <div className="together-secondary">
+                  {nextBtn}
+                  <span>Pular vídeo</span>
+                </div>
+                <div className="together-secondary">
+                  {stopBtn}
+                  <span>Parar para todos</span>
+                </div>
+              </div>
+            )}
+          </div>
+          {live && <button type="button" className="btn small" onClick={goLive} disabled={!ready}>Ir para o ao vivo</button>}
+          {native ? (
+            <button type="button" className="btn small" onClick={changeController}>Voltar aos controles do Resenha</button>
+          ) : !live && (
+            <>
+              <span className="small together-time">
+                {fmt(now)}
+                {duration ? ` / ${fmt(duration)}` : ''}
+              </span>
+              <input
+                type="range"
+                className="together-seek"
+                min={0}
+                max={Math.max(1, Math.floor(duration || now + 1))}
+                value={Math.floor(drag ?? now)}
+                aria-label="Posição do vídeo (para todos)"
+                onChange={(e) => dragTo(Number(e.target.value))}
+              />
+            </>
+          )}
+      </div>
+      {menu === 'queue' && <TogetherQueue state={state} />}
     </div>
   );
 }
 
-const stateNow = () => useVoice.getState().together!;
 
 /** Fechou o vídeo só para si: um aviso na call para voltar a assistir. */
 export function TogetherHiddenChip() {
@@ -649,39 +712,18 @@ export function AddVideo({ compact, onDone }: { compact?: boolean; onDone?(): vo
   );
 }
 
-/** Botão na barra da call: abre o campo para colar o link. */
-export function TogetherButton() {
-  const [open, setOpen] = useState(false);
-  const active = useVoice((s) => !!s.together);
+/** Opções do Assistir juntos no painel dos recursos da call. */
+export function TogetherMenu({ onClose }: { onClose(): void }) {
   const hidden = useVoice((s) => !!s.together && s.togetherHidden);
   return (
-    <div className="together-btn-wrap">
-      <button
-        className={`round-btn${active ? ' on' : ''}`}
-        aria-label="Assistir juntos (YouTube)"
-        title="Assistir juntos: um vídeo do YouTube para todo mundo da call"
-        onClick={() => setOpen((v) => !v)}
-      >
-        <Tv />
-      </button>
-      {open && (
-        <div className="together-pop" role="dialog" aria-label="Assistir juntos">
-          <strong>Assistir juntos</strong>
-          <p className="muted small">Todo mundo da call vê o mesmo vídeo do YouTube, sincronizado. Qualquer um pode pausar, pular e pôr na fila.</p>
-          {hidden && (
-            <button
-              className="btn small primary"
-              onClick={() => {
-                together.show();
-                setOpen(false);
-              }}
-            >
-              Voltar a assistir
-            </button>
-          )}
-          <AddVideo onDone={() => setOpen(false)} />
-        </div>
+    <>
+      <p className="muted small">Cole um link do YouTube para reproduzir o vídeo em sincronia na call.</p>
+      {hidden && (
+        <button className="btn small primary" onClick={() => { together.show(); onClose(); }}>
+          Voltar a assistir
+        </button>
       )}
-    </div>
+      <AddVideo onDone={onClose} />
+    </>
   );
 }

@@ -1,6 +1,7 @@
 // Pedidos da call: chat da call (texto no canal de voz), volume da transmissão assistida (separado da voz)
 // e ligar/desligar o áudio da minha transmissão sem parar a imagem.
 // Uso: npm run build && node e2e/call-extras.mjs
+import { useCallTool } from './_ui.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -104,7 +105,7 @@ try {
     if (await join.isVisible().catch(() => false)) await join.click();
     await p.getByText('Voz conectada').waitFor({ timeout: 15000 });
   }
-  await pa.getByRole('button', { name: 'Transmitir tela' }).click();
+  await useCallTool(pa, 'Transmitir tela');
   await pa.getByRole('button', { name: 'Escolher tela e transmitir' }).click();
   await pa.getByText('Sua tela').waitFor({ timeout: 15000 });
 
@@ -166,7 +167,7 @@ try {
     await sleep(500);
   }
   assert(sent && sent.h > 0 && sent.h <= 720, `quem assiste recebe a versão leve (${JSON.stringify(sent)})`);
-  await pa.getByRole('button', { name: 'Tela' }).first().click().catch(() => {});
+  await useCallTool(pa, 'Parar transmissão');
   step('modo desempenho: codificando no processador, a resolução cai sozinha para 720p mantendo o FPS (e avisa)');
 
   console.log('\nTUDO CERTO (pedidos da call)');

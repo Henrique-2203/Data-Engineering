@@ -6,7 +6,7 @@ import { voice } from '../voice/engine';
 import { VoiceStage } from './VoiceStage';
 import type { Channel, DmChannel, Message } from '../../../shared/types';
 import { api } from '../lib/api';
-import { channelMessages, findMember, jumpToMessage, openModal, patchMessages, toast, useApp } from '../store/app';
+import { channelMessages, findMember, jumpToMessage, markRead, openModal, patchMessages, toast, useApp } from '../store/app';
 import { ChatHeaderTools } from './Community';
 import { Avatar } from './Avatar';
 import { MobileHeader } from './MobileHeader';
@@ -77,6 +77,21 @@ export function ChatView({ channel, callPanel }: { channel: Channel; callPanel?:
   const [away, setAway] = useState(false);
   const awayFrom = useRef<string | undefined>(undefined);
   const dragDepth = useRef(0);
+
+  useEffect(() => {
+    if (!callPanel) return;
+    const id = channel.id;
+    const read = () => {
+      if (document.visibilityState === 'visible') markRead(id);
+    };
+    useApp.setState((s) => ({ visibleVoiceChats: [...s.visibleVoiceChats, id] }));
+    read();
+    document.addEventListener('visibilitychange', read);
+    return () => {
+      document.removeEventListener('visibilitychange', read);
+      useApp.setState((s) => ({ visibleVoiceChats: s.visibleVoiceChats.filter((key, index, all) => key !== id || index !== all.indexOf(id)) }));
+    };
+  }, [callPanel, channel.id]);
 
   // carrega ao abrir o canal e ao reconectar (pega o que chegou enquanto estava offline)
   useEffect(() => {

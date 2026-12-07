@@ -141,7 +141,7 @@ export function formatBytes(n: number) {
 }
 
 /**
- * Recorta no centro e reduz para o tamanho exato (ícone 256×256, banner 960×400), em WebP.
+ * Recorta no centro e reduz para o tamanho exato (ícone 256×256, banner 1920×1080), em WebP.
  * Fica com uns 15-80 KB: quase nada do espaço grátis do banco.
  */
 export async function prepareCover(file: File, width: number, height: number): Promise<Blob> {
@@ -162,7 +162,7 @@ export async function prepareCover(file: File, width: number, height: number): P
 }
 
 export async function uploadGuildImage(guildId: string, kind: 'icon' | 'banner', file: File) {
-  const blob = kind === 'icon' ? await prepareCover(file, 256, 256) : await prepareCover(file, 960, 400);
+  const blob = kind === 'icon' ? await prepareCover(file, 256, 256) : await prepareCover(file, 1920, 1080);
   const res = await fetch(`/api/guilds/${guildId}/${kind}`, {
     method: 'POST',
     headers: { ...authHeaders(), 'Content-Type': blob.type },
@@ -177,7 +177,7 @@ export async function uploadGuildImage(guildId: string, kind: 'icon' | 'banner',
 
 /**
  * Foto de perfil: GIF animado vai como está (até 1,5 MB); o resto é recortado em 256×256 WebP.
- * Banner de perfil: 960×340 WebP.
+ * Banner de perfil: 1920×1080 WebP.
  */
 export async function uploadProfileImage(kind: 'avatar' | 'banner', file: File) {
   let blob: Blob;
@@ -185,7 +185,7 @@ export async function uploadProfileImage(kind: 'avatar' | 'banner', file: File) 
     if (file.size > 1.5 * 1024 * 1024) throw new Error('GIF muito grande (máx. 1,5 MB). Tente um GIF menor ou mais curto.');
     blob = file;
   } else {
-    blob = kind === 'avatar' ? await prepareCover(file, 256, 256) : await prepareCover(file, 960, 340);
+    blob = kind === 'avatar' ? await prepareCover(file, 256, 256) : await prepareCover(file, 1920, 1080);
   }
   const res = await fetch(`/api/me/${kind}`, {
     method: 'POST',

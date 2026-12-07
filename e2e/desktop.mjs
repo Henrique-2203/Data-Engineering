@@ -1,3 +1,4 @@
+import { useCallTool } from './_ui.mjs';
 // Teste do app de desktop (Electron) numa tela virtual (Linux/Xvfb):
 // ponte com o site, push-to-talk global (tecla simulada no sistema, fora da página),
 // atalho global de silenciar, seletor de tela e "fechar para a bandeja".
@@ -293,7 +294,7 @@ try {
   await win.getByRole('button', { name: 'Ativar microfone' }).first().click();
 
   // ---- seletor de tela do app ----
-  await win.getByRole('button', { name: 'Transmitir tela' }).click();
+  await useCallTool(win, 'Transmitir tela');
   const pickerPromise = app.waitForEvent('window', { predicate: (p) => !p.isClosed() && p.url().includes('picker') });
   await win.getByRole('button', { name: 'Escolher tela e transmitir' }).click();
   const picker = await pickerPromise;
@@ -343,7 +344,7 @@ try {
     await sleep(300);
   }
   assert(streamPrio.find((x) => x.type === 'Tab')?.p < 0 && streamPrio.find((x) => x.type === 'Browser')?.p === 0, `prioridade da transmissão (${JSON.stringify(streamPrio)})`);
-  await win.getByRole('button', { name: 'Parar transmissão' }).click();
+  await useCallTool(win, 'Parar transmissão');
   let after = [];
   for (let i = 0; i < 10; i++) {
     after = keyProcs(await priorities());
@@ -356,7 +357,7 @@ try {
   step('transmitindo: captura e codificação com prioridade acima do normal (e placa de vídeo alta no Windows); volta ao normal ao parar');
 
   // cancelar o seletor não quebra nada
-  await win.getByRole('button', { name: 'Transmitir tela' }).click();
+  await useCallTool(win, 'Transmitir tela');
   const picker2Promise = app.waitForEvent('window', { predicate: (p) => !p.isClosed() && p.url().includes('picker') });
   await win.getByRole('button', { name: 'Escolher tela e transmitir' }).click();
   const picker2 = await picker2Promise;

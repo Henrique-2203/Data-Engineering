@@ -2,6 +2,7 @@
 // de mídia no meio). Mede, com 2 a 8 pessoas, se todo mundo conecta, em quanto tempo, quanta internet
 // (upload) cada pessoa gasta com a voz e quanto gasta quem transmite a tela para todos.
 // Uso: npm run build && node e2e/capacity/call-size.mjs [2,4,6,8]
+import { useCallTool } from '../_ui.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -127,7 +128,7 @@ try {
     const voiceUp = await uploadOf(pages[0]);
 
     // a pessoa 0 transmite para todas as outras
-    await pages[0].getByRole('button', { name: 'Transmitir tela' }).click();
+    await useCallTool(pages[0], 'Transmitir tela');
     await pages[0].getByRole('button', { name: 'Escolher tela e transmitir' }).click();
     for (const p of pages.slice(1)) await p.getByRole('button', { name: 'Assistir transmissão' }).click();
     await sleep(8000);

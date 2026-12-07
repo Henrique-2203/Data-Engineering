@@ -2,6 +2,7 @@
 // 720p, 480p), sem mudar nada para os outros. No automático, o Resenha desce só para quem está com a
 // internet sofrendo; quem escolheu "Original" e está sofrendo recebe uma sugestão.
 // Uso: npm run build && node e2e/stream-quality.mjs
+import { useCallTool } from './_ui.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -100,7 +101,7 @@ try {
   const caio = await open(users[2].token);
   const duda = await open(users[3].token, { turbo: false }); // assiste pelo modo normal (WebRTC)
 
-  await ana.getByRole('button', { name: 'Transmitir tela' }).click();
+  await useCallTool(ana, 'Transmitir tela');
   await ana.getByRole('button', { name: 'Escolher tela e transmitir' }).click();
   await ana.getByText('Sua tela').waitFor({ timeout: 15000 });
   for (const v of [bia, caio, duda]) await v.getByRole('button', { name: 'Assistir transmissão' }).click();

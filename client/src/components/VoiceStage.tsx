@@ -1,6 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { useCameraButton } from './PhoneCam';
 import {
+  ArrowLeft,
+  AudioLines,
+  LayoutGrid,
+  Tv,
   Eye,
   EyeOff,
   Headphones,
@@ -29,23 +34,22 @@ import {
   X,
 } from 'lucide-react';
 import type { StreamQuality, VoiceState } from '../../../shared/types';
-import { channelMessages, findChannel, findMember, openModal, useApp } from '../store/app';
+import { findChannel, findMember, openModal, useApp } from '../store/app';
 
-const channelMessagesLoaded = (id: string) => channelMessages(id).loaded;
-import { SoundBurstBadge, SoundboardButton } from './Soundboard';
+import { SoundBurstBadge, SoundboardPanel } from './Soundboard';
 import { setStreamVolume, setUserVolume, updateSettings, useVoice } from '../store/voice';
 import { voice, type CallSecurity } from '../voice/engine';
 import { CODECS, canShareScreen, keyLabel, screenCodecFor, screenPresetFor } from '../voice/settings';
 import { CallBannerBackground } from '../lib/callBanners';
 import { CallReportButton } from './CallReport';
-import { TogetherButton, TogetherHiddenChip, TogetherTile } from './Together';
+import { TogetherMenu, TogetherHiddenChip, TogetherTile } from './Together';
 import { Perm, has, myPermissions } from '../lib/perms';
 import type { SendStats } from '../voice/engine';
 import { Avatar } from './Avatar';
 import { MobileHeader } from './MobileHeader';
-import { loadMessages } from './ChatView';
 import { CallChatPanel } from './CallChat';
 import { openCallUserMenu } from './CallUserMenu';
+import { useDismiss } from './EmojiPicker';
 
 interface Tile {
   id: string; // `${socketId|me}:${user|screen}`
@@ -78,11 +82,22 @@ export function VoiceStage({ channelId, embedded = false }: { channelId: string;
     const isMe = p.socketId === mySocket;
     tiles.push({ id: `${isMe ? 'me' : p.socketId}:user`, kind: 'user', state: p, isMe });
   }
-  const focused = joined ? tiles.find((t) => t.id === focus) : undefined;
   const togetherOn = useVoice((s) => !!s.together && !s.togetherHidden) && joined;
-  const togetherBig = togetherOn && focus === 'together';
-  const side = useVoice((s) => s.settings.stageLayout === 'side');
-  const mainPct = useVoice((s) => (s.settings.stageLayout === 'side' ? s.settings.stageSidePct : s.settings.stageMainPct));
+  const screens = tiles.filter((tile) => tile.kind === 'screen');
+  const focused = joined ? (tiles.find((tile) => tile.id === focus) ?? (focus === 'together' && togetherOn ? undefined : screens[0])) : undefined;
+  const djOn = useVoice((s) => !!s.together?.dj);
+  const togetherBig = togetherOn && (focus === 'together' || (!focused && !screens.length && !djOn));
+  const [wideStage, setWideStage] = useState(() => window.matchMedia('(min-width: 901px)').matches);
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 901px)');
+    const update = () => setWideStage(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  const side = useVoice((s) => wideStage && s.settings.stageLayout === 'side');
+  const widthPct = useVoice((s) => side ? s.settings.stageSidePct : s.settings.stageBottomWidthPct);
+  const heightPct = useVoice((s) => side ? s.settings.stageSideHeightPct : s.settings.stageMainPct);
+  const mainPct = side ? widthPct : heightPct;
   const [chatOpen, setChatOpen] = useState(() => {
     try {
       return localStorage.getItem('resenha.callChat') === '1';
@@ -106,6 +121,18 @@ export function VoiceStage({ channelId, embedded = false }: { channelId: string;
     return () => window.removeEventListener('resenha:open-call-chat', open);
   }, []);
   const stageRef = useRef<HTMLDivElement>(null);
+  const layoutRef = useRef<HTMLDivElement>(null);
+  const [chatWidth, setChatWidth] = useState(() => {
+    try { return Number(localStorage.getItem('resenha.callChatWidth')) || 340; }
+    catch { return 340; }
+  });
+  const resizeChat = (width: number) => {
+    const available = layoutRef.current?.clientWidth ?? 820;
+    const limit = Math.max(240, Math.min(600, available - 245));
+    const next = Math.round(Math.min(limit, Math.max(240, width)));
+    setChatWidth(next);
+    try { localStorage.setItem('resenha.callChatWidth', String(next)); } catch { /* sem armazenamento */ }
+  };
 
   const stage = (
     <div className={`voice-stage${embedded ? ' embedded' : ''}`}>
@@ -172,19 +199,31 @@ export function VoiceStage({ channelId, embedded = false }: { channelId: string;
           <div className={`stage${focused || togetherBig ? ' focused' : ''}${(focused || togetherBig) && side ? ' side' : ''}`} ref={stageRef}>
             {(focused || togetherBig) && (
               <>
-                <div className="stage-main" style={{ flex: `0 0 ${mainPct}%` }}>
+                <div className="stage-main" style={{
+                  flex: `0 0 ${mainPct}%`,
+                  width: wideStage && !side ? `${widthPct}%` : undefined,
+                  height: side ? `${heightPct}%` : undefined,
+                }}>
                   {togetherBig ? <TogetherTile big /> : <TileView tile={focused!} big />}
+                  {wideStage && <MediaResizeHandles stageRef={stageRef} side={side} widthPct={widthPct} heightPct={heightPct} />}
                 </div>
-                <StageResizer stageRef={stageRef} />
+                <StageResizer stageRef={stageRef} side={side} pct={mainPct} wideStage={wideStage} />
               </>
             )}
-            <div className={`tiles count-${Math.min(tiles.length + (togetherOn && !togetherBig ? 1 : 0), 9)}`}>
-              {togetherOn && !togetherBig && <TogetherTile />}
-              {tiles
-                .filter((t) => t !== focused)
-                .map((t) => (
-                  <TileView key={t.id} tile={t} />
-                ))}
+            <div className={`stage-people${focused || togetherBig ? ' has-media' : ''}`}>
+              {(screens.some((tile) => tile !== focused) || (togetherOn && !togetherBig)) && (
+                <div className="stage-streams" aria-label="Outras transmissões">
+                  {screens.filter((tile) => tile !== focused).map((tile) => (
+                    <button type="button" key={tile.id} onClick={() => useVoice.setState({ focus: tile.id })}>
+                      <MonitorUp size={15} /> {tile.isMe ? 'Sua transmissão' : findMember(tile.state.guildId, tile.state.userId)?.displayName ?? 'Transmissão'}
+                    </button>
+                  ))}
+                  {togetherOn && !togetherBig && (djOn && !focused ? <TogetherTile /> : <button type="button" onClick={() => useVoice.setState({ focus: 'together' })}><Tv size={15} /> Assistir juntos</button>)}
+                </div>
+              )}
+              <div className={`tiles count-${Math.min(participants.length, 9)}`} aria-label="Participantes">
+                {tiles.filter((tile) => tile.kind === 'user' && tile !== focused).map((tile) => <TileView key={tile.id} tile={tile} />)}
+              </div>
             </div>
           </div>
           <TogetherHiddenChip />
@@ -197,8 +236,31 @@ export function VoiceStage({ channelId, embedded = false }: { channelId: string;
   );
   if (embedded || !chatOpen || !channel || channel.type !== 'voice') return stage;
   return (
-    <div className="voice-layout with-chat">
+    <div ref={layoutRef} className="voice-layout with-chat" style={{ '--call-chat-width': `${chatWidth}px` } as CSSProperties}>
       {stage}
+      <div
+        role="separator"
+        className="call-chat-resizer"
+        aria-label="Largura do chat da call"
+        aria-orientation="vertical"
+        aria-valuemin={240}
+        aria-valuemax={600}
+        aria-valuenow={chatWidth}
+        tabIndex={0}
+        title="Arraste para ajustar a largura do chat"
+        onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); }}
+        onPointerMove={(event) => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId) && layoutRef.current) {
+            resizeChat(layoutRef.current.getBoundingClientRect().right - event.clientX);
+          }
+        }}
+        onDoubleClick={() => resizeChat(340)}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+          event.preventDefault();
+          resizeChat((event.currentTarget.nextElementSibling?.clientWidth ?? chatWidth) + (event.key === 'ArrowLeft' ? 24 : -24));
+        }}
+      />
       <aside className="call-chat-aside" aria-label="Chat da call">
         <CallChatPanel channel={channel} onClose={toggleChat} />
       </aside>
@@ -208,18 +270,9 @@ export function VoiceStage({ channelId, embedded = false }: { channelId: string;
 
 /** Botão do chat da call, com quantas mensagens chegaram enquanto ele estava fechado. */
 function CallChatToggle({ channelId, open, onToggle }: { channelId: string; open: boolean; onToggle(): void }) {
-  // mensagens do canal + do chat privado da call
-  const saved = useApp((s) => s.messages[channelId]?.items.length ?? 0);
-  const priv = useVoice((s) => (s.channelId === channelId ? s.callChat.length : 0));
-  const count = saved + priv;
-  const [seen, setSeen] = useState(count);
-  useEffect(() => {
-    if (!channelMessagesLoaded(channelId)) void loadMessages(channelId);
-  }, [channelId]);
-  useEffect(() => {
-    if (open) setSeen(count);
-  }, [open, count]);
-  const fresh = open ? 0 : Math.max(0, count - seen);
+  const saved = useApp((s) => s.unread[channelId] ?? 0);
+  const priv = useVoice((s) => s.channelId === channelId ? s.callChatUnread.length : 0);
+  const fresh = open ? 0 : saved + priv;
   return (
     <button
       className={`icon-btn call-chat-btn${open ? ' active' : ''}`}
@@ -234,31 +287,74 @@ function CallChatToggle({ channelId, open, onToggle }: { channelId: string; open
   );
 }
 
+function MediaResizeHandles({ stageRef, side, widthPct, heightPct }: {
+  stageRef: React.RefObject<HTMLDivElement | null>;
+  side: boolean;
+  widthPct: number;
+  heightPct: number;
+}) {
+  const start = useRef({ x: 0, y: 0, width: 0, height: 0 });
+  const resize = (width?: number, height?: number) => {
+    const patch: Parameters<typeof updateSettings>[0] = {};
+    if (width !== undefined) patch[side ? 'stageSidePct' : 'stageBottomWidthPct'] = Math.round(Math.max(40, Math.min(side ? 92 : 100, width)));
+    if (height !== undefined) patch[side ? 'stageSideHeightPct' : 'stageMainPct'] = Math.round(Math.max(35, Math.min(side ? 100 : 92, height)));
+    updateSettings(patch);
+  };
+
+  return (['width', 'height', 'corner'] as const).map((axis) => {
+    const horizontal = axis !== 'height';
+    const vertical = axis !== 'width';
+    const label = axis === 'corner' ? 'Ajustar largura e altura do vídeo' : horizontal ? 'Ajustar largura do vídeo' : 'Ajustar altura do vídeo';
+    return (
+      <button
+        key={axis}
+        type="button"
+        className={`media-resize-handle media-resize-${axis}`}
+        aria-label={label}
+        title={label}
+        onPointerDown={(event) => {
+          const media = event.currentTarget.parentElement?.getBoundingClientRect();
+          const stage = stageRef.current?.getBoundingClientRect();
+          if (event.button !== 0 || !media || !stage) return;
+          start.current = { x: event.clientX, y: event.clientY, width: 100 * media.width / stage.width, height: 100 * media.height / stage.height };
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          const stage = stageRef.current?.getBoundingClientRect();
+          if (!stage || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+          const origin = start.current;
+          resize(
+            horizontal ? origin.width + 100 * (event.clientX - origin.x) / stage.width : undefined,
+            vertical ? origin.height + 100 * (event.clientY - origin.y) / stage.height : undefined,
+          );
+        }}
+        onKeyDown={(event) => {
+          const x = horizontal ? ({ ArrowLeft: -5, ArrowRight: 5 } as Record<string, number>)[event.key] : undefined;
+          const y = vertical ? ({ ArrowUp: -5, ArrowDown: 5 } as Record<string, number>)[event.key] : undefined;
+          if (!x && !y) return;
+          event.preventDefault();
+          resize(x ? widthPct + x : undefined, y ? heightPct + y : undefined);
+        }}
+        onDoubleClick={() => resize(horizontal ? (side ? 80 : 100) : undefined, vertical ? (side ? 100 : 78) : undefined)}
+      />
+    );
+  });
+}
+
 /**
  * Divisória arrastável do modo destaque: cada pessoa escolhe o tamanho da transmissão em destaque
  * na própria tela (não muda nada para os outros). Também funciona pelo teclado (setas).
  */
-function StageResizer({ stageRef }: { stageRef: React.RefObject<HTMLDivElement | null> }) {
-  const side = useVoice((s) => s.settings.stageLayout === 'side');
-  const pct = useVoice((s) => (side ? s.settings.stageSidePct : s.settings.stageMainPct));
+function StageResizer({ stageRef, side, pct, wideStage }: {
+  stageRef: React.RefObject<HTMLDivElement | null>;
+  side: boolean;
+  pct: number;
+  wideStage: boolean;
+}) {
   const min = side ? 40 : 35;
-  const set = (v: number) => {
-    const n = Math.round(Math.min(92, Math.max(min, v)));
-    updateSettings(side ? { stageSidePct: n } : { stageMainPct: n });
-  };
-  const onPointerDown = (e: React.PointerEvent) => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    e.preventDefault();
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    const rect = stage.getBoundingClientRect();
-    const move = (ev: PointerEvent) => set(side ? ((ev.clientX - rect.left) / rect.width) * 100 : ((ev.clientY - rect.top) / rect.height) * 100);
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+  const set = (value: number) => {
+    const next = Math.round(Math.min(92, Math.max(min, value)));
+    if (next !== pct) updateSettings(side ? { stageSidePct: next } : { stageMainPct: next });
   };
   return (
     <div className="stage-resizer-wrap">
@@ -272,25 +368,33 @@ function StageResizer({ stageRef }: { stageRef: React.RefObject<HTMLDivElement |
         aria-valuenow={pct}
         tabIndex={0}
         title="Arraste para mudar o tamanho (só na sua tela). Duplo clique volta ao padrão."
-        onPointerDown={onPointerDown}
+        onPointerDown={(e) => {
+          if (e.button === 0) e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const rect = stageRef.current?.getBoundingClientRect();
+          if (!rect || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+          set(100 * (side ? (e.clientX - rect.left) / rect.width : (e.clientY - rect.top) / rect.height));
+        }}
         onDoubleClick={() => set(side ? 80 : 78)}
         onKeyDown={(e) => {
           const less = side ? 'ArrowLeft' : 'ArrowUp';
           const more = side ? 'ArrowRight' : 'ArrowDown';
-          if (e.key === less) set(pct - 5);
-          else if (e.key === more) set(pct + 5);
+          if (e.key !== less && e.key !== more) return;
+          e.preventDefault();
+          set(pct + (e.key === more ? 5 : -5));
         }}
       >
         <span />
       </div>
-      <button
+      {wideStage && <button
         className="stage-layout-btn"
         title={side ? 'Pessoas embaixo da transmissão' : 'Pessoas ao lado da transmissão'}
         aria-label={side ? 'Pessoas embaixo da transmissão' : 'Pessoas ao lado da transmissão'}
         onClick={() => updateSettings({ stageLayout: side ? 'bottom' : 'side' })}
       >
         {side ? <PanelBottom size={15} /> : <PanelRight size={15} />}
-      </button>
+      </button>}
     </div>
   );
 }
@@ -319,19 +423,9 @@ function TileView({ tile, big }: { tile: Tile; big?: boolean }) {
   // quem transmite escolheu outras pessoas para assistir
   const blocked = useVoice((s) => !tile.isMe && !!s.screenBlocked[sid]);
   const focus = useVoice((s) => s.focus);
-  const enlarged = useVoice((s) => !!s.bigTiles[tile.id]);
   const ref = useRef<HTMLDivElement>(null);
 
   const toggleFocus = () => useVoice.setState({ focus: focus === tile.id ? null : tile.id });
-  const toggleBig = () =>
-    useVoice.setState((s) => {
-      const bigTiles = { ...s.bigTiles };
-      if (bigTiles[tile.id]) delete bigTiles[tile.id];
-      else bigTiles[tile.id] = true;
-      return { bigTiles };
-    });
-  const sizeClass = !big && enlarged ? ' enlarged' : '';
-
   const name = user?.displayName ?? 'Alguém';
 
   if (tile.kind === 'screen') {
@@ -339,7 +433,7 @@ function TileView({ tile, big }: { tile: Tile; big?: boolean }) {
     const stream = tile.isMe ? localScreen : (remote?.screenTurbo ?? remote?.screen);
     const canWatch = !tile.isMe && !blocked;
     return (
-      <div ref={ref} className={`tile screen${big ? ' big' : ''}${sizeClass}`} onDoubleClick={tile.isMe ? undefined : () => fullscreen(ref.current)}>
+      <div ref={ref} className={`tile screen${big ? ' big' : ''}`} onDoubleClick={tile.isMe ? undefined : () => fullscreen(ref.current)}>
         {tile.isMe || watching ? (
           stream && stream.getVideoTracks().length > 0 ? (
             <VideoEl stream={stream} version={remote?.v} contain pauseWhenAway={tile.isMe} />
@@ -383,17 +477,6 @@ function TileView({ tile, big }: { tile: Tile; big?: boolean }) {
           {/* Sem tela cheia/destaque na própria transmissão: ela capturaria a si mesma (efeito espelho). */}
           {!tile.isMe && watching && (
             <>
-              {!big && (
-                <button
-                  className="icon-btn overlay"
-                  title={enlarged ? 'Diminuir (só na sua tela)' : 'Aumentar (só na sua tela)'}
-                  aria-label={enlarged ? 'Diminuir transmissão' : 'Aumentar transmissão'}
-                  aria-pressed={enlarged}
-                  onClick={toggleBig}
-                >
-                  {enlarged ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-                </button>
-              )}
               {canPip && (
                 <button
                   className="icon-btn overlay"
@@ -404,9 +487,6 @@ function TileView({ tile, big }: { tile: Tile; big?: boolean }) {
                   <PictureInPicture2 size={18} />
                 </button>
               )}
-              <button className="icon-btn overlay" title={big ? 'Tirar do destaque' : 'Destacar'} aria-label={big ? 'Tirar do destaque' : 'Destacar'} onClick={toggleFocus}>
-                <MonitorUp size={18} />
-              </button>
               <button className="icon-btn overlay" title="Tela cheia" aria-label="Tela cheia" onClick={() => fullscreen(ref.current)}>
                 <Maximize size={18} />
               </button>
@@ -426,7 +506,7 @@ function TileView({ tile, big }: { tile: Tile; big?: boolean }) {
   return (
     <div
       ref={ref}
-      className={`tile user${big ? ' big' : ''}${sizeClass}${speaking && !tile.state.muted ? ' speaking' : ''}${!showCam && user?.callBanner ? ' has-banner' : ''}`}
+      className={`tile user${big ? ' big' : ''}${speaking && !tile.state.muted ? ' speaking' : ''}${!showCam && user?.callBanner ? ' has-banner' : ''}`}
       onClick={showCam ? toggleFocus : undefined}
       onContextMenu={(e) => {
         e.preventDefault();
@@ -869,19 +949,6 @@ function PttHint() {
   );
 }
 
-/** 🔒 Segurança da chamada: criptografia, tipo de conexão e código de segurança de cada pessoa. */
-function CallSecurityButton() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button className="call-lock" title="Chamada criptografada: toque para ver os detalhes" aria-label="Segurança da chamada" onClick={() => setOpen(true)}>
-        <Lock size={15} /> <span>Criptografada</span>
-      </button>
-      {open && <CallSecurityPanel onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
 function CallSecurityPanel({ onClose }: { onClose(): void }) {
   const [info, setInfo] = useState<Record<string, CallSecurity> | null>(null);
   const voiceStates = useApp((s) => s.voiceStates);
@@ -959,49 +1026,74 @@ function VoiceControls() {
   const deafened = useVoice((s) => s.deafened);
   const camera = useVoice((s) => s.camera);
   const onCameraClick = useCameraButton();
-  const screen = useVoice((s) => s.screen);
-  const shareSupported = canShareScreen();
-  const streamAllowed = useApp((s) => {
-    const gid = useVoice.getState().guildId;
-    return !gid || has(myPermissions(s.guilds[gid], s.me?.id), Perm.STREAM);
-  });
   return (
-    <div className="voice-controls">
-      <div className="vc-info">
-        <CallSecurityButton />
-        <CallReportButton />
-      </div>
+    <div className="voice-controls" role="group" aria-label="Controles da call">
       <button className={`round-btn${muted ? ' off' : ''}`} aria-label={muted ? 'Ativar microfone' : 'Silenciar'} title={muted ? 'Ativar microfone' : 'Silenciar'} onClick={() => voice.setMuted(!muted)}>
         {muted ? <MicOff /> : <Mic />}
       </button>
-      <button className={`round-btn${deafened ? ' off' : ''}`} aria-label={deafened ? 'Ativar áudio' : 'Desativar áudio'} title={deafened ? 'Ativar áudio' : 'Desativar áudio'} onClick={() => voice.setDeafened(!deafened)}>
+      <button className={`round-btn${deafened ? ' off' : ''}`} aria-label={deafened ? 'Ativar áudio' : 'Desativar áudio'} title={deafened ? 'Voltar a ouvir a call' : 'Silenciar todos e desligar meu microfone'} aria-pressed={deafened} onClick={() => voice.setDeafened(!deafened)}>
         {deafened ? <HeadphoneOff /> : <Headphones />}
       </button>
       <button className={`round-btn${camera ? ' on' : ''}`} aria-label={camera ? 'Desligar câmera' : 'Ligar câmera'} title={camera ? 'Desligar câmera' : 'Ligar câmera'} onClick={onCameraClick}>
         {camera ? <Video /> : <VideoOff />}
       </button>
-      <button
-        className={`round-btn share-btn${screen ? ' on' : ''}${shareSupported ? '' : ' no-share'}`}
-        aria-label={screen ? 'Parar transmissão' : 'Transmitir tela'}
-        title={
-          !shareSupported
-            ? 'Transmitir tela só funciona no computador'
-            : !streamAllowed && !screen
-              ? 'Seu cargo não tem permissão para transmitir neste servidor'
-              : screen
-                ? 'Parar transmissão'
-                : 'Transmitir tela'
-        }
-        disabled={!shareSupported || (!streamAllowed && !screen)}
-        onClick={() => (screen ? voice.stopScreen() : openModal({ kind: 'screenShare' }))}
-      >
-        {screen ? <MonitorX /> : <MonitorUp />}
-      </button>
-      <SoundboardButton className="round-btn" />
-      <TogetherButton />
       <button className="round-btn danger" aria-label="Sair da chamada" title="Sair da chamada" onClick={() => voice.leave()}>
         <PhoneOff />
       </button>
+      <CallTools />
+    </div>
+  );
+}
+
+function CallTools() {
+  const [panel, setPanel] = useState<'tools' | 'soundboard' | 'together' | null>(null);
+  const anchor = useRef<HTMLDivElement>(null);
+  const [securityOpen, setSecurityOpen] = useState(false);
+  const screen = useVoice((s) => s.screen);
+  const guildId = useVoice((s) => s.guildId);
+  const togetherActive = useVoice((s) => !!s.together);
+  const shareSupported = canShareScreen();
+  const perms = useApp((s) => guildId ? myPermissions(s.guilds[guildId], s.me?.id) : null);
+  const streamAllowed = perms === null || has(perms, Perm.STREAM);
+  const soundAllowed = perms === null || has(perms, Perm.USE_SOUNDBOARD);
+  useEffect(() => {
+    if (!soundAllowed) setPanel((current) => current === 'soundboard' ? 'tools' : current);
+  }, [soundAllowed]);
+  const close = () => setPanel(null);
+  useDismiss(anchor, close);
+
+  return (
+    <div className="call-tools" ref={anchor}>
+      <button type="button" className={`btn call-tools-toggle${screen || togetherActive ? ' on' : ''}`} aria-expanded={panel !== null} onClick={() => setPanel(panel ? null : 'tools')}>
+        <LayoutGrid size={18} /> Recursos da call
+      </button>
+      {panel && (
+        <div className="call-tools-pop" role="group" aria-label={panel === 'soundboard' ? 'Soundboard' : panel === 'together' ? 'Assistir juntos' : 'Recursos da call'}>
+          {panel === 'tools' ? (
+            <>
+              <button type="button" className="call-tool-action" disabled={!shareSupported || (!streamAllowed && !screen)} title={!shareSupported ? 'Transmissão indisponível neste aparelho' : !streamAllowed && !screen ? 'Seu cargo não permite transmitir' : undefined} onClick={() => { close(); if (screen) voice.stopScreen(); else openModal({ kind: 'screenShare' }); }}>
+                {screen ? <MonitorX size={18} /> : <MonitorUp size={18} />} {screen ? 'Parar transmissão' : 'Transmitir tela'}
+              </button>
+              <button type="button" className="call-tool-action" disabled={!soundAllowed} onClick={() => setPanel('soundboard')}><AudioLines size={18} /> Soundboard</button>
+              <button type="button" className="call-tool-action" onClick={() => setPanel('together')}><Tv size={18} /> Assistir juntos</button>
+              <div className="call-tools-info">
+                <button className="call-lock" aria-label="Segurança da chamada" onClick={() => { close(); setSecurityOpen(true); }}>
+                  <Lock size={15} /> <span>Segurança da chamada</span>
+                </button>
+                <CallReportButton />
+              </div>
+            </>
+          ) : (
+            <>
+              <button type="button" className="call-tool-action" onClick={() => setPanel('tools')}>
+                <ArrowLeft size={18} /> {panel === 'soundboard' ? 'Soundboard' : 'Assistir juntos'}
+              </button>
+              {panel === 'soundboard' ? <SoundboardPanel guildId={guildId} onClose={close} embedded /> : <TogetherMenu onClose={close} />}
+            </>
+          )}
+        </div>
+      )}
+      {securityOpen && createPortal(<CallSecurityPanel onClose={() => setSecurityOpen(false)} />, document.body)}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { useCallTool } from './_ui.mjs';
 // Teste do codec da transmissão: o codec escolhido por quem transmite precisa ser o usado,
 // não importa quem iniciou a negociação (ex.: o espectador ligou a câmera antes).
 // Também confere as estatísticas de envio mostradas para quem transmite.
@@ -72,7 +73,7 @@ try {
   });
 
   async function shareWith(codecLabel, expected) {
-    await streamer.getByRole('button', { name: 'Transmitir tela' }).click();
+    await useCallTool(streamer, 'Transmitir tela');
     await streamer.locator('.modal').getByText('Avançado').click();
     await streamer.locator('#share-codec').selectOption({ label: codecLabel });
     await streamer.getByRole('button', { name: 'Escolher tela e transmitir' }).click();
@@ -96,7 +97,7 @@ try {
       { timeout: 10000 },
     );
     step(`quem transmite vê: ${await streamer.locator('.send-stats').textContent()}`);
-    await streamer.getByRole('button', { name: 'Parar transmissão' }).click();
+    await useCallTool(streamer, 'Parar transmissão');
     await viewer.locator('.tile.screen').waitFor({ state: 'detached', timeout: 10000 });
   }
 

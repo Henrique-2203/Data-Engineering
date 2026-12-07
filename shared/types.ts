@@ -206,6 +206,7 @@ export interface SupportTicket {
 /** "Assistir juntos": o vídeo do YouTube que toca para todo mundo da call (estado no servidor). */
 export interface TogetherState {
   videoId: string;
+  live?: boolean;
   title: string | null;
   playing: boolean;
   /** posição (segundos) no instante `at` (relógio do servidor, ms) */

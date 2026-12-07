@@ -1,3 +1,4 @@
+import { useCallTool } from './_ui.mjs';
 // "Relatar problema da call": mede a call, mostra o que encontrou e manda os números para o suporte.
 // Uso: npm run build && node e2e/diagnostics.mjs
 import { spawn } from 'node:child_process';
@@ -82,14 +83,14 @@ try {
     await p.getByRole('button', { name: 'Sala de voz' }).first().click();
     await p.getByText('Voz conectada').waitFor({ timeout: 15000 });
   }
-  await pb.getByRole('button', { name: 'Transmitir tela' }).click();
+  await useCallTool(pb, 'Transmitir tela');
   await pb.getByRole('button', { name: 'Escolher tela e transmitir' }).click();
   await pa.getByRole('button', { name: 'Assistir transmissão' }).click();
   await pa.locator('.tile.screen video').waitFor({ timeout: 15000 });
   await sleep(4000);
 
   // ---------- quem assiste relata ----------
-  await pa.getByRole('button', { name: 'Relatar problema da call' }).click();
+  await useCallTool(pa, 'Relatar problema da call');
   const dlg = pa.getByRole('dialog', { name: 'Relatar problema da call' });
   await dlg.getByText('Medindo a call por 5 segundos').waitFor();
   await dlg.getByText('O que encontramos').waitFor({ timeout: 15000 });
@@ -104,7 +105,7 @@ try {
   step('quem assiste: mede 5 s, mostra o que encontrou e a tabela do que vai, e envia');
 
   // ---------- quem transmite relata ----------
-  await pb.getByRole('button', { name: 'Relatar problema da call' }).click();
+  await useCallTool(pb, 'Relatar problema da call');
   const dlgB = pb.getByRole('dialog', { name: 'Relatar problema da call' });
   await dlgB.getByText('O que encontramos').waitFor({ timeout: 15000 });
   await dlgB.getByText('Ver exatamente o que vai ser enviado').click();

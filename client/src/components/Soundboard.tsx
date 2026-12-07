@@ -31,9 +31,9 @@ export function SoundboardButton({ className, small }: { className: string; smal
   );
 }
 
-function SoundboardPanel({ guildId, onClose }: { guildId: string | null; onClose(): void }) {
+export function SoundboardPanel({ guildId, onClose, embedded }: { guildId: string | null; onClose(): void; embedded?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  useDismiss(ref, onClose);
+  useDismiss(ref, () => { if (!embedded) onClose(); });
   const guilds = useApp((s) => s.guilds);
   const order = useApp((s) => s.guildOrder);
   const canAdd = useApp((s) => !!guildId && has(myPermissions(s.guilds[guildId], s.me?.id), Perm.MANAGE_EXPRESSIONS));
@@ -41,7 +41,7 @@ function SoundboardPanel({ guildId, onClose }: { guildId: string | null; onClose
   const groups = expressionGroups(guilds, order, 'sound', guildId);
 
   return (
-    <div className="soundboard-panel" ref={ref} role="dialog" aria-label="Soundboard">
+    <div className={embedded ? "soundboard-panel in-call-tools" : "soundboard-panel"} ref={ref} role={embedded ? undefined : "dialog"} aria-label="Soundboard">
       <div className="soundboard-head">
         <strong>Soundboard</strong>
         <label className="soundboard-volume" title="Volume dos sons (só para você)">

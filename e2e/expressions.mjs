@@ -1,3 +1,4 @@
+import { openCallTools, useCallTool } from './_ui.mjs';
 // Teste do pacote "o que o Discord cobra": emojis e figurinhas personalizados (usáveis em qualquer
 // servidor), soundboard na chamada, apelido e foto por servidor, e as permissões novas.
 // Uso: npm run build && node e2e/expressions.mjs
@@ -236,22 +237,22 @@ try {
     await p.getByRole('button', { name: 'Sala de voz' }).click();
     await p.getByText('Voz conectada').waitFor({ timeout: 15000 });
   }
-  await pb.locator('.voice-controls').getByRole('button', { name: 'Soundboard' }).click();
-  await pb.getByRole('dialog', { name: 'Soundboard' }).getByRole('button', { name: 'Tocar buzina' }).click();
+  await useCallTool(pb, 'Soundboard');
+  await pb.getByRole('group', { name: 'Soundboard' }).getByRole('button', { name: 'Tocar buzina' }).click();
   await pa.locator('.tile .sound-burst', { hasText: '📯' }).waitFor({ timeout: 5000 });
   await pa.screenshot({ path: `${shots}/27-soundboard.png` });
   const played = await pa.waitForFunction(() => window.__played.find((s) => s.includes('/api/images/')), null, { timeout: 5000 });
   step(`soundboard: a Bia toca "buzina" e a Ana ouve (${(await played.jsonValue()).split('/').pop().slice(0, 8)}…) e vê 📯 no bloco dela`);
 
   // spam: 2º som em menos de 1,5 s é recusado
-  await pb.getByRole('dialog', { name: 'Soundboard' }).getByRole('button', { name: 'Tocar Musiquinha' }).click();
+  await pb.getByRole('group', { name: 'Soundboard' }).getByRole('button', { name: 'Tocar Musiquinha' }).click();
   await pb.getByText(/Espere um pouquinho/).waitFor({ timeout: 5000 });
   step('proteção contra "metralhadora" de sons');
 
   // tirar a permissão de soundboard do @todos
   const perms = g1.everyonePermissions & ~(1 << 12);
   await api(`/guilds/${guild.id}`, { everyonePermissions: perms }, ana.token, 'PATCH');
-  await pb.locator('.voice-controls').getByRole('button', { name: 'Soundboard' }).and(pb.locator('[disabled]')).waitFor({ timeout: 5000 });
+  await (await openCallTools(pb)).getByRole('button', { name: 'Soundboard', exact: true }).and(pb.locator('[disabled]')).waitFor({ timeout: 5000 });
   step('sem a permissão "Usar o soundboard", o botão fica desativado');
 
   // apagar o emoji: some das mensagens (vira :nome:) e o arquivo é apagado

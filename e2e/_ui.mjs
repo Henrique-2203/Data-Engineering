@@ -23,3 +23,28 @@ export function autoConfirm(page) {
 
 /** texto da janela de confirmação aberta (para conferir a mensagem) */
 export const confirmText = (page) => page.getByRole('alertdialog').innerText();
+
+// Abre o mesmo painel que as pessoas usam para acessar os recursos da chamada.
+export async function openCallTools(page) {
+  const toggle = page.locator('.voice-controls').getByRole('button', { name: 'Recursos da call', exact: true });
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  return page.locator('.call-tools-pop');
+}
+
+export async function useCallTool(page, name) {
+  const tools = await openCallTools(page);
+  await tools.getByRole('button', { name, exact: true }).click();
+}
+
+/** Arrasta um dos controles de tamanho do vídeo na tela. */
+export async function dragMediaHandle(page, name, dx, dy) {
+  const handle = page.getByRole('button', { name, exact: true });
+  await handle.waitFor();
+  const rect = await handle.boundingBox();
+  const x = rect.x + rect.width / 2;
+  const y = rect.y + rect.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 6 });
+  await page.mouse.up();
+}

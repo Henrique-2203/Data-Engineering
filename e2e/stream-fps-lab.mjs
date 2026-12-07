@@ -4,6 +4,7 @@
 // e as travadas (intervalos sem quadro novo), com o laboratório DESLIGADO (o Resenha de hoje) e LIGADO
 // (camadas temporais + bitrate constante na transmissão turbo).
 // Uso: npm run build && node e2e/stream-fps-lab.mjs
+import { useCallTool } from './_ui.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -127,7 +128,7 @@ try {
     const sessions = [];
     for (const [i, u] of users.entries()) sessions.push(await open(u.token, i === 0, lab));
     const [ana, ...viewers] = sessions.map((s) => s.page);
-    await ana.getByRole('button', { name: 'Transmitir tela' }).click();
+    await useCallTool(ana, 'Transmitir tela');
     await ana.getByRole('button', { name: 'Escolher tela e transmitir' }).click();
     await ana.getByText('Sua tela').waitFor({ timeout: 15000 });
     for (const v of viewers) {

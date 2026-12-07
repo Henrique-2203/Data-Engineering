@@ -1,3 +1,4 @@
+import { useCallTool } from './_ui.mjs';
 // Teste da economia de cota do TURN: força a conexão pelo TURN (coturn local)
 // e confere que a tela chega reduzida e com o aviso "via TURN".
 // Requer o coturn instalado (comando `turnserver`). Uso: npm run build && node e2e/turn.mjs
@@ -84,9 +85,9 @@ try {
   await viewer.locator('.tile-badge.turn').waitFor({ timeout: 20000 });
   step('conexão passou pelo TURN e o aviso "via TURN" apareceu');
 
-  await streamer.getByRole('button', { name: 'Transmitir tela' }).click();
-  await streamer.locator('.modal select').first().selectOption('1080p60');
-  await streamer.getByText('Agora: 1 pessoa via TURN').waitFor({ timeout: 5000 });
+  await useCallTool(streamer, 'Transmitir tela');
+  await streamer.getByText('Avançado', { exact: true }).click();
+  await streamer.getByText('1 agora', { exact: true }).waitFor({ timeout: 5000 });
   step('janela de transmissão mostra quantas pessoas estão via TURN');
   await streamer.getByRole('button', { name: 'Escolher tela e transmitir' }).click();
   await viewer.getByRole('button', { name: 'Assistir transmissão' }).click({ timeout: 10000 });
@@ -99,8 +100,8 @@ try {
   step(`tela via TURN chegou reduzida: ${stats}`);
 
   // desligando a economia, volta para a qualidade cheia
-  await streamer.getByRole('button', { name: 'Parar transmissão' }).click();
-  await streamer.getByRole('button', { name: 'Transmitir tela' }).click();
+  await useCallTool(streamer, 'Parar transmissão');
+  await useCallTool(streamer, 'Transmitir tela');
   await streamer.getByLabel('Economizar a cota do TURN').uncheck();
   await streamer.getByRole('button', { name: 'Escolher tela e transmitir' }).click();
   await viewer.waitForFunction(() => (document.querySelector('.tile.screen video')?.videoHeight ?? 0) > 720, null, {

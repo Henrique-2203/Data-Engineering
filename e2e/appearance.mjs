@@ -1,6 +1,7 @@
 // Aparência: modo claro/escuro/sistema, cor de destaque, fundos e papel de parede (geral, por conversa
 // e foto própria, que fica só no aparelho). Tira prints das telas principais no modo claro.
 // Uso: npm run build && node e2e/appearance.mjs
+import { useCallTool } from './_ui.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -144,7 +145,7 @@ try {
   await page.getByRole('button', { name: 'Sala de voz' }).first().click();
   await page.getByText('Voz conectada').waitFor({ timeout: 15000 });
   await page.screenshot({ path: path.join(shots, 'claro-call.png') });
-  await page.getByRole('button', { name: 'Transmitir tela' }).click();
+  await useCallTool(page, 'Transmitir tela');
   await page.screenshot({ path: path.join(shots, 'claro-transmitir.png') });
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Sair da chamada' }).click();

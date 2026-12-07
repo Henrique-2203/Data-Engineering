@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { CALL_MESSAGE_LIMIT } from '../../../shared/chatLimits';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Hash, Lock, MessageSquare, SendHorizontal, Trash2, Tv, X } from 'lucide-react';
 import type { CallChatMessage, Channel } from '../../../shared/types';
 import { findMember, toast, useApp } from '../store/app';
@@ -44,12 +45,8 @@ export function CallChatPanel({ channel, onClose }: { channel: Channel; onClose(
     window.addEventListener('resenha:open-call-chat', open);
     return () => window.removeEventListener('resenha:open-call-chat', open);
   }, []);
-  const privateCount = useVoice((s) => s.callChat.length);
-  const [seenPrivate, setSeenPrivate] = useState(privateCount);
-  useEffect(() => {
-    if (tab === 'call') setSeenPrivate(privateCount);
-  }, [tab, privateCount]);
-  const freshPrivate = tab === 'call' ? 0 : Math.max(0, privateCount - seenPrivate);
+  const freshPrivate = useVoice((s) => s.channelId === channel.id && tab !== 'call' ? s.callChatUnread.length : 0);
+  const freshChannel = useApp((s) => tab === 'channel' ? 0 : s.unread[channel.id] ?? 0);
 
   return (
     <div className="call-chat-panel">
@@ -62,6 +59,7 @@ export function CallChatPanel({ channel, onClose }: { channel: Channel; onClose(
           </button>
           <button role="tab" aria-selected={tab === 'channel'} className={tab === 'channel' ? 'active' : ''} onClick={() => setTab('channel')}>
             <Hash size={13} /> Canal
+            {freshChannel > 0 && <span className="badge-count inline">{freshChannel > 9 ? '9+' : freshChannel}</span>}
           </button>
         </div>
         <button className="icon-btn" aria-label="Fechar o chat da call" title="Fechar" onClick={onClose}>
@@ -81,6 +79,35 @@ function PrivateCallChat({ channel }: { channel: Channel }) {
   const stick = useRef(true);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const unread = useVoice((s) => s.callChatUnread.length);
+
+  useEffect(() => {
+    if (!joined) return;
+    const read = () => { if (document.visibilityState === 'visible') callChat.markRead(); };
+    read();
+    document.addEventListener('visibilitychange', read);
+    return () => document.removeEventListener('visibilitychange', read);
+  }, [joined, unread]);
+
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    function fit() {
+      if (!input) return;
+      input.style.height = 'auto';
+      input.style.height = `${Math.min(120, input.scrollHeight)}px`;
+    }
+    fit();
+    let width = input.offsetWidth;
+    const resize = new ResizeObserver(() => {
+      if (input.offsetWidth === width) return;
+      width = input.offsetWidth;
+      fit();
+    });
+    resize.observe(input);
+    return () => resize.disconnect();
+  }, [draft, joined]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -90,8 +117,10 @@ function PrivateCallChat({ channel }: { channel: Channel }) {
   async function send() {
     const text = draft.trim();
     if (!text || sending) return;
+    const content = encodeEmojis(text, channel.guildId);
+    if (content.length > CALL_MESSAGE_LIMIT) return toast(`A mensagem pode ter até ${CALL_MESSAGE_LIMIT.toLocaleString('pt-BR')} caracteres.`);
     setSending(true);
-    const r = await callChat.send(encodeEmojis(text, channel.guildId));
+    const r = await callChat.send(content);
     setSending(false);
     if (!r.ok) return toast(r.error ?? 'Não deu para mandar.');
     stick.current = true;
@@ -139,9 +168,10 @@ function PrivateCallChat({ channel }: { channel: Channel }) {
         }}
       >
         <textarea
+          ref={inputRef}
           value={draft}
           rows={1}
-          maxLength={1000}
+          maxLength={CALL_MESSAGE_LIMIT}
           placeholder="Mensagem só para a call"
           aria-label="Mensagem só para quem está na call"
           onChange={(e) => setDraft(e.target.value)}
@@ -158,6 +188,9 @@ function PrivateCallChat({ channel }: { channel: Channel }) {
           <SendHorizontal size={18} />
         </button>
       </form>
+      <span className={`call-composer-limit${draft.length === CALL_MESSAGE_LIMIT ? ' at-limit' : ''}`} aria-label="Caracteres da mensagem">
+        {draft.length.toLocaleString('pt-BR')} / {CALL_MESSAGE_LIMIT.toLocaleString('pt-BR')}
+      </span>
     </div>
   );
 }
