@@ -1,9 +1,11 @@
+import { MESSAGE_LIMIT } from '../../../../shared/chatLimits';
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type Ref } from 'react';
 import { loadCommands } from '../../lib/botCommands';
 import { BarChart3, Bold, Code, EyeOff, Heading, Italic, List, Loader2, Paperclip, Plus, Quote, SendHorizontal, Smile, Sticker, Strikethrough, Type, Underline, X } from 'lucide-react';
 import { FileIcon } from './Attachments';
 import type { Attachment, BotCommandInfo, Channel, Expression, Message, PublicUser } from '../../../../shared/types';
 import { api } from '../../lib/api';
+import { askConfirm } from '../../lib/ask';
 import { mentionQuery } from '../../lib/mentions';
 import { getSocket } from '../../lib/socket';
 import { formatBytes, isImageFile, uploadAttachment } from '../../lib/upload';
@@ -176,6 +178,14 @@ export function Composer({ channel, replyTo, onCancelReply, onSent, ref }: Props
         const list = cmds.length ? cmds : await loadCommands(channel.guildId);
         const known = list.find((c) => c.name === cm[1].toLowerCase());
         if (known) {
+          if (known.ai || known.botId) {
+            const message = known.ai
+              ? known.name === 'resumo'
+                ? 'O comando envia à Anthropic as mensagens recentes do canal, com os nomes de exibição e horários, para gerar o resumo.'
+                : 'O comando envia o texto que você quer processar à Anthropic. Se você estiver respondendo a uma mensagem para traduzi-la, o texto dessa mensagem pode ser enviado.'
+              : `O bot ${known.group} recebe o texto do comando, seus nomes de usuário e de exibição e dados do canal e do servidor.`;
+            if (!(await askConfirm({ title: 'Enviar dados a um serviço externo?', message, confirmLabel: 'Enviar comando' }))) return;
+          }
           await api(`/channels/${channel.id}/interactions`, { body: { command: known.name, args: cm[2] ?? '' } });
           setText('');
           setSentAnim((n) => n + 1);
@@ -185,8 +195,10 @@ export function Composer({ channel, replyTo, onCancelReply, onSent, ref }: Props
           return;
         }
       }
+      const content = encodeChannels(encodeEmojis(text.trim(), channel.guildId), channel.guildId);
+      if (content.length > MESSAGE_LIMIT) return toast(`A mensagem pode ter até ${MESSAGE_LIMIT.toLocaleString('pt-BR')} caracteres.`);
       await api(`/channels/${channel.id}/messages`, {
-        body: { content: encodeChannels(encodeEmojis(text.trim(), channel.guildId), channel.guildId), replyToId: replyTo?.id, attachmentIds: ready.map((p) => p.attachment!.id) },
+        body: { content, replyToId: replyTo?.id, attachmentIds: ready.map((p) => p.attachment!.id) },
       });
       setText('');
       setSentAnim((n) => n + 1);
@@ -688,7 +700,7 @@ export function Composer({ channel, replyTo, onCancelReply, onSent, ref }: Props
               addFiles(files);
             }
           }}
-          maxLength={4000}
+          maxLength={MESSAGE_LIMIT}
           enterKeyHint={isTouch() ? 'enter' : 'send'}
           aria-autocomplete="list"
         />
@@ -708,6 +720,9 @@ export function Composer({ channel, replyTo, onCancelReply, onSent, ref }: Props
           <SendHorizontal size={20} />
         </button>
       </div>
+      <span className={`composer-limit${text.length === MESSAGE_LIMIT ? ' at-limit' : ''}`} aria-label="Caracteres da mensagem">
+        {text.length.toLocaleString('pt-BR')} / {MESSAGE_LIMIT.toLocaleString('pt-BR')}
+      </span>
     </div>
   );
 }

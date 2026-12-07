@@ -1,5 +1,6 @@
 // Teste ponta a ponta: dois navegadores (PC + celular) usando o app de verdade.
 // Uso: npm run build && npm run test:e2e
+import { dragMediaHandle, useCallTool } from './_ui.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -75,7 +76,7 @@ try {
   await phone.getByLabel('Senha', { exact: true }).fill('segredo123');
   await phone.getByLabel(/li e aceito os Termos/).check();
   await phone.getByRole('button', { name: 'Criar conta' }).click();
-  await phone.getByText('Galera').waitFor();
+  await phone.getByText('Galera', { exact: true }).waitFor();
   await phone.screenshot({ path: `${shots}/02-celular-entrar.png` });
   await phone.getByRole('button', { name: 'Entrar', exact: true }).click();
   // ao aceitar o convite, o celular já cai direto no #geral
@@ -105,7 +106,7 @@ try {
 
   // ---- segurança da chamada: os dois lados veem o MESMO código (ninguém no meio) ----
   const readCode = async (page) => {
-    await page.getByRole('button', { name: 'Segurança da chamada' }).click();
+    await useCallTool(page, 'Segurança da chamada');
     const dialog = page.getByRole('dialog', { name: 'Segurança da chamada' });
     await dialog.locator('.cs-code', { hasText: /^\d{3} \d{3} \d{3} \d{3}$/ }).first().waitFor({ timeout: 15000 });
     const code = (await dialog.locator('.cs-code').first().textContent()).trim();
@@ -119,8 +120,7 @@ try {
   step(`segurança da chamada: os dois veem o mesmo código (${pcSec.code}) · ${pcSec.how.trim()}`);
 
   // --- Transmissão de tela no PC ---
-  await pc.getByRole('button', { name: 'Transmitir tela' }).click();
-  await pc.locator('.modal select').first().selectOption('1080p60');
+  await useCallTool(pc, 'Transmitir tela');
   await pc.getByRole('button', { name: 'Escolher tela e transmitir' }).click();
   await pc.getByText('Sua tela').waitFor({ timeout: 10000 });
   step('PC começou a transmitir');
@@ -160,6 +160,11 @@ try {
   await phone.mouse.up();
   const h3 = await phone.locator('.stage-main').evaluate((e) => e.getBoundingClientRect().height);
   if (!(h3 > h2 + 100)) throw new Error(`arrastar a divisória não aumentou o destaque (${h2} → ${h3})`);
+  const widthHandleSize = () => phone.locator('.stage-main').boundingBox();
+  const beforeWidth = await widthHandleSize();
+  await dragMediaHandle(phone, 'Ajustar largura do vídeo', -110, 0);
+  const afterWidth = await widthHandleSize();
+  if (afterWidth.width >= beforeWidth.width - 60) throw new Error('a transmissão precisa mudar de largura com as pessoas embaixo');
   const pip = await phone.getByRole('button', { name: 'Abrir em janela flutuante' }).count();
   await phone.screenshot({ path: `${shots}/05b-destaque-redimensionado.png` });
   // pessoas ao lado: a divisória passa a mudar a LARGURA (arrasta para os lados)
@@ -180,16 +185,12 @@ try {
   await phone.screenshot({ path: `${shots}/05d-lado-a-lado.png` });
   await phone.getByRole('button', { name: 'Pessoas embaixo da transmissão' }).click();
   await phone.locator('.stage.side').waitFor({ state: 'detached' });
-  // na grade: aumentar/diminuir
-  await phone.getByRole('button', { name: 'Tirar do destaque' }).click();
-  await phone.getByRole('button', { name: 'Aumentar transmissão' }).click();
-  await phone.locator('.tile.screen.enlarged').waitFor();
-  if (await pc.locator('.tile.enlarged').count()) throw new Error('ampliar mudou a tela de quem transmite');
-  await phone.screenshot({ path: `${shots}/05c-transmissao-ampliada.png` });
-  await phone.getByRole('button', { name: 'Diminuir transmissão' }).click();
-  await phone.locator('.tile.screen.enlarged').waitFor({ state: 'detached' });
+  const streamBox = await phone.locator('.stage-main .tile.screen').boundingBox();
+  const participants = await phone.getByLabel('Participantes', { exact: true }).boundingBox();
+  if (streamBox.y + streamBox.height > participants.y + 1) throw new Error('transmissão e participantes ocupam áreas separadas');
   await phone.setViewportSize({ width: 390, height: 844 });
-  step(`tamanho da transmissão só para quem assiste: aumentar/diminuir, divisória do destaque para cima/baixo (${Math.round(h1)}→${Math.round(h2)}→${Math.round(h3)} px) e para os lados (${Math.round(w1)}→${Math.round(w2)}→${Math.round(w3)} px)${pip ? ', janela flutuante' : ''}`);
+  await resizer.waitFor();
+  step(`tamanho da transmissão só para quem assiste: ajuste de altura (${Math.round(h1)}→${Math.round(h2)}→${Math.round(h3)} px) e largura (${Math.round(w1)}→${Math.round(w2)}→${Math.round(w3)} px)${pip ? ', janela flutuante' : ''}`);
   await pc.screenshot({ path: `${shots}/06-pc-transmitindo.png` });
   step(`celular recebendo a tela: ${size} — ${stats}`);
 
@@ -210,7 +211,7 @@ try {
   await pc.screenshot({ path: `${shots}/07-pc-camera-do-celular.png` });
   step('câmera do celular chegou no PC');
 
-  await pc.getByRole('button', { name: 'Parar transmissão' }).click();
+  await useCallTool(pc, 'Parar transmissão');
   await phone.getByText('Assistir transmissão').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
   await phone.locator('.tile.screen').waitFor({ state: 'detached', timeout: 5000 });
   step('parar a transmissão remove a tela do celular');

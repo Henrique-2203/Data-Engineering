@@ -6,6 +6,7 @@
 //  - regras: quem está fora de "quem pode assistir" não puxa; ninguém mexe na sessão de outra pessoa
 //  - trocar a qualidade pede outra camada; se o servidor de mídia falhar, quem assiste volta para o direto
 // Uso: npm run build && node e2e/stream-sfu.mjs
+import { useCallTool } from './_ui.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -122,7 +123,7 @@ try {
   const pa = await open(ana, true);
   const pb = await open(bia, false);
   const pc = await open(caio, false);
-  await pa.getByRole('button', { name: 'Transmitir tela' }).click();
+  await useCallTool(pa, 'Transmitir tela');
   await pa.getByRole('button', { name: 'Escolher tela e transmitir' }).click();
   await pa.getByText('Sua tela').waitFor({ timeout: 15000 });
   await pa.waitForFunction(() => (window.__resenhaVoice.debugLog ?? []).some((l) => /sfu: publicando/.test(String(l))), null, { timeout: 15000 });
@@ -193,7 +194,7 @@ try {
   step(`servidor de mídia fora do ar: quem assiste volta sozinho para o direto (${fd} FPS)`);
 
   // parar de transmitir fecha a sessão no servidor de mídia
-  await pa.getByRole('button', { name: /Parar de transmitir|Parar transmissão/ }).first().click();
+  await useCallTool(pa, 'Parar transmissão');
   await sleep(1000);
   assert(mock.state.requests.some((r) => r.path === `/v1/apps/${APP}/sessions/${anaSession}/tracks/close`), 'parar de transmitir fecha a sessão no servidor de mídia');
   step('parar de transmitir fecha a sessão no servidor de mídia');

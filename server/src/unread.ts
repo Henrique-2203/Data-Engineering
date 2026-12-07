@@ -23,7 +23,7 @@ export async function unreadCounts(db: Db, userId: string, channelIds: string[])
      from channels c
      left join channel_reads r on r.channel_id = c.id and r.user_id = $1
      left join members mem on mem.guild_id = c.guild_id and mem.user_id = $1
-     where c.id = any($2) and c.type <> 'voice'`,
+     where c.id = any($2) and (c.type <> 'voice' or r.last_read_at is not null)`,
     [userId, channelIds],
   );
   return Object.fromEntries(rows.filter((r) => r.n > 0).map((r) => [r.id, r.n]));

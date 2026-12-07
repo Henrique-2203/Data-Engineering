@@ -288,6 +288,11 @@ try {
   await img.waitFor();
   await page.waitForFunction(() => [...document.querySelectorAll('.attachments img')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 15000 });
   assert(await page.locator('.att-video video').count() >= 1, 'player de vídeo na conversa');
+  for (const media of [foto.attachment, video.attachment]) {
+    const downloaded = page.waitForEvent('download');
+    await page.getByRole('button', { name: `Baixar ${media.name}` }).click();
+    assert((await downloaded).suggestedFilename() === media.name, `baixou ${media.name} com o nome original`);
+  }
   await page.screenshot({ path: path.join(shots, `arquivos-conversa${R2 ? '-r2' : ''}.png`) });
 
   // enviar um arquivo pelo site

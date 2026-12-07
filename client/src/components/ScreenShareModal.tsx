@@ -5,6 +5,7 @@ import { closeModal, findMember, useApp } from '../store/app';
 import { updateSettings, useVoice } from '../store/voice';
 import { voice } from '../voice/engine';
 import { CODECS, SCREEN_PRESETS, effectiveBitrate, presetById, screenPresetFor } from '../voice/settings';
+import { isDesktop } from '../lib/desktop';
 import { Avatar } from './Avatar';
 import { Modal } from './Modals';
 
@@ -200,32 +201,9 @@ export function ScreenShareModal() {
         <section className="share-section">
           <div className="share-head">
             <h3>Qualidade</h3>
+            <strong className="share-preset-summary">{preset.label}</strong>
           </div>
-          <div className="opt-row">
-            <span className="opt-icon" aria-hidden>
-              <Gauge size={18} />
-            </span>
-            <label htmlFor="share-preset" className="opt-label">
-              Resolução e FPS
-            </label>
-            <InfoTip label="Resolução e FPS">
-              O máximo que você envia. Cada amigo escolhe na tela dele se quer assistir em menos (Automático, 720p, 480p) sem mudar nada para
-              os outros. Para trocar com a transmissão no ar, pare e comece de novo.
-            </InfoTip>
-            <select
-              id="share-preset"
-              value={settings.screenPreset}
-              disabled={sharing}
-              onChange={(e) => update({ screenPreset: e.target.value, bitrateMbps: null })}
-            >
-              {SCREEN_PRESETS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          {capped && <p className="muted small share-note">No modo desempenho vai em {preset.label}.</p>}
+          {capped && <p className="muted small share-note">Limite do modo desempenho.</p>}
           {light && (
             <div className="warn-box small">
               Resolução reduzida para manter o FPS sem pesar no jogo.{' '}
@@ -241,33 +219,6 @@ export function ScreenShareModal() {
             <h3>Opções</h3>
           </div>
           <OptionRow
-            icon={<Zap size={18} />}
-            label="Transmissão turbo"
-            badge="recomendado"
-            checked={settings.turbo}
-            disabled={sharing}
-            onChange={(v) => update({ turbo: v })}
-            info={
-              <>
-                Prepara o vídeo uma vez só e manda a mesma cópia para todos: mais FPS e menos peso no seu PC. Se o PC apertar, cai a resolução, não
-                o FPS. Quem não suporta recebe pelo modo normal.
-              </>
-            }
-          />
-          <OptionRow
-            icon={<Cpu size={18} />}
-            label="Modo desempenho"
-            badge="para jogar"
-            checked={settings.performanceMode}
-            disabled={sharing}
-            onChange={(v) => update({ performanceMode: v })}
-            info={
-              <>
-                Usa a placa de vídeo (H.264), no máximo 1080p, e deixa a transmissão mais leve sozinha se o jogo começar a perder FPS.
-              </>
-            }
-          />
-          <OptionRow
             icon={<Volume2 size={18} />}
             label="Som do computador"
             checked={settings.screenAudio}
@@ -280,90 +231,144 @@ export function ScreenShareModal() {
               </>
             }
           />
-          <OptionRow
-            icon={<Smartphone size={18} />}
-            label="Economizar para quem está no 4G"
-            badge={relayedPeers > 0 ? `${relayedPeers} agora` : undefined}
-            checked={settings.turnSaver}
-            onChange={(v) => update({ turnSaver: v })}
-            info={
-              <>
-                Quem não consegue ligação direta com você (comum no 4G/5G) recebe por um servidor de retransmissão com cota pequena. Ligado, essas
-                pessoas recebem 720p · 30 FPS; as outras continuam na qualidade máxima.
-              </>
-            }
-          />
         </section>
 
         <details className="share-advanced">
           <summary>
             <SlidersHorizontal size={16} /> Avançado
           </summary>
-          <div className="opt-row">
-            <span className="opt-icon" aria-hidden>
-              <Signal size={18} />
-            </span>
-            <label htmlFor="share-bitrate" className="opt-label">
-              Bitrate máximo <strong>{mbps.toFixed(1)} Mbps</strong>
-            </label>
-            <InfoTip label="Bitrate máximo">
-              Mais bitrate deixa a imagem mais nítida em cenas rápidas, mas usa mais internet: cada pessoa assistindo recebe uma cópia. Com{' '}
-              {Math.max(1, viewers)} pessoa{viewers > 1 ? 's' : ''}, seu upload precisa de ≈{(mbps * Math.max(1, viewers)).toFixed(0)} Mbps.
-            </InfoTip>
-          </div>
-          <input
-            id="share-bitrate"
-            className="share-range"
-            type="range"
-            min={1}
-            max={40}
-            step={0.5}
-            value={mbps}
-            onChange={(e) => update({ bitrateMbps: Number(e.target.value) })}
-          />
-          <div className="opt-row">
-            <span className="opt-icon" aria-hidden>
-              <Film size={18} />
-            </span>
-            <span className="opt-label">Tipo de conteúdo</span>
-            <InfoTip label="Tipo de conteúdo">
-              Jogo/vídeo: quando a internet aperta, mantém a fluidez ({preset.fps} FPS). Texto/código: mantém a nitidez (letras legíveis).
-            </InfoTip>
-          </div>
-          <div className="segmented" role="radiogroup" aria-label="Tipo de conteúdo">
-            <button type="button" role="radio" aria-checked={settings.contentType === 'motion'} className={settings.contentType === 'motion' ? 'selected' : ''} onClick={() => update({ contentType: 'motion' })}>
-              🎮 Jogo / vídeo
-            </button>
-            <button type="button" role="radio" aria-checked={settings.contentType === 'detail'} className={settings.contentType === 'detail' ? 'selected' : ''} onClick={() => update({ contentType: 'detail' })}>
-              📝 Texto / código
-            </button>
-          </div>
-          <div className="opt-row">
-            <span className="opt-icon" aria-hidden>
-              <Cpu size={18} />
-            </span>
-            <label htmlFor="share-codec" className="opt-label">
-              Codec
-            </label>
-            <InfoTip label="Codec">
-              O formato do vídeo. H.264 usa a placa de vídeo e funciona em todo lugar (recomendado). VP9 e AV1 dão mais qualidade, mas quase sempre
-              usam o processador. No modo desempenho é sempre H.264.
-            </InfoTip>
-            <select
-              id="share-codec"
-              value={settings.performanceMode ? 'h264' : settings.codec}
-              onChange={(e) => update({ codec: e.target.value as typeof settings.codec })}
-              disabled={sharing || settings.performanceMode}
-            >
-              {CODECS.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
+          <div className="share-advanced-options">
+            <div className="opt-row">
+              <span className="opt-icon" aria-hidden>
+                <Gauge size={18} />
+              </span>
+              <label htmlFor="share-preset" className="opt-label">
+                Resolução e FPS
+              </label>
+              <InfoTip label="Resolução e FPS">
+                O máximo que você envia. Cada amigo escolhe na tela dele se quer assistir em menos (Automático, 720p, 480p) sem mudar nada para
+                os outros. Para trocar com a transmissão no ar, pare e comece de novo.
+              </InfoTip>
+              <select
+                id="share-preset"
+                value={settings.screenPreset}
+                disabled={sharing}
+                onChange={(e) => update({ screenPreset: e.target.value, bitrateMbps: null })}
+              >
+                {SCREEN_PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <OptionRow
+              icon={<Zap size={18} />}
+              label="Transmissão turbo"
+              badge="recomendado"
+              checked={settings.turbo}
+              disabled={sharing}
+              onChange={(v) => update({ turbo: v })}
+              info={
+                <>
+                  Prepara o vídeo uma vez só e manda a mesma cópia para todos: mais FPS e menos peso no seu PC. Se o PC apertar, cai a resolução, não
+                  o FPS. Quem não suporta recebe pelo modo normal.
+                </>
+              }
+            />
+            <OptionRow
+              icon={<Cpu size={18} />}
+              label="Modo desempenho"
+              badge="para jogar"
+              checked={settings.performanceMode}
+              disabled={sharing}
+              onChange={(v) => update({ performanceMode: v })}
+              info={
+                <>
+                  Usa a placa de vídeo (H.264), no máximo 1080p, e deixa a transmissão mais leve sozinha se o jogo começar a perder FPS.
+                </>
+              }
+            />
+            <OptionRow
+              icon={<Smartphone size={18} />}
+              label="Economizar para quem está no 4G"
+              badge={relayedPeers > 0 ? `${relayedPeers} agora` : undefined}
+              checked={settings.turnSaver}
+              onChange={(v) => update({ turnSaver: v })}
+              info={
+                <>
+                  Quem não consegue ligação direta com você (comum no 4G/5G) recebe por um servidor de retransmissão com cota pequena. Ligado, essas
+                  pessoas recebem 720p · 30 FPS; as outras continuam na qualidade máxima.
+                </>
+              }
+            />
+            <div className="opt-row">
+              <span className="opt-icon" aria-hidden>
+                <Signal size={18} />
+              </span>
+              <label htmlFor="share-bitrate" className="opt-label">
+                Bitrate máximo <strong>{mbps.toFixed(1)} Mbps</strong>
+              </label>
+              <InfoTip label="Bitrate máximo">
+                Mais bitrate deixa a imagem mais nítida em cenas rápidas, mas usa mais internet: cada pessoa assistindo recebe uma cópia. Com{' '}
+                {Math.max(1, viewers)} pessoa{viewers > 1 ? 's' : ''}, seu upload precisa de ≈{(mbps * Math.max(1, viewers)).toFixed(0)} Mbps.
+              </InfoTip>
+            </div>
+            <input
+              id="share-bitrate"
+              className="share-range"
+              type="range"
+              min={1}
+              max={40}
+              step={0.5}
+              value={mbps}
+              onChange={(e) => update({ bitrateMbps: Number(e.target.value) })}
+            />
+            <div className="opt-row">
+              <span className="opt-icon" aria-hidden>
+                <Film size={18} />
+              </span>
+              <span className="opt-label">Tipo de conteúdo</span>
+              <InfoTip label="Tipo de conteúdo">
+                Jogo/vídeo: quando a internet aperta, mantém a fluidez ({preset.fps} FPS). Texto/código: mantém a nitidez (letras legíveis).
+              </InfoTip>
+            </div>
+            <div className="segmented" role="radiogroup" aria-label="Tipo de conteúdo">
+              <button type="button" role="radio" aria-checked={settings.contentType === 'motion'} className={settings.contentType === 'motion' ? 'selected' : ''} onClick={() => update({ contentType: 'motion' })}>
+                🎮 Jogo / vídeo
+              </button>
+              <button type="button" role="radio" aria-checked={settings.contentType === 'detail'} className={settings.contentType === 'detail' ? 'selected' : ''} onClick={() => update({ contentType: 'detail' })}>
+                📝 Texto / código
+              </button>
+            </div>
+            <div className="opt-row">
+              <span className="opt-icon" aria-hidden>
+                <Cpu size={18} />
+              </span>
+              <label htmlFor="share-codec" className="opt-label">
+                Codec
+              </label>
+              <InfoTip label="Codec">
+                O formato do vídeo. H.264 usa a placa de vídeo e funciona em todo lugar (recomendado). VP9 e AV1 dão mais qualidade, mas quase sempre
+                usam o processador. No modo desempenho é sempre H.264.
+              </InfoTip>
+              <select
+                id="share-codec"
+                value={settings.performanceMode ? 'h264' : settings.codec}
+                onChange={(e) => update({ codec: e.target.value as typeof settings.codec })}
+                disabled={sharing || settings.performanceMode}
+              >
+                {CODECS.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </details>
 
+        {!sharing && !isDesktop && <p className="muted small share-picker-hint">Na próxima etapa, confirme a guia, a janela ou a tela que quer compartilhar no navegador.</p>}
         <div className="modal-actions">
           <button className="btn ghost" onClick={closeModal}>
             {sharing ? 'Fechar' : 'Cancelar'}

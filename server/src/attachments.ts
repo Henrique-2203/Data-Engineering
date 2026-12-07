@@ -113,8 +113,8 @@ function sendBuffer(req: Request, res: Response, buf: Buffer) {
   res.end(buf);
 }
 
-const disposition = (kind: FileKind, name: string) =>
-  `${INLINE.has(kind) ? 'inline' : 'attachment'}; filename="${name.replace(/[^\x20-\x7e]|["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+const disposition = (kind: FileKind, name: string, download = false) =>
+  `${!download && INLINE.has(kind) ? 'inline' : 'attachment'}; filename="${name.replace(/[^\x20-\x7e]|["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 
 export function registerAttachmentRoutes(
   r: Router,
@@ -237,7 +237,7 @@ export function registerAttachmentRoutes(
       if (store.kind === 'r2' && row.storage_key && !row.data && store.presign) {
         // o navegador baixa direto do R2, por um link que também expira (sem gastar a internet do servidor)
         const left = Math.max(3600, Number(req.query.e) - Math.floor(Date.now() / 1000));
-        const url = await store.presign(row.storage_key, { expiresSec: Math.min(left, 6 * 3600), mime: contentType, disposition: disposition(row.kind, row.filename) });
+        const url = await store.presign(row.storage_key, { expiresSec: Math.min(left, 6 * 3600), mime: contentType, disposition: disposition(row.kind, row.filename, req.query.download === '1') });
         res.setHeader('Cache-Control', 'private, max-age=1800');
         res.redirect(302, url);
         return;
@@ -245,7 +245,7 @@ export function registerAttachmentRoutes(
       const buf = await readStored(db, row);
       if (!buf) throw new HttpError(404, 'Arquivo não encontrado.');
       res.setHeader('Content-Type', contentType);
-      res.setHeader('Content-Disposition', disposition(row.kind, row.filename));
+      res.setHeader('Content-Disposition', disposition(row.kind, row.filename, req.query.download === '1'));
       res.setHeader('Cache-Control', 'private, max-age=43200');
       res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox");
       res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');

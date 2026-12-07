@@ -1,3 +1,4 @@
+import { CALL_MESSAGE_LIMIT } from '../../shared/chatLimits.ts';
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import { z } from 'zod';
@@ -14,7 +15,7 @@ import type { PublicUser, RtcSignal, VoiceState, Activity, TogetherState, CallCh
 import { checkAutomod } from './community.ts';
 import { PhoneCamHub } from './phoneCam.ts';
 import { killState } from './killswitch.ts';
-import { youtubeDuration } from './ytDuration.ts';
+import { youtubeDuration, youtubeVideoDetails } from './ytDuration.ts';
 import { assertNotBlocked, blockedByMe, blockedEitherWay } from './blocks.ts';
 import { HttpError } from './http.ts';
 import { limit } from './security.ts';
@@ -883,6 +884,7 @@ export class Realtime {
       at: now,
       by,
       queue,
+      ...(videoId === cur?.videoId && cur.live ? { live: true } : {}),
       ...(dj ? { dj: true } : {}),
     });
     switch (a.action) {
@@ -957,7 +959,8 @@ export class Realtime {
   }
 
   private togetherEmit(channelId: string, next: TogetherState | null, now: number, by: string, action: string) {
-    const wasDj = !!this.together.get(channelId)?.dj;
+    const previous = this.together.get(channelId);
+    const wasDj = !!previous?.dj;
     if (next) this.together.set(channelId, next);
     else this.together.delete(channelId);
     this.io.to(`voice:${channelId}`).emit('together:state', { channelId, state: next, now, by, action });
@@ -967,6 +970,16 @@ export class Realtime {
       if (st) this.emitVoice(st, 'voice:dj', { channelId, active: !!next?.dj });
     }
     this.scheduleDjEnd(channelId, next);
+    if (next && !next.dj && next.videoId !== previous?.videoId) {
+      const videoId = next.videoId;
+      void youtubeVideoDetails(videoId).then((details) => {
+        const current = this.together.get(channelId);
+        if (!details?.live || !current || current.videoId !== videoId || current.live || current.dj) return;
+        const state = { ...current, live: true };
+        this.together.set(channelId, state);
+        this.io.to(`voice:${channelId}`).emit('together:state', { channelId, state, now: Date.now(), by, action: 'metadata' });
+      });
+    }
   }
 
   /** fim da faixa do DJ quando ninguém está ouvindo: quem ouve avisa que acabou; se ninguém ouve, o servidor avança pela duração */
@@ -1041,8 +1054,8 @@ export class Realtime {
   private async onCallChat(socket: Socket, payload: unknown) {
     const v = this.voice.get(socket.id);
     if (!v) return { ok: false, error: 'Entre na call para usar o chat dela.' };
-    const p = z.object({ content: z.string().trim().min(1).max(1000) }).safeParse(payload);
-    if (!p.success) return { ok: false, error: 'Mensagem vazia ou longa demais (até 1000 caracteres).' };
+    const p = z.object({ content: z.string().trim().min(1).max(CALL_MESSAGE_LIMIT) }).safeParse(payload);
+    if (!p.success) return { ok: false, error: `Mensagem vazia ou longa demais (até ${CALL_MESSAGE_LIMIT} caracteres).` };
     const user = socket.data.user as PublicUser;
     const now = Date.now();
     const recent = (this.lastCallChat.get(user.id) ?? []).filter((t) => now - t < 10_000);

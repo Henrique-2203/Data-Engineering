@@ -1,6 +1,7 @@
 // Transmissão turbo x transmissão normal (WebRTC), com 3 amigos assistindo.
 // A tela da Ana é um vídeo animado (canvas a 60 FPS); medimos o FPS que chega na tela de cada amigo.
 // Uso: npm run build && node e2e/turbo.mjs
+import { useCallTool } from './_ui.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -113,7 +114,7 @@ try {
     const sessions = [];
     for (const [i, u] of users.entries()) sessions.push(await open(u.token, turbo, i === 0));
     const [ana, ...viewers] = sessions.map((s) => s.page);
-    await ana.getByRole('button', { name: 'Transmitir tela' }).click();
+    await useCallTool(ana, 'Transmitir tela');
     await ana.getByRole('button', { name: 'Escolher tela e transmitir' }).click();
     await ana.getByText('Sua tela').waitFor({ timeout: 15000 });
     for (const v of viewers) await v.getByRole('button', { name: 'Assistir transmissão' }).click();

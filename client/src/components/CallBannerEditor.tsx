@@ -35,8 +35,8 @@ export function CallBannerEditor({ hasProfileBanner }: { hasProfileBanner: boole
     if (!f) return;
     setBusy(true);
     try {
-      // 16:9 em até 1280×720 (WebP): o quadro corta as bordas conforme o tamanho
-      const blob = await prepareCover(f, 1280, 720);
+      // 16:9 em até 1920×1080 (WebP): o quadro corta as bordas conforme o tamanho
+      const blob = await prepareCover(f, 1920, 1080);
       const res = await fetch('/api/me/call-banner', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': blob.type }, body: blob });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new ApiError(res.status, data.error ?? 'Não foi possível enviar a imagem.');
@@ -121,7 +121,7 @@ export function CallBannerEditor({ hasProfileBanner }: { hasProfileBanner: boole
         <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => void upload(e.target.files?.[0])} />
       </div>
       <p className="muted small img-sizes">
-        📐 Tamanho ideal: <strong>1280 × 720</strong> (proporção 16 : 9, como um print de tela ou vídeo). O quadro de cada pessoa corta as bordas conforme o tamanho; deixe o mais importante no meio.
+        📐 Tamanho ideal: <strong>1920 × 1080</strong> (proporção 16 : 9, como um print de tela ou vídeo). O quadro de cada pessoa corta as bordas conforme o tamanho; deixe o mais importante no meio.
       </p>
 
       {isImage && (

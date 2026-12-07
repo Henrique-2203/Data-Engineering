@@ -96,7 +96,7 @@ try {
   assert(a && !a.muted && a.volume === 1, `voltando para 100% o <audio> volta a tocar sozinho (${JSON.stringify(a)})`);
   // a pessoa continua ouvindo: ensurdecer silencia mesmo amplificado
   await setVolume(1.5);
-  await pa.getByRole('button', { name: /Ensurdecer|Desativar áudio/ }).first().click().catch(() => {});
+  await pa.locator('.voice-controls').getByRole('button', { name: 'Desativar áudio', exact: true }).click();
   step('voltar a 100% restaura o <audio>; ensurdecer continua valendo');
   console.log('\nTUDO CERTO (volume de 0 a 200%)');
 } catch (err) {

@@ -40,7 +40,7 @@ export function Layout({ onLogout }: { onLogout(): void }) {
   useEffect(() => {
     const onVisible = () => {
       const id = useApp.getState().selectedChannelId;
-      if (document.visibilityState === 'visible' && id) markRead(id);
+      if (document.visibilityState === 'visible' && id && findChannel(id)?.type !== 'voice') markRead(id);
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);

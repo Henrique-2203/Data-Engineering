@@ -32,6 +32,7 @@ export interface AppState {
   typing: Record<string, Record<string, number>>; // channelId -> userId -> expira em
   /** mensagens não lidas por canal (o servidor guarda até onde li; até 100) */
   unread: Record<string, number>;
+  visibleVoiceChats: string[];
   /** menções a você ainda não vistas, por canal */
   mentions: Record<string, number>;
   /** ligação de DM chegando para você */
@@ -126,6 +127,7 @@ export const useApp = create<AppState>(() => ({
   djChannels: {},
   typing: {},
   unread: {},
+  visibleVoiceChats: [],
   mentions: {},
   incomingCall: null,
   outgoingRing: null,
@@ -243,7 +245,7 @@ export function selectChannel(channelId: string) {
           ? s.sidePanel
           : null,
   }));
-  markRead(c.id);
+  if (c.type !== 'voice') markRead(c.id);
 }
 
 /** Abre o canal e rola até a mensagem (carregando as mais antigas se precisar). */
@@ -386,10 +388,12 @@ export function addMessage(message: Message) {
     }));
   }
   const s = get();
-  const visible = s.selectedChannelId === message.channelId && document.visibilityState === 'visible';
-  if (visible) sendRead(message.channelId);
+  const channel = findChannel(message.channelId);
+  const visible = document.visibilityState === 'visible' && (channel?.type === 'voice'
+    ? s.visibleVoiceChats.includes(message.channelId)
+    : s.selectedChannelId === message.channelId);
+  if (visible) markRead(message.channelId);
   if (!visible && message.author.id !== s.me?.id) {
-    const channel = findChannel(message.channelId);
     const mentioned = !!s.me && channel?.type !== 'dm' && mentionsUser(message.content, s.me.username, message.mentionEveryone);
     set({
       unread: { ...s.unread, [message.channelId]: Math.min(100, (s.unread[message.channelId] ?? 0) + 1) },

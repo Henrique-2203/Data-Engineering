@@ -40,7 +40,9 @@ async function download(a: Attachment) {
   const url = (await refreshAttachmentUrl(a.id)) ?? attachmentUrl(a);
   if (!url) return toast('Não foi possível baixar o arquivo.');
   const link = document.createElement('a');
-  link.href = url;
+  const file = new URL(url, location.origin);
+  file.searchParams.set('download', '1');
+  link.href = file.href;
   link.download = a.name;
   link.rel = 'noopener';
   document.body.appendChild(link);
@@ -48,25 +50,37 @@ async function download(a: Attachment) {
   link.remove();
 }
 
+function MediaDownload({ attachment }: { attachment: Attachment }) {
+  return (
+    <button type="button" className="icon-btn media-download" aria-label={`Baixar ${attachment.name}`} title="Baixar" onClick={() => void download(attachment)}>
+      <Download size={17} />
+    </button>
+  );
+}
+
 function ImageItem({ a }: { a: Attachment }) {
   const [src, onError] = useAttachmentSrc(a);
   return (
-    <button
-      className="attachment"
-      onClick={() => openModal({ kind: 'image', src, name: a.name })}
-      aria-label={`Ampliar ${a.name}`}
-      style={a.width && a.height ? { aspectRatio: `${a.width} / ${a.height}` } : undefined}
-    >
-      <img src={src} alt={a.name} loading="lazy" width={a.width ?? undefined} height={a.height ?? undefined} onError={onError} />
-    </button>
+    <div className="attachment-media">
+      <button
+        className="attachment"
+        onClick={() => openModal({ kind: 'image', src, name: a.name })}
+        aria-label={`Ampliar ${a.name}`}
+        style={a.width && a.height ? { aspectRatio: `${a.width} / ${a.height}` } : undefined}
+      >
+        <img src={src} alt={a.name} loading="lazy" width={a.width ?? undefined} height={a.height ?? undefined} onError={onError} />
+      </button>
+      <MediaDownload attachment={a} />
+    </div>
   );
 }
 
 function VideoItem({ a }: { a: Attachment }) {
   const [src, onError] = useAttachmentSrc(a);
   return (
-    <div className="att-video" style={a.width && a.height ? { aspectRatio: `${a.width} / ${a.height}` } : undefined}>
+    <div className="att-video attachment-media" style={a.width && a.height ? { aspectRatio: `${a.width} / ${a.height}` } : undefined}>
       <video src={src} controls preload="metadata" playsInline onError={onError} aria-label={a.name} />
+      <MediaDownload attachment={a} />
     </div>
   );
 }

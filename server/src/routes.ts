@@ -1,3 +1,4 @@
+import { MESSAGE_LIMIT } from '../../shared/chatLimits.ts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -618,7 +619,7 @@ export function createRoutes(db: Db, rt: Realtime) {
       }
       const body = parse(
         z.object({
-          content: z.string().trim().max(4000, 'Mensagem muito longa.').default(''),
+          content: z.string().trim().max(MESSAGE_LIMIT, 'Mensagem muito longa.').default(''),
           replyToId: z.string().optional(),
           attachmentIds: z.array(z.string()).max(10, 'No máximo 10 arquivos por mensagem.').default([]),
           stickerId: z.string().optional(),
@@ -708,7 +709,7 @@ export function createRoutes(db: Db, rt: Realtime) {
       if (m.authorId !== req.user!.id) throw new HttpError(403, 'Você só pode editar suas mensagens.');
       const [sys] = await db.query('select 1 from messages where id = $1 and system is not null', [m.id]);
       if (sys) throw new HttpError(400, 'Aviso automático não pode ser editado.');
-      const body = parse(z.object({ content: z.string().trim().max(4000) }), req.body);
+      const body = parse(z.object({ content: z.string().trim().max(MESSAGE_LIMIT) }), req.body);
       if (m.channel.access) {
         await checkAutomod(db, {
           guildId: m.channel.guildId!,

@@ -84,6 +84,12 @@ try {
   await pa.getByRole('button', { name: 'Perfil', exact: true }).click();
   const editor = pa.getByRole('region', { name: 'Banner da call' });
   await editor.scrollIntoViewIfNeeded();
+  const uploadInBrowser = pa.waitForResponse((r) => r.url().endsWith('/api/me/call-banner') && r.request().method() === 'POST');
+  await editor.locator('input[type=file]').setInputFiles({ name: 'banner.png', mimeType: 'image/png', buffer: png });
+  const { user } = await (await uploadInBrowser).json();
+  const uploaded = await fetch(`${BASE}/api/images/${user.callBanner.slice(6)}`);
+  const { width, height } = await sharp(Buffer.from(await uploaded.arrayBuffer())).metadata();
+  assert(width === 1920 && height === 1080, `banner enviado pela interface em 16:9 (${width}×${height})`);
   await editor.getByRole('radio', { name: 'Cidade Neon' }).click();
   await editor.getByRole('radio', { name: 'Cidade Neon', checked: true }).waitFor();
   await editor.locator('.cb-preview .call-banner svg').first().waitFor();

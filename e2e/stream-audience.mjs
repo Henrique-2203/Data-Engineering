@@ -1,6 +1,7 @@
 // Quem pode assistir a minha transmissão (todos / só amigos / só quem eu escolher / todos menos) e a
 // janela "Transmitir tela" com o "i" de cada opção.
 // Uso: npm run build && node e2e/stream-audience.mjs
+import { useCallTool } from './_ui.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -59,7 +60,7 @@ try {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 }, permissions: ['microphone'] });
     await ctx.addInitScript((t) => {
       localStorage.setItem('resenha.token', t);
-      localStorage.setItem('resenha.voiceSettings', JSON.stringify({ turbo: true, noiseMode: 'browser', screenPreset: '720p30', performanceMode: false, codec: 'vp8' }));
+      localStorage.setItem('resenha.voiceSettings', JSON.stringify({ turbo: true, noiseMode: 'browser', performanceMode: false, codec: 'vp8' }));
     }, token);
     if (streamer) {
       await ctx.addInitScript(() => {
@@ -91,22 +92,29 @@ try {
   const pc = await open(caio.token);
 
   // ---------- janela "Transmitir tela": cada opção tem um "i" com a explicação ----------
-  await pa.getByRole('button', { name: 'Transmitir tela' }).click();
+  await useCallTool(pa, 'Transmitir tela');
   const dlg = pa.getByRole('dialog', { name: 'Transmitir tela' });
-  for (const label of ['Quem pode assistir', 'Resolução e FPS', 'Transmissão turbo', 'Modo desempenho', 'Som do computador', 'Economizar para quem está no 4G']) {
+  for (const label of ['Quem pode assistir', 'Som do computador']) {
     await dlg.getByRole('button', { name: `O que é: ${label}` }).waitFor();
   }
+  assert(await dlg.locator('.share-head').getByText('1080p · 60 FPS', { exact: true }).isVisible(), 'qualidade padrão à vista');
+  const extra = ['Resolução e FPS', 'Transmissão turbo', 'Modo desempenho', 'Economizar para quem está no 4G', 'Bitrate máximo', 'Codec'];
+  for (const label of extra) {
+    assert(!(await dlg.getByRole('button', { name: `O que é: ${label}` }).isVisible()), `${label} fica em Avançado`);
+  }
+  await pa.screenshot({ path: path.join(shots, 'transmitir-tela.png') });
+  await dlg.getByText('Avançado', { exact: true }).click();
+  for (const label of extra) await dlg.getByRole('button', { name: `O que é: ${label}` }).waitFor();
+  assert(await dlg.getByLabel('Resolução e FPS', { exact: true }).inputValue() === '1080p60', 'preset padrão');
   await dlg.getByRole('button', { name: 'O que é: Transmissão turbo' }).click();
   await dlg.getByRole('tooltip').getByText('mesma cópia para todos').waitFor();
-  await pa.screenshot({ path: path.join(shots, 'transmitir-tela.png') });
   await pa.keyboard.press('Escape');
   await dlg.getByRole('tooltip').waitFor({ state: 'detached' });
   assert(await dlg.isVisible(), 'Esc fecha só o balão, não a janela');
-  assert(!(await dlg.getByText('Bitrate máximo').isVisible()), 'opções avançadas ficam guardadas em "Avançado"');
-  await dlg.getByText('Avançado').click();
-  await dlg.getByText('Bitrate máximo').waitFor();
-  await dlg.getByRole('button', { name: 'O que é: Codec' }).waitFor();
-  step('janela "Transmitir tela": essencial à vista, "Avançado" guardado, e um "i" explicando cada opção (Esc fecha só o balão)');
+  await dlg.getByLabel('Resolução e FPS', { exact: true }).selectOption('720p30');
+  await dlg.getByText('Avançado', { exact: true }).click();
+  assert(await dlg.locator('.share-preset-summary').innerText() === '720p · 30 FPS', 'o resumo acompanha o preset escolhido em Avançado');
+  step('janela "Transmitir tela": público, 1080p60 e áudio à vista, configuração detalhada em "Avançado"');
 
   // ---------- só amigos ----------
   await dlg.getByRole('radio', { name: 'Só amigos' }).click();

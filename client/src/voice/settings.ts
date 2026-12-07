@@ -84,6 +84,8 @@ export interface VoiceSettings {
   stageLayout: 'bottom' | 'side';
   /** largura da transmissão quando as pessoas ficam ao lado, em % */
   stageSidePct: number;
+  stageBottomWidthPct: number;
+  stageSideHeightPct: number;
 }
 
 const KEY = 'resenha.voiceSettings';
@@ -113,6 +115,8 @@ export const DEFAULT_SETTINGS: VoiceSettings = {
   stageMainPct: 78,
   stageLayout: 'bottom',
   stageSidePct: 80,
+  stageBottomWidthPct: 100,
+  stageSideHeightPct: 100,
 };
 
 /** Nome legível da tecla de push-to-talk. */

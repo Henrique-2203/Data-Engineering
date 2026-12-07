@@ -68,7 +68,7 @@ export function ProfileEditor() {
       picked,
       kind === 'avatar'
         ? { aspect: 1, shape: 'circle', title: 'Ajustar a foto de perfil', outWidth: 512 }
-        : { aspect: 960 / 340, shape: 'rect', title: 'Ajustar o banner do perfil', outWidth: 1920 },
+        : { aspect: 16 / 9, shape: 'rect', title: 'Ajustar o banner do perfil', outWidth: 1920 },
     );
     if (!file) return;
     setBusy(kind);
@@ -134,7 +134,7 @@ export function ProfileEditor() {
       </div>
       <p className="muted small img-sizes">
         📐 Qualquer tamanho serve (1920 × 1080 também): ao escolher, você <strong>ajusta a parte que aparece</strong>. Fica melhor com <strong>foto quadrada</strong> e
-        <strong> banner largo</strong> (ideal 1920 × 680).
+        <strong> banner largo</strong> (ideal 1920 × 1080).
       </p>
       <p className="muted small">As imagens são recortadas e comprimidas antes de enviar (GIF até 1,5 MB), e trocar apaga a anterior.</p>
 

@@ -11,6 +11,16 @@ import { useVoice } from '../store/voice';
  */
 export const CHANGELOG: { id: string; title: string; items: [string, string][] }[] = [
   {
+    id: '2026-12-07',
+    title: 'Novo layout da call',
+    items: [
+      ['🎙️', 'Microfone, áudio, câmera e sair ficam à mão. Abra Recursos da call para transmitir a tela, usar o Soundboard ou assistir junto.'],
+      ['🖥️', 'A transmissão tem uma área própria. No computador, arraste a borda ou o canto do vídeo para ajustar o tamanho. O chat lateral também pode ser redimensionado.'],
+      ['🔴', 'No Assistir juntos, as lives identificadas ganham o selo AO VIVO. Use Ir para o ao vivo para voltar ao ponto mais recente só no seu player.'],
+      ['💬', 'O chat mostra o limite de caracteres e tem botões para baixar fotos e vídeos. Os novos banners usam a proporção 16:9.'],
+    ],
+  },
+  {
     id: '2026-11-26',
     title: 'Bloquear pessoas',
     items: [
