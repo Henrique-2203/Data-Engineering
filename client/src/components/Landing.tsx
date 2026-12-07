@@ -306,7 +306,7 @@ function WindowsButton() {
     void windowsVersion().then(setVersion);
   }, []);
   return (
-    <a className="lp-btn primary" href="/api/download/windows">
+    <a className="lp-btn primary" href="/api/download/windows" download>
       <Download size={18} /> Baixar {version ? `v${version}` : ''} (.exe)
     </a>
   );

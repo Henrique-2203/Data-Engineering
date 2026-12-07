@@ -60,7 +60,7 @@ function WindowsDownload() {
     void windowsVersion().then(setV);
   }, []);
   return (
-    <a className="lp2-btn secondary lp2-btn-2l" href="/api/download/windows">
+    <a className="lp2-btn secondary lp2-btn-2l" href="/api/download/windows" download>
       <Btn2 icon={<Download size={18} aria-hidden />} main="Baixar para Windows" sub={v ? `Windows 64 bits · v${v}` : 'Windows 64 bits'} />
     </a>
   );

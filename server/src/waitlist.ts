@@ -185,23 +185,48 @@ export function registerWaitlistRoutes(r: Router, db: Db, _rt: Realtime, auth: R
   );
 
   // ---------- download direto do instalador do Windows (versão mais recente) ----------
-  let cache: { url: string; version: string; at: number } | null = null;
-  async function latestWindows() {
-    if (cache && Date.now() - cache.at < 10 * 60_000) return cache;
+  const installer = (version: string) => ({
+    version,
+    url: `https://github.com/${REPO}/releases/download/v${version}/Resenha-Setup-${version}.exe`,
+  });
+  const fallback = installer('0.3.10');
+  let cache = fallback;
+  let expiresAt = 0;
+  let pending: Promise<ReturnType<typeof installer>> | null = null;
+
+  async function refreshWindows() {
     try {
-      const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+      const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, {
         headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'resenha-server' },
         signal: AbortSignal.timeout(5000),
       });
       if (!res.ok) throw new Error(String(res.status));
-      const rel = (await res.json()) as { tag_name: string; assets: { name: string; browser_download_url: string }[] };
-      const exe = rel.assets.find((a) => /\.exe$/i.test(a.name));
-      if (!exe) throw new Error('sem .exe');
-      cache = { url: exe.browser_download_url, version: rel.tag_name.replace(/^v/, ''), at: Date.now() };
+      const releases = (await res.json()) as {
+        tag_name: string;
+        prerelease: boolean;
+        draft: boolean;
+        assets: { browser_download_url: string }[];
+      }[];
+      // O repositório também publica Android. Use a primeira release estável com o .exe esperado.
+      for (const release of releases) {
+        if (release.prerelease || release.draft || !/^v\d+\.\d+\.\d+$/.test(release.tag_name)) continue;
+        const candidate = installer(release.tag_name.slice(1));
+        if (release.assets.some((asset) => asset.browser_download_url === candidate.url)) {
+          cache = candidate;
+          expiresAt = Date.now() + 10 * 60_000;
+          return cache;
+        }
+      }
     } catch {
-      cache = { url: `https://github.com/${REPO}/releases/latest`, version: '', at: Date.now() - 9 * 60_000 }; // tenta de novo em 1 min
+      // Mantém um instalador verificado se a consulta ao GitHub estiver indisponível.
     }
+    expiresAt = Date.now() + 60_000;
     return cache;
+  }
+
+  async function latestWindows() {
+    if (Date.now() < expiresAt) return cache;
+    return (pending ??= refreshWindows().finally(() => { pending = null; }));
   }
   r.get(
     '/download/windows',
