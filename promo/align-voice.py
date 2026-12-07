@@ -27,6 +27,43 @@ TH = peak - 32
 def norm(w):
     w = unicodedata.normalize('NFD', w.lower()); w = ''.join(c for c in w if unicodedata.category(c) != 'Mn')
     return re.sub(r'[^a-z0-9]', '', w)
+def speech_blocks(count):
+    # trechos de fala separados por pausas (quem grava faz ~1 s de pausa entre as falas); junta as pausas mais curtas até sobrar 1 trecho por fala
+    on = db > TH
+    bl, i = [], 0
+    while i < n:
+        if on[i]:
+            j = i
+            while j < n and on[j]: j += 1
+            bl.append([i/100, j/100]); i = j
+        else: i += 1
+    merged = []
+    for b in bl:
+        if merged and b[0] - merged[-1][1] < 0.35: merged[-1][1] = b[1]
+        else: merged.append(b)
+    merged = [b for b in merged if b[1] - b[0] >= 0.2]
+    while len(merged) > count:
+        g = min(range(len(merged)-1), key=lambda x: merged[x+1][0] - merged[x][1])
+        merged[g][1] = merged[g+1][1]; del merged[g+1]
+    return merged if len(merged) == count else None
+
+def by_blocks():
+    # plano B: falas pelas pausas, palavras pelo reconhecimento (ou espalhadas, se ele não ouviu nada ali)
+    blocks = speech_blocks(len(lines))
+    assert blocks, f'não deu para separar {len(lines)} falas pelas pausas: grave com ~1 s de silêncio entre elas'
+    res = []
+    for l, (st, en) in zip(lines, blocks):
+        sw = l.split()
+        ws = [w for w in asr if st - 0.1 <= w[1] <= en]
+        times = [w[1] for w in ws] or [st]
+        if len(times) == len(sw): tt = times
+        elif len(times) > 1: tt = list(np.interp(np.linspace(0, len(times)-1, len(sw)), np.arange(len(times)), times))
+        else: tt = list(np.linspace(st, en - 0.15, len(sw)))
+        tt[0] = st
+        wl = [[w, round(float(tt[i]), 3), round(float(max((tt[i+1] - 0.02) if i+1 < len(sw) else en, tt[i] + 0.08)), 3)] for i, w in enumerate(sw)]
+        res.append({'line': l, 'start': round(st, 3), 'end': round(en, 3), 'words': wl, 'asr': ' '.join(w[0] for w in ws) + ' [pausas]'})
+    return res
+
 # índice da primeira palavra reconhecida de cada fala
 starts, k = [], 0
 for li, l in enumerate(lines):
@@ -39,7 +76,9 @@ for li, l in enumerate(lines):
         for j in range(k, len(asr)):
             if j+1 < len(asr) and norm(asr[j+1][0]) == sw[1] and (li == len(lines)-1 or j > k): best = j; break
     if li == 0: best = 0
-    assert best is not None, l
+    if best is None:
+        print(f'⚠️  não reconheci o começo de: "{l}". Separando as falas pelas pausas.')
+        starts = None; break
     starts.append(best); k = best + 1
 def onset(t, lo):
     # volta do tempo do token até achar silêncio (início real da fala)
@@ -53,8 +92,8 @@ def offset(t, hi):
         if all(db[f:f+12] < TH): return f/100
         f += 1
     return hi
-res = []
-for li, l in enumerate(lines):
+res = by_blocks() if starts is None else []
+for li, l in enumerate(lines if starts is not None else []):
     j0 = starts[li]; j1 = starts[li+1] if li+1 < len(lines) else len(asr)
     nxt = asr[j1][0+1] if j1 < len(asr) else dur
     ws = asr[j0:j1]

@@ -1,0 +1,72 @@
+"TEM PRA CELULAR?" — como gravar e gerar o vídeo (Reels/TikTok/Shorts, 9:16, 35 a 45 s)
+=====================================================================================
+
+A regra do vídeo: TUDO é gravação de tela de verdade. O programa só corta, acelera, dá zoom leve,
+coloca lado a lado, queima a legenda (palavras-chave em verde) e mistura a sua voz com o som real.
+Sem música por cima da prova.
+
+ANTES DE GRAVAR (5 minutos)
+---------------------------
+1. Confira no Painel da equipe → Novas contas que o CADASTRO ESTÁ ABERTO (o vídeo diz "sem convite,
+   sem lista de espera"; se estiver fechado, abra ou mude essa frase no roteiro).
+2. Não suba atualização no site enquanto grava (cada push reinicia o servidor por ~1 min).
+3. Nos aparelhos: modo Não Perturbe, notificações escondidas, bateria acima de 50%, brilho alto.
+4. Na call, use só contas de quem topou aparecer (ou a sua). Não mostre e-mail nem senha na tela.
+5. Grave em pé (vertical) nos celulares. No PC, a tela inteira (Win+Alt+R da Xbox Game Bar ou OBS).
+
+O QUE GRAVAR (salve com estes nomes em promo/celular/gravacoes/ — crie a pasta; ela não vai para o GitHub)
+--------------------------------------------------------------------------------------------------
+android.mp4  (Android, Chrome; ~40–60 s cru, o programa acelera)
+   resenhabr.com.br/android → Baixar → o aviso de "permitir instalar" (é normal, não está na Play Store) →
+   Instalar → Abrir → entrar na call com alguém. Fique uns 5 s na call no final (o fim do vídeo usa).
+   Se precisar fazer login no app novo, pode gravar: no video.json a gente pula esse pedaço.
+
+iphone.mp4   (iPhone, Safari; ~30–40 s cru) — gravação de tela pela Central de Controle
+   resenhabr.com.br → botão Compartilhar → "Adicionar à Tela de Início" → Adicionar → mostrar o ícone
+   na tela inicial → tocar nele → entrar na call. (Se o som da call não sair na gravação do iPhone,
+   tudo bem: a sua narração cobre.)
+
+pc.mp4       (PC, navegador comum, SEM o app de Windows; ~20 s cru)
+   Abrir resenhabr.com.br no Chrome/Edge → entrar na call → Transmitir tela → escolher 1080p.
+
+pc-recebendo.mp4  (no MESMO momento, gravando o outro aparelho que ASSISTE a transmissão)
+   Mostre o selo de qualidade da transmissão (ex.: 1920×1080). Se aparecer menos que 1920×1080,
+   NÃO fale "Full HD": troque a fala 4 do roteiro e o rótulo no video.json.
+
+narracao.m4a (sua voz; gravador do celular, lugar quieto, ~20 cm do microfone)
+   Leia o roteiro.txt, UMA FALA POR VEZ, com ~1 segundo de silêncio entre elas. Tom animado,
+   sem "fala galera". Pode errar e repetir? Grave de novo a fala inteira (não corte no meio).
+
+AJUSTAR (video.json)
+--------------------
+Cada "corte" diz de qual gravação, de que segundo ("de") até que segundo ("ate") e a velocidade ("vel":
+1 = normal com som real, 2 ou 3 = acelerado e sem som). Abra cada gravação, anote os segundos dos
+momentos bons e troque os números. "som" é o volume do som real (0 a 1). "aviso" é o texto pequeno.
+O lado a lado usa "lado" (a outra gravação, nos mesmos segundos) e "rotulos".
+Meta: gancho ~3–4 s · Android ~9 s · iPhone ~10 s · PC ~10 s · fim ~8 s. O programa avisa se uma fala
+não couber no trecho.
+
+GERAR
+-----
+1. Modelo de reconhecimento de fala (só 1 vez, ~500 MB): veja o começo de promo/align-voice.py.
+2. Da raiz do repositório:
+     ASR_MODEL=<pasta do modelo> node promo/celular/render.mjs --previa 2,8,15,25,33   (fotos para conferir)
+     ASR_MODEL=<pasta do modelo> node promo/celular/render.mjs                          (vídeo final)
+   Saída: promo/out/celular/resenha-tem-pra-celular.mp4 (+ capa .jpg). Volume no padrão das redes (-14 LUFS).
+   Trocou a narração? Apague promo/out/celular/alinhamento.json para alinhar de novo.
+
+POSTAR
+------
+Legenda sugerida:
+  Tem pra celular? Tem 📱 Android, iPhone e PC (sem instalar nada no PC). De graça, sem convite.
+  Comenta CELULAR que eu te mando o link 👇
+- "Comenta CELULAR" só funciona se alguém responder as mensagens (na mão ou com ferramenta de resposta automática).
+- O mesmo arquivo serve para Reels, TikTok e Shorts.
+
+HONESTIDADE (não prometa o que o app não faz)
+---------------------------------------------
+- Android: é um app baixado do site (ainda não está na Play Store): o aviso aparece no vídeo.
+- iPhone: funciona pelo Safari, sem App Store. Ao sair do app no iPhone o microfone pausa (limite do iOS):
+  não diga que a call continua com o iPhone bloqueado.
+- Full HD: só se o selo mostrar 1920×1080 na gravação de quem assiste.
+- Nada de "servidor no Brasil" nem texto de "feito por IA" no vídeo.

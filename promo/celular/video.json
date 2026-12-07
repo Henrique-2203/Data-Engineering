@@ -1,0 +1,32 @@
+{
+  "saida": "resenha-tem-pra-celular",
+  "narracao": "gravacoes/narracao.m4a",
+  "verde": ["celular", "sim", "hoje", "android", "iphone", "app store", "pc", "full hd", "de graça", "sem convite", "lista de espera", "link na bio"],
+  "segmentos": [
+    { "id": "gancho", "tipo": "texto", "texto": "TEM PRA\\N{\\c&H97DC3D&}CELULAR?", "dur": 3.4, "fala": 1, "fundo": { "arq": "gravacoes/android.mp4", "t": 1 } },
+    {
+      "id": "android", "titulo": "ANDROID", "fala": 2,
+      "cortes": [
+        { "arq": "gravacoes/android.mp4", "de": 0, "ate": 4, "vel": 2 },
+        { "arq": "gravacoes/android.mp4", "de": 4, "ate": 10, "vel": 3, "aviso": "Ainda não está na Play Store: o celular pede para permitir. É normal." },
+        { "arq": "gravacoes/android.mp4", "de": 10, "ate": 13.5, "vel": 1, "som": 0.8 }
+      ]
+    },
+    {
+      "id": "iphone", "titulo": "IPHONE", "fala": 3,
+      "cortes": [
+        { "arq": "gravacoes/iphone.mp4", "de": 0, "ate": 6, "vel": 2 },
+        { "arq": "gravacoes/iphone.mp4", "de": 6, "ate": 10, "vel": 1.5 },
+        { "arq": "gravacoes/iphone.mp4", "de": 10, "ate": 14, "vel": 1, "som": 0.8 }
+      ]
+    },
+    {
+      "id": "pc", "titulo": "PC SEM INSTALAR", "fala": 4,
+      "cortes": [
+        { "arq": "gravacoes/pc.mp4", "de": 0, "ate": 4, "vel": 1.5 },
+        { "arq": "gravacoes/pc.mp4", "de": 4, "ate": 8, "vel": 1, "som": 0.8, "lado": { "arq": "gravacoes/pc-recebendo.mp4", "de": 4, "ate": 8 }, "rotulos": ["TRANSMITINDO", "QUEM ASSISTE: 1920×1080"] }
+      ]
+    },
+    { "id": "fim", "titulo": "RESENHABR.COM.BR", "fala": [5, 6], "cortes": [ { "arq": "gravacoes/android.mp4", "de": 12, "ate": 20, "vel": 1, "som": 0.35 } ] }
+  ]
+}

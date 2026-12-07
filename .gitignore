@@ -7,3 +7,6 @@ data/
 e2e/screenshots/
 promo/out/
 promo/qrcam/assets/*.y4m
+
+# gravações de tela/voz do vídeo "tem pra celular" (podem ter dados pessoais)
+promo/celular/gravacoes/
