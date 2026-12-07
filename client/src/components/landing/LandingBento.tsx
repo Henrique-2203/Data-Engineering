@@ -2,7 +2,6 @@ import { useRef, type ReactNode } from 'react';
 import { AudioLines, Gamepad2, Maximize2, MonitorUp, Palette, Smartphone, Users, X } from 'lucide-react';
 import { useAndroidRelease } from '../AndroidDownload';
 import { PREVIEW_CAPTURES, SLOTS } from './assets';
-import { HeroDemo } from './HeroDemo';
 import { PhoneDemo } from './LandingHero';
 import { MediaSlot } from './Media';
 import { useInViewOnce } from './motion';
@@ -65,7 +64,7 @@ export function LandingBento() {
         <div className="lp2-container">
           <header className="lp2-section-head">
             <h2 id="lp2-screens-title" className="lp2-h2">{PREVIEW_CAPTURES ? 'Chamadas com áudio de alta fidelidade.' : 'No PC ou no bolso.'}</h2>
-            <p className="lp2-sub">{PREVIEW_CAPTURES ? 'Áudio Opus de até 510 kbps por canal, com supressão de ruído no microfone e controle de volume por participante. No desktop e no celular.' : 'Veja como o chat e as chamadas se encaixam em cada tela.'}</p>
+            <p className="lp2-sub">{PREVIEW_CAPTURES ? 'Áudio Opus de até 510 kbps por canal, com supressão de ruído no microfone e controle de volume por participante. No desktop e no celular.' : 'A mesma call no computador e no celular: todo mundo na tela e os controles sempre à mão.'}</p>
           </header>
           {PREVIEW_CAPTURES ? (
             <div className="lp2-call-comparison">
@@ -81,21 +80,17 @@ export function LandingBento() {
               </figure>
             </div>
           ) : (
-            <div className="lp2-screen-grid">
-              <div className="lp2-screen-desktop">
+            <div className="lp2-call-comparison">
+              <figure>
                 <div className="lp2-window">
-                  {SLOTS.community.ready ? <MediaSlot slot={SLOTS.community} /> : <HeroDemo animate={false} />}
+                  <img className="lp2-capture" src="/landing/call-desktop.webp" width={1919} height={1033} alt="Chamada do Resenha no computador, com três participantes lado a lado e os controles de microfone, fone, câmera e tela na parte de baixo" loading="lazy" decoding="async" />
                 </div>
-                <p className="lp2-screen-caption">Desktop · Chat e voz lado a lado</p>
-              </div>
-              <div className="lp2-screen-mobile lp2-screen-mobile-call">
-                <PhoneDemo call />
-                <p className="lp2-screen-caption">Celular · Chamada</p>
-              </div>
-              <div className="lp2-screen-mobile">
-                <PhoneDemo />
-                <p className="lp2-screen-caption">Celular · Chat</p>
-              </div>
+                <figcaption className="lp2-screen-caption"><strong>Computador</strong> · Todo mundo lado a lado</figcaption>
+              </figure>
+              <figure className="lp2-call-phone">
+                <img className="lp2-capture" src="/landing/call-mobile.webp" width={738} height={1600} alt="A mesma chamada no celular, com os participantes empilhados e os controles na parte de baixo da tela" loading="lazy" decoding="async" />
+                <figcaption className="lp2-screen-caption"><strong>Celular</strong> · Controles na ponta do dedo</figcaption>
+              </figure>
             </div>
           )}
         </div>
