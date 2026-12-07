@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { tempDir } from '../../e2e/_tmp.mjs';
+import { useCallTool } from '../../e2e/_ui.mjs';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const PORT = 3291;
@@ -165,7 +166,7 @@ try {
   await cp.getByRole('button', { name: 'Aceito' }).last().click();
   await cp.getByRole('button', { name: /Call 2/ }).first().click();
   await cp.getByText('Voz conectada').waitFor({ timeout: 15000 });
-  await cp.getByRole('button', { name: 'Transmitir tela' }).click();
+  await useCallTool(cp, 'Transmitir tela');
   await cp.getByRole('button', { name: 'Escolher tela e transmitir' }).click();
   await cp.getByText('Sua tela').waitFor({ timeout: 10000 }).catch(() => console.log('  (caio: transmissão não começou)'));
   await sleep(1500);
