@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Tem pra celular — animação</title>
+<!-- Animação do meio do vídeo "Tem pra celular?" (1080×1920). Os aparelhos são desenhados aqui; o que aparece
+     DENTRO das telas são capturas reais do app (promo/celular/capturar.mjs). window.seek(t) desenha o instante t
+     sem depender do relógio; window.SFX lista os efeitos sonoros (toques, download, entrar na call). -->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #07090d; font-family: Inter, sans-serif; color: #fff; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  #bg { position: absolute; inset: -200px; background: radial-gradient(900px 700px at 30% 25%, rgba(61, 220, 151, .22), transparent 60%), radial-gradient(800px 800px at 80% 80%, rgba(120, 90, 255, .18), transparent 60%), #07090d; }
+  #world { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 0 0; }
+  .dev { position: absolute; will-change: transform; }
+  .phone { width: 700px; border-radius: 86px; background: #15181d; padding: 18px; box-shadow: 0 0 0 3px #2a2f37, 0 60px 120px rgba(0, 0, 0, .6); }
+  .screen { position: relative; width: 664px; border-radius: 68px; overflow: hidden; background: #0b0d11; }
+  .status { position: absolute; left: 0; right: 0; top: 0; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 44px; font-size: 22px; font-weight: 600; z-index: 5; background: #0b0d11; }
+  .status .r { display: flex; gap: 10px; align-items: center; }
+  .bat { width: 36px; height: 18px; border: 2px solid #fff; border-radius: 5px; padding: 2px; }
+  .bat i { display: block; width: 70%; height: 100%; background: #fff; border-radius: 2px; }
+  .punch { position: absolute; left: 50%; top: 12px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: #000; z-index: 6; }
+  .island { position: absolute; left: 50%; top: 8px; width: 170px; height: 34px; margin-left: -85px; border-radius: 20px; background: #000; z-index: 6; }
+  .content { position: absolute; left: 0; width: 664px; overflow: hidden; }
+  .content img { position: absolute; left: 0; top: 0; width: 100%; opacity: 0; }
+  .urlbar { position: absolute; left: 0; right: 0; height: 70px; background: #1b1f26; display: flex; align-items: center; padding: 0 22px; z-index: 4; }
+  .pill { flex: 1; height: 48px; border-radius: 24px; background: #2a2f38; display: flex; align-items: center; gap: 12px; padding: 0 20px; font-size: 24px; color: #e6e9ee; }
+  .lock { width: 16px; height: 18px; border: 3px solid #9aa3ad; border-radius: 4px; position: relative; top: 3px; }
+  .lock::before { content: ''; position: absolute; left: 1px; top: -11px; width: 8px; height: 10px; border: 3px solid #9aa3ad; border-bottom: 0; border-radius: 6px 6px 0 0; }
+  .caret { display: inline-block; width: 2px; height: 26px; background: #3ddc97; margin-left: 2px; vertical-align: middle; }
+  .safari { position: absolute; left: 0; right: 0; bottom: 0; height: 80px; background: #1b1f26; display: flex; align-items: center; justify-content: space-around; z-index: 4; color: #4ea1ff; font-size: 30px; }
+  .safari .addr { position: absolute; left: 30px; right: 30px; top: -62px; height: 52px; border-radius: 16px; background: #2a2f38; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 24px; color: #e6e9ee; }
+  .share { width: 30px; height: 34px; border: 3px solid #4ea1ff; border-top: 0; border-radius: 0 0 6px 6px; position: relative; }
+  .share::before { content: ''; position: absolute; left: 10px; top: -16px; width: 3px; height: 26px; background: #4ea1ff; }
+  .share::after { content: ''; position: absolute; left: 4px; top: -16px; width: 12px; height: 12px; border-left: 3px solid #4ea1ff; border-top: 3px solid #4ea1ff; transform: rotate(45deg); }
+  .homeind { position: absolute; left: 50%; bottom: 12px; width: 220px; height: 8px; margin-left: -110px; border-radius: 4px; background: rgba(255, 255, 255, .7); z-index: 8; }
+  .layer { position: absolute; z-index: 7; opacity: 0; }
+  .ripple { position: absolute; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; background: rgba(255, 255, 255, .55); border: 4px solid #fff; z-index: 20; opacity: 0; pointer-events: none; }
+  .card { background: #20252d; border-radius: 28px; box-shadow: 0 20px 60px rgba(0, 0, 0, .55); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; height: 64px; padding: 0 30px; border-radius: 32px; font-size: 26px; font-weight: 700; }
+  .btn.g { background: #3ddc97; color: #0b0d11; }
+  .btn.o { color: #3ddc97; }
+  .bar { height: 10px; border-radius: 5px; background: #39404b; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: #3ddc97; }
+  .appicon { width: 120px; height: 120px; border-radius: 30px; background: #3ddc97 url(../../client/public/icon.svg) center/72% no-repeat; }
+  .toggle { width: 84px; height: 46px; border-radius: 23px; background: #4a515c; position: relative; }
+  .toggle i { position: absolute; left: 5px; top: 5px; width: 36px; height: 36px; border-radius: 50%; background: #fff; }
+  .chip { position: absolute; z-index: 30; padding: 18px 30px; border-radius: 40px; font-size: 40px; font-weight: 800; background: #3ddc97; color: #0b0d11; box-shadow: 0 20px 50px rgba(0, 0, 0, .5); opacity: 0; white-space: nowrap; }
+  .chip.red { background: #ff4d5e; color: #fff; }
+  .chip.dark { background: rgba(14, 17, 22, .92); color: #fff; border: 3px solid #3ddc97; }
+  .monitor { width: 1020px; padding: 20px; border-radius: 28px; background: #15181d; box-shadow: 0 0 0 3px #2a2f37, 0 60px 120px rgba(0, 0, 0, .6); }
+  .mscreen { position: relative; width: 980px; height: 642px; overflow: hidden; background: #0b0d11; border-radius: 8px; }
+  .stand { position: absolute; left: 50%; width: 220px; margin-left: -110px; height: 120px; top: 682px; background: linear-gradient(#20242b, #15181d); clip-path: polygon(30% 0, 70% 0, 82% 100%, 18% 100%); }
+  .foot { position: absolute; left: 50%; width: 360px; margin-left: -180px; height: 18px; top: 798px; border-radius: 9px; background: #20242b; }
+  .wbar { position: absolute; left: 0; right: 0; top: 0; height: 30px; background: #1b1f26; display: flex; align-items: center; padding: 0 12px; gap: 10px; font-size: 15px; color: #cfd5dc; z-index: 4; }
+  .wbar .pill { height: 22px; font-size: 14px; border-radius: 11px; padding: 0 12px; gap: 8px; flex: 0 0 360px; margin: 0 auto; }
+  .wbar .dots { display: flex; gap: 14px; font-size: 16px; color: #9aa3ad; }
+  .cursor { position: absolute; z-index: 25; width: 30px; height: 44px; margin: -2px 0 0 -2px; }
+  .win { position: absolute; z-index: 9; background: #20252d; border-radius: 10px; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); font-size: 16px; opacity: 0; }
+  .win h4 { font-size: 15px; font-weight: 600; padding: 10px 14px; background: #1b1f26; border-radius: 10px 10px 0 0; color: #cfd5dc; }
+  .sbtn { display: inline-block; padding: 8px 16px; border-radius: 6px; background: #3ddc97; color: #0b0d11; font-weight: 700; font-size: 15px; }
+  .grid { position: absolute; left: 0; right: 0; top: 120px; display: grid; grid-template-columns: repeat(4, 120px); gap: 60px 36px; justify-content: center; }
+  .grid div { width: 120px; height: 120px; border-radius: 30px; }
+  .lbl { text-align: center; font-size: 20px; margin-top: 10px; width: 120px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"></div>
+  <div id="world"></div>
+</div>
+<script>
+const W = 1080, H = 1920;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const out = (k) => 1 - Math.pow(1 - k, 3);
+const win = (t, a, b) => clamp((t - a) / (b - a));
+const $ = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
+const world = document.getElementById('world');
+const parts = [];
+const on = (fn) => parts.push(fn);
+const SFX = [];
+window.SFX = SFX;
+
+// ---------------- tempos (s) ----------------
+const A0 = 0, I0 = 7.6, P0 = 20.0, END = 30.4;
+window.DURATION = END;
+
+// ---------------- aparelhos ----------------
+function statusBar(time = '21:41') {
+  return `<div class="status"><span>${time}</span><span class="r"><span style="font-size:18px">●●●</span><span class="bat"><i></i></span></span></div>`;
+}
+function makePhone(id, kind) {
+  const ios = kind === 'ios';
+  const contentH = ios ? 1130 : 1475;
+  const screenH = ios ? 44 + contentH + 80 : 44 + contentH;
+  const el = $(`<div class="dev phone" id="${id}"><div class="screen" style="height:${screenH}px">${statusBar()}${ios ? '<div class="island"></div>' : '<div class="punch"></div>'}<div class="content" style="top:44px;height:${contentH}px"></div></div></div>`);
+  world.appendChild(el);
+  const screen = el.querySelector('.screen');
+  const content = el.querySelector('.content');
+  return { el, screen, content, contentH, ios, imgs: {} };
+}
+const AND = makePhone('and', 'android');
+const IOS = makePhone('ios', 'ios');
+const PC = (() => {
+  const el = $(`<div class="dev monitor" id="pc"><div class="mscreen"><div class="content" style="top:30px;width:980px;height:612px"></div></div><div class="stand"></div><div class="foot"></div></div>`);
+  world.appendChild(el);
+  return { el, screen: el.querySelector('.mscreen'), content: el.querySelector('.content'), imgs: {} };
+})();
+
+// capturas reais: uma <img> por tela, só a da vez aparece
+function shots(dev, list) {
+  for (const n of list) {
+    const img = document.createElement('img');
+    img.src = `../out/celular/telas/${n}.png`;
+    dev.content.appendChild(img);
+    dev.imgs[n] = img;
+  }
+}
+function schedule(dev, plan, from, to) {
+  // plan: [[t, nome], ...] em tempo global; a tela fica até a próxima
+  on((t) => {
+    if (t < from || t > to) return;
+    let cur = null;
+    for (const [s, n] of plan) if (t >= s) cur = n;
+    for (const [n, img] of Object.entries(dev.imgs)) img.style.opacity = n === cur ? 1 : 0;
+  });
+}
+function ripples(dev, taps) {
+  const r = document.createElement('div');
+  r.className = 'ripple';
+  dev.screen.appendChild(r);
+  on((t) => {
+    let shown = false;
+    for (const [s, x, y] of taps) {
+      const k = (t - s) / 0.38;
+      if (k >= 0 && k <= 1) {
+        r.style.left = `${x}px`;
+        r.style.top = `${y}px`;
+        r.style.opacity = String(0.9 * (1 - k));
+        r.style.transform = `scale(${0.35 + 0.9 * out(k)})`;
+        shown = true;
+      }
+    }
+    if (!shown) r.style.opacity = 0;
+  });
+  for (const [s] of taps) SFX.push({ t: s, type: 'tap' });
+}
+function layer(dev, html, fn) {
+  const el = $(html);
+  el.classList.add('layer');
+  dev.screen.appendChild(el);
+  on((t) => fn(t, el));
+  return el;
+}
+function chip(html, cls, fn) {
+  const el = $(`<div class="chip ${cls || ''}">${html}</div>`);
+  document.getElementById('stage').appendChild(el);
+  on((t) => fn(t, el));
+}
+const fadeWin = (t, a, b, d = 0.15) => Math.min(win(t, a, a + d), 1 - win(t, b - d, b));
+
+let TAPS = {};
+async function load() {
+  TAPS = await (await fetch('../out/celular/telas/toques.json')).json();
+}
+const tapAnd = (name, top) => [TAPS[name].tap.x * 664, top + TAPS[name].tap.y * 1475];
+const tapIos = (name, top) => [TAPS[name].tap.x * 664, top + TAPS[name].tap.y * 1130];
+const tapPc = (name) => [TAPS[name].tap.x * 980, 30 + TAPS[name].tap.y * 612];
+
+function build() {
+  // =============== ANDROID (Tel) ===============
+  const a = (s) => A0 + s;
+  shots(AND, ['cel-site', 'cel-android', 'cel-cadastro-0', 'cel-cadastro-u1', 'cel-cadastro-u2', 'cel-cadastro-u3', 'cel-cadastro-p4', 'cel-cadastro-p8', 'cel-cadastro-p12', 'cel-cadastro-pronto', 'cel-boasvindas', 'cel-regras', 'cel-canais', 'cel-call', 'cel-call-2']);
+  const browserUntil = a(2.9);
+  // página do site fica abaixo da barra do navegador
+  on((t) => { AND.content.style.top = t < browserUntil ? '114px' : '44px'; });
+  schedule(AND, [[a(0.95), 'cel-site'], [a(1.55), 'cel-android'], [a(3.45), 'cel-cadastro-0'], [a(3.6), 'cel-cadastro-u1'], [a(3.7), 'cel-cadastro-u2'], [a(3.8), 'cel-cadastro-u3'], [a(3.95), 'cel-cadastro-p4'], [a(4.05), 'cel-cadastro-p8'], [a(4.15), 'cel-cadastro-p12'], [a(4.3), 'cel-cadastro-pronto'], [a(4.75), 'cel-boasvindas'], [a(5.35), 'cel-regras'], [a(5.75), 'cel-canais'], [a(6.2), 'cel-call'], [P0 + 6.0, 'cel-call-2']], 0, END);
+  const url = 'resenhabr.com.br';
+  layer(AND, `<div class="urlbar" style="top:44px"><div class="pill"><span class="lock"></span><span class="u"></span><span class="caret"></span></div></div>`, (t, el) => {
+    el.style.opacity = t < browserUntil ? 1 : 0;
+    const n = Math.round(url.length * win(t, a(0.25), a(0.85)));
+    el.querySelector('.u').textContent = url.slice(0, n);
+    el.querySelector('.caret').style.opacity = t < a(0.95) && Math.floor(t * 4) % 2 === 0 ? 1 : 0;
+  });
+  // notificação do download
+  layer(AND, `<div class="card" style="left:24px;right:24px;top:56px;padding:26px 30px;display:flex;gap:22px;align-items:center"><div style="font-size:44px">⬇️</div><div style="flex:1"><div style="font-size:26px;font-weight:700">Resenha.apk</div><div class="st" style="font-size:22px;color:#aab3bd;margin:6px 0 12px">Baixando…</div><div class="bar"><i></i></div></div></div>`, (t, el) => {
+    const v = fadeWin(t, a(1.75), a(2.55));
+    el.style.opacity = v;
+    el.style.transform = `translateY(${-40 * (1 - out(win(t, a(1.75), a(1.95))))}px)`;
+    const p = win(t, a(1.8), a(2.25));
+    el.querySelector('.bar i').style.width = `${p * 100}%`;
+    el.querySelector('.st').textContent = p < 1 ? 'Baixando…' : 'Download concluído · toque para abrir';
+  });
+  SFX.push({ t: a(2.27), type: 'ding' });
+  // aviso do sistema: apps de fora da loja
+  layer(AND, `<div class="card" style="left:0;right:0;bottom:0;padding:40px 44px 70px;border-radius:40px 40px 0 0"><div style="font-size:30px;font-weight:800;margin-bottom:14px">Instalar apps desconhecidos</div><div style="font-size:23px;color:#aab3bd;margin-bottom:30px">O Resenha não está na Play Store, então o celular pede para você permitir. É normal.</div><div style="display:flex;justify-content:space-between;align-items:center;font-size:26px">Permitir desta fonte <span class="toggle"><i></i></span></div></div>`, (t, el) => {
+    const v = fadeWin(t, a(2.55), a(3.05), 0.1);
+    el.style.opacity = v;
+    el.style.transform = `translateY(${300 * (1 - out(win(t, a(2.55), a(2.75))))}px)`;
+    const k = win(t, a(2.78), a(2.9));
+    el.querySelector('.toggle').style.background = k > 0.5 ? '#3ddc97' : '#4a515c';
+    el.querySelector('.toggle i').style.transform = `translateX(${38 * k}px)`;
+  });
+  // instalar → instalando → abrir
+  layer(AND, `<div class="card" style="left:60px;right:60px;top:520px;padding:44px;text-align:center"><div class="appicon" style="margin:0 auto 22px"></div><div style="font-size:32px;font-weight:800">Resenha</div><div class="q" style="font-size:24px;color:#aab3bd;margin:14px 0 30px">Quer instalar este app?</div><div class="bar" style="margin:0 20px 30px"><i></i></div><div class="bt" style="display:flex;justify-content:flex-end;gap:12px"></div></div>`, (t, el) => {
+    el.style.opacity = fadeWin(t, a(3.0), a(3.5), 0.1);
+    const phase = t < a(3.12) ? 0 : t < a(3.32) ? 1 : 2;
+    el.querySelector('.q').textContent = ['Quer instalar este app?', 'Instalando…', 'App instalado.'][phase];
+    el.querySelector('.bar').style.display = phase === 1 ? 'block' : 'none';
+    el.querySelector('.bar i').style.width = `${win(t, a(3.12), a(3.3)) * 100}%`;
+    el.querySelector('.bt').innerHTML = phase === 2 ? '<span class="btn o">Concluído</span><span class="btn g">Abrir</span>' : '<span class="btn o">Cancelar</span><span class="btn g">Instalar</span>';
+  });
+  // abertura do app
+  layer(AND, `<div style="left:0;right:0;top:0;bottom:0;background:#0b0d11;display:flex;align-items:center;justify-content:center"><div class="appicon" style="width:200px;height:200px;border-radius:50px"></div></div>`, (t, el) => {
+    el.style.opacity = fadeWin(t, a(3.42), a(3.62), 0.08);
+    el.firstChild.style.transform = `scale(${0.7 + 0.4 * out(win(t, a(3.42), a(3.6)))})`;
+  });
+  const UA = 114; // topo da página no navegador (status + barra)
+  const tapsA = [
+    [a(1.35), ...tapAnd('cel-site', UA)],
+    [a(2.35), 332, 160],
+    [a(2.84), 590, 1300],
+    [a(3.08), 520, 1010],
+    [a(3.36), 520, 1010],
+    [a(4.42), ...tapAnd('cel-cadastro-pronto', 44)],
+    [a(5.15), ...tapAnd('cel-boasvindas', 44)],
+    [a(5.62), ...tapAnd('cel-regras', 44)],
+    [a(6.02), ...tapAnd('cel-canais', 44)],
+  ];
+  ripples(AND, tapsA);
+  SFX.push({ t: a(6.3), type: 'join' });
+  chip('🎧 Tel entrou na call', '', (t, el) => {
+    el.style.left = '250px';
+    el.style.top = '980px';
+    const v = fadeWin(t, a(6.35), a(7.45), 0.15);
+    el.style.opacity = v;
+    el.style.transform = `scale(${0.8 + 0.2 * out(win(t, a(6.35), a(6.6)))})`;
+  });
+
+  // =============== iPHONE (Ana) ===============
+  const i = (s) => I0 + s;
+  shots(IOS, ['ip-site', 'ip-call-tela', 'ip-assistindo', 'ip-aviso']);
+  schedule(IOS, [[i(0), 'ip-site'], [i(3.95), 'ip-call-tela'], [i(7.75), 'ip-aviso'], [i(8.75), 'ip-call-tela'], [i(9.25), 'ip-assistindo']], I0 - 0.5, P0 + 0.6);
+  const safariUntil = i(3.75);
+  layer(IOS, `<div class="safari"><div class="addr"><span class="lock"></span>resenhabr.com.br</div><span>‹</span><span>›</span><span class="share"></span><span>▢</span><span>⧉</span></div>`, (t, el) => { el.style.opacity = t < safariUntil ? 1 : 0; });
+  layer(IOS, `<div style="left:0;right:0;bottom:0;height:80px;background:#0b0d11"></div>`, (t, el) => { el.style.opacity = t >= safariUntil ? 1 : 0; });
+  IOS.screen.appendChild($('<div class="homeind"></div>'));
+  // menu Compartilhar
+  layer(IOS, `<div class="card" style="left:0;right:0;bottom:0;padding:30px 0 60px;border-radius:36px 36px 0 0;background:#24282f"><div style="display:flex;gap:20px;align-items:center;padding:0 36px 26px;border-bottom:1px solid #353b45"><div class="appicon" style="width:80px;height:80px;border-radius:18px"></div><div><div style="font-size:26px;font-weight:700">Resenha</div><div style="font-size:20px;color:#aab3bd">resenhabr.com.br</div></div></div><div style="font-size:26px;padding:24px 36px;color:#cfd5dc">Copiar</div><div class="add" style="font-size:26px;padding:24px 36px;display:flex;justify-content:space-between;font-weight:700">Adicionar à Tela de Início <span style="border:3px solid #fff;border-radius:8px;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;font-size:26px">+</span></div><div style="font-size:26px;padding:24px 36px;color:#cfd5dc">Favoritos</div></div>`, (t, el) => {
+    el.style.opacity = fadeWin(t, i(1.85), i(2.75), 0.1);
+    el.style.transform = `translateY(${400 * (1 - out(win(t, i(1.85), i(2.1))))}px)`;
+    el.querySelector('.add').style.background = t > i(2.45) ? '#353b45' : 'transparent';
+  });
+  // tela de início com o ícone do Resenha
+  const pal = ['#5b6cff', '#ff8a3d', '#2fc4ff', '#ff4d8a', '#8b5cf6', '#ffd23d', '#37d27a', '#ff5e5e', '#4ad1c4', '#a3a8b3', '#6ee7b7'];
+  layer(IOS, `<div style="left:0;right:0;top:44px;bottom:0;background:linear-gradient(160deg,#283a6b,#5b2f6b 55%,#a2475f)"><div class="grid">${pal.map((c) => `<div><div style="background:${c};opacity:.85"></div></div>`).join('')}<div class="rs"><div class="appicon"></div><div class="lbl">Resenha</div></div></div></div>`, (t, el) => {
+    const v = Math.max(fadeWin(t, i(2.8), i(4.0), 0.12), fadeWin(t, i(5.0), i(6.05), 0.12));
+    el.style.opacity = v;
+    const k = out(win(t, i(2.95), i(3.3)));
+    el.querySelector('.rs').style.transform = `scale(${t < i(4.2) ? k : 1})`;
+  });
+  // sair do app: o app encolhe para a tela de início
+  layer(IOS, `<div style="left:0;right:0;top:44px;height:1130px;background:#0b0d11 url(../out/celular/telas/ip-call-tela.png) top/100% no-repeat;border-radius:40px"></div>`, (t, el) => {
+    const k = win(t, i(4.95), i(5.4));
+    el.style.opacity = t >= i(4.95) && t < i(5.4) ? 1 : 0;
+    el.style.transform = `translateY(${-300 * ease(k)}px) scale(${1 - 0.8 * ease(k)})`;
+  });
+  // tela bloqueada
+  layer(IOS, `<div style="left:0;right:0;top:0;bottom:0;background:#050608;display:flex;flex-direction:column;align-items:center;padding-top:200px;gap:20px"><div style="font-size:40px">🔒</div><div style="font-size:120px;font-weight:300">21:42</div><div style="font-size:26px;color:#aab3bd">quarta-feira</div></div>`, (t, el) => { el.style.opacity = fadeWin(t, i(6.05), i(7.75), 0.1); });
+  // microfone pausa
+  layer(IOS, `<div style="left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center"><div style="width:260px;height:260px;border-radius:50%;background:#ff4d5e;display:flex;align-items:center;justify-content:center;font-size:130px;box-shadow:0 0 0 30px rgba(255,77,94,.25)">🎙️</div></div>`, (t, el) => {
+    el.style.opacity = fadeWin(t, i(6.75), i(7.7), 0.12);
+    el.firstChild.style.transform = `scale(${0.6 + 0.4 * out(win(t, i(6.75), i(7.0)))})`;
+  });
+  chip('MICROFONE PAUSA', 'red', (t, el) => {
+    el.style.left = '310px';
+    el.style.top = '1130px';
+    el.style.opacity = fadeWin(t, i(6.85), i(7.75), 0.12);
+  });
+  const tapsI = [
+    [i(1.6), 332 - 0, 44 + 1130 + 40],
+    [i(2.45), 332, 1008],
+    [i(3.75), 506, 44 + 120 + 2 * 190 + 60],
+    [i(9.05), ...tapIos('ip-call-tela', 44)],
+  ];
+  ripples(IOS, tapsI);
+  chip('✅ ASSISTE A TELA', '', (t, el) => {
+    el.style.left = '50px';
+    el.style.top = '1050px';
+    el.style.opacity = fadeWin(t, i(9.45), P0 + 0.1, 0.15);
+  });
+  chip('✕ NÃO TRANSMITE', 'red', (t, el) => {
+    el.style.left = '570px';
+    el.style.top = '1050px';
+    el.style.opacity = fadeWin(t, i(10.55), P0 + 0.1, 0.15);
+  });
+
+  // =============== PC (Bia) ===============
+  const p = (s) => P0 + s;
+  shots(PC, ['pc-site', 'pc-cadastro-0', 'pc-cadastro-u1', 'pc-cadastro-u2', 'pc-cadastro-u3', 'pc-cadastro-p4', 'pc-cadastro-p8', 'pc-cadastro-p12', 'pc-cadastro-pronto', 'pc-boasvindas', 'pc-regras', 'pc-canais', 'pc-call']);
+  schedule(PC, [[p(0), 'pc-site'], [p(2.75), 'pc-cadastro-0'], [p(2.95), 'pc-cadastro-u1'], [p(3.05), 'pc-cadastro-u2'], [p(3.15), 'pc-cadastro-u3'], [p(3.3), 'pc-cadastro-p4'], [p(3.4), 'pc-cadastro-p8'], [p(3.5), 'pc-cadastro-p12'], [p(3.65), 'pc-cadastro-pronto'], [p(4.1), 'pc-boasvindas'], [p(4.55), 'pc-regras'], [p(4.95), 'pc-canais'], [p(5.45), 'pc-call']], P0 - 0.6, END);
+  const appFrom = p(2.7);
+  layer(PC, `<div class="wbar"><span class="dots"><span>‹</span><span>›</span><span>↻</span></span><div class="pill"><span class="lock" style="transform:scale(.6)"></span>resenhabr.com.br</div><span style="width:60px"></span></div>`, (t, el) => { el.style.opacity = t < appFrom ? 1 : 0; });
+  layer(PC, `<div class="wbar" style="justify-content:space-between"><span style="display:flex;gap:8px;align-items:center"><span class="appicon" style="width:18px;height:18px;border-radius:5px"></span>Resenha</span><span class="dots"><span>—</span><span>▢</span><span>✕</span></span></div>`, (t, el) => { el.style.opacity = t >= appFrom ? 1 : 0; });
+  // download no navegador
+  layer(PC, `<div class="win" style="right:16px;top:40px;width:300px;padding:14px 16px;opacity:1"><div style="display:flex;gap:12px;align-items:center"><span style="font-size:26px">⬇️</span><div style="flex:1"><div style="font-weight:700">Resenha-Setup.exe</div><div class="st" style="font-size:13px;color:#aab3bd;margin:4px 0 8px">Baixando…</div><div class="bar" style="height:6px"><i></i></div></div></div></div>`, (t, el) => {
+    el.style.opacity = fadeWin(t, p(1.25), p(2.05), 0.1);
+    const k = win(t, p(1.3), p(1.75));
+    el.querySelector('.bar i').style.width = `${k * 100}%`;
+    el.querySelector('.st').textContent = k < 1 ? 'Baixando…' : 'Concluído · clique para abrir';
+  });
+  SFX.push({ t: p(1.77), type: 'ding' });
+  // aviso do sistema na 1ª vez
+  layer(PC, `<div class="win" style="left:290px;top:190px;width:400px"><h4>Aviso do sistema</h4><div style="padding:16px">Este app foi baixado da internet. Quer abrir mesmo assim?<div style="text-align:right;margin-top:16px"><span class="sbtn">Executar assim mesmo</span></div></div></div>`, (t, el) => { el.style.opacity = fadeWin(t, p(2.05), p(2.4), 0.06); });
+  // instalador
+  layer(PC, `<div class="win" style="left:300px;top:210px;width:380px"><h4>Instalando o Resenha</h4><div style="padding:18px 16px 22px;display:flex;gap:14px;align-items:center"><span class="appicon" style="width:44px;height:44px;border-radius:12px"></span><div style="flex:1"><div style="margin-bottom:10px">Instalando, aguarde…</div><div class="bar" style="height:8px"><i></i></div></div></div></div>`, (t, el) => {
+    el.style.opacity = fadeWin(t, p(2.4), p(2.75), 0.06);
+    el.querySelector('.bar i').style.width = `${win(t, p(2.42), p(2.7)) * 100}%`;
+  });
+  // cursor
+  const cur = $(`<svg class="cursor" viewBox="0 0 30 44"><path d="M2 2 L2 36 L11 28 L17 42 L23 39 L17 26 L28 26 Z" fill="#fff" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></svg>`);
+  PC.screen.appendChild(cur);
+  const path = [
+    [p(0.2), 760, 470], [p(1.15), ...tapPc('pc-site')], [p(1.95), 840, 60], [p(2.3), 610, 286],
+    [p(2.95), 640, 230], [p(3.8), ...tapPc('pc-cadastro-pronto')], [p(4.4), ...tapPc('pc-boasvindas')], [p(4.8), ...tapPc('pc-regras')], [p(5.25), ...tapPc('pc-canais')], [p(6.2), 700, 420],
+  ];
+  const clicks = [p(1.15), p(1.95), p(2.3), p(3.8), p(4.4), p(4.8), p(5.25)];
+  on((t) => {
+    let x = path[0][1], y = path[0][2];
+    for (let k = 1; k < path.length; k++) {
+      const [s, px, py] = path[k];
+      const [s0, qx, qy] = path[k - 1];
+      if (t >= s0) {
+        const e = ease(win(t, Math.max(s0, s - 0.45), s));
+        x = lerp(qx, px, e);
+        y = lerp(qy, py, e);
+      }
+    }
+    cur.style.left = `${x}px`;
+    cur.style.top = `${y}px`;
+    cur.style.opacity = t > p(0.1) && t < p(6.4) ? 1 : 0;
+  });
+  ripples(PC, clicks.map((s) => [s, ...(() => { const k = path.find((q) => q[0] === s); return [k[1], k[2]]; })()]));
+  PC.screen.querySelectorAll('.ripple').forEach((r) => { r.style.width = r.style.height = '54px'; r.style.margin = '-27px 0 0 -27px'; });
+  SFX.push({ t: p(5.55), type: 'join' });
+  chip('📱 Tel + 💻 Bia na mesma call', 'dark', (t, el) => {
+    el.style.left = '60px';
+    el.style.top = '1130px';
+    el.style.opacity = fadeWin(t, p(6.7), END + 1, 0.2);
+    el.style.transform = `scale(${0.85 + 0.15 * out(win(t, p(6.6), p(6.9)))})`;
+  });
+
+  // =============== movimento dos aparelhos e câmera ===============
+  on((t) => {
+    // Android: entra de baixo, sai para a esquerda; volta pequeno no final
+    const inA = out(win(t, A0, A0 + 0.45));
+    const outA = ease(win(t, I0 - 0.35, I0 + 0.15));
+    const back = ease(win(t, p(6.0), p(6.6)));
+    let ax = 190 - 1100 * outA, ay = 300 + 900 * (1 - inA), s = 1, rot = -4 * (1 - inA) - 8 * outA;
+    if (t > p(5.9)) { ax = lerp(-900, 560, back); ay = lerp(1100, 990, back); s = 0.56; rot = lerp(-10, 4, back); }
+    AND.el.style.transform = `translate(${ax}px,${ay}px) rotate(${rot}deg) scale(${s})`;
+    AND.el.style.transformOrigin = '0 0';
+    AND.el.style.opacity = t < I0 + 0.2 || t > p(5.9) ? 1 : 0;
+    // iPhone
+    const inI = out(win(t, I0 - 0.2, I0 + 0.35));
+    const outI = ease(win(t, P0 - 0.35, P0 + 0.1));
+    IOS.el.style.transform = `translate(${190 + 1100 * (1 - inI) - 1100 * outI}px,330px) rotate(${6 * (1 - inI) - 8 * outI}deg)`;
+    IOS.el.style.opacity = t > I0 - 0.25 && t < P0 + 0.15 ? 1 : 0;
+    // PC: "câmera" que segue o cursor com zoom (a tela inteira do PC fica pequena demais no celular)
+    const inP = out(win(t, P0 - 0.15, P0 + 0.4));
+    PC.el.style.opacity = t > P0 - 0.2 ? 1 : 0;
+    const site = tapPc('pc-site'), form = [490, 250], dlg = tapPc('pc-boasvindas'), side = tapPc('pc-canais');
+    const cam = [
+      [p(0), 1, 490, 321, 820], [p(0.55), 1, 490, 321, 820], [p(1.0), 1.75, site[0], site[1] - 60, 820],
+      [p(1.25), 1.75, site[0], site[1] - 60, 820], [p(1.55), 1.75, 790, 110, 820], [p(1.95), 1.75, 790, 110, 820],
+      [p(2.15), 1.7, 490, 280, 820], [p(2.6), 1.7, 490, 280, 820], [p(2.85), 1.95, form[0], form[1], 820],
+      [p(3.85), 1.95, form[0], form[1], 820], [p(4.1), 1.6, 490, dlg[1] - 140, 820], [p(4.85), 1.6, 490, dlg[1] - 140, 820],
+      [p(5.05), 1.9, side[0] + 120, side[1] - 40, 820], [p(5.35), 1.9, side[0] + 120, side[1] - 40, 820],
+      [p(5.7), 1.15, 560, 330, 820], [p(6.05), 1.15, 560, 330, 820], [p(6.6), 1, 490, 321, 700],
+    ];
+    let c = cam[0];
+    for (let k = 1; k < cam.length; k++) {
+      if (t >= cam[k - 1][0]) {
+        const e = ease(win(t, cam[k - 1][0], cam[k][0]));
+        c = cam[k - 1].map((v, j) => lerp(v, cam[k][j], e));
+      }
+    }
+    const [, s2, fx, fy, cy] = c;
+    PC.el.style.transformOrigin = '0 0';
+    PC.el.style.transform = `translate(${540 - s2 * (20 + fx)}px,${cy - s2 * (20 + fy) + 1000 * (1 - inP)}px) scale(${s2})`;
+  });
+  // saída e entrada com whoosh
+  for (const s of [I0 - 0.2, P0 - 0.2, P0 + 6.1]) SFX.push({ t: s, type: 'whoosh' });
+}
+
+window.seek = (t) => { for (const f of parts) f(t); };
+load().then(async () => {
+  build();
+  await Promise.all([...document.images].map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; }))));
+  await document.fonts.ready;
+  window.seek(0);
+  window.ready = true;
+});
+</script>
+</body>
+</html>

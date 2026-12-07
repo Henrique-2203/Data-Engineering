@@ -9,16 +9,16 @@
     "android",
     "servidor do resenha",
     "iphone",
+    "safari",
     "porem",
     "microfone pausa",
     "assiste",
     "nao transmite",
     "pc",
-    "navegador",
-    "full hd",
-    "56 fps",
-    "ram",
-    "discord",
+    "mesma coisa",
+    "instala",
+    "mesma call",
+    "tel",
     "de graca",
     "sem convite",
     "lista de espera"
@@ -44,120 +44,54 @@
       "id": "android",
       "titulo": "ANDROID",
       "fala": 1,
+      "atraso": 0.6,
       "cortes": [
         {
-          "arq": "gravacoes/android.mp4",
+          "arq": "gravacoes/motion.mp4",
           "de": 0,
-          "ate": 6,
-          "vel": 3
-        },
-        {
-          "arq": "gravacoes/android.mp4",
-          "de": 6,
-          "ate": 15,
-          "vel": 4.5,
-          "aviso": "Ainda não está na Play Store: o celular pede para permitir. É normal."
-        },
-        {
-          "arq": "gravacoes/android-servidor.mp4",
-          "de": 0,
-          "ate": 3,
+          "ate": 7.6,
           "vel": 1,
-          "som": 0.5
+          "som": 0.8
         }
-      ],
-      "atraso": 0.6
+      ]
     },
     {
       "id": "iphone",
       "titulo": "IPHONE",
       "fala": 2,
+      "atraso": 0.6,
       "cortes": [
         {
-          "arq": "gravacoes/iphone.mp4",
-          "de": 0,
-          "ate": 8,
-          "vel": 3
-        },
-        {
-          "arq": "gravacoes/iphone.mp4",
-          "de": 8,
-          "ate": 12,
-          "vel": 2
-        },
-        {
-          "arq": "gravacoes/iphone.mp4",
-          "de": 12,
-          "ate": 16,
+          "arq": "gravacoes/motion.mp4",
+          "de": 7.6,
+          "ate": 20.0,
           "vel": 1,
-          "som": 0.8,
-          "aviso": "No iPhone: saiu do app ou bloqueou a tela, o microfone pausa (limite do iOS)."
-        },
-        {
-          "arq": "gravacoes/iphone.mp4",
-          "de": 18,
-          "ate": 21.5,
-          "vel": 1,
-          "som": 0.8,
-          "aviso": "Pelo iPhone: assiste a tela dos amigos, mas não transmite."
+          "som": 0.8
         }
-      ],
-      "atraso": 0.6
+      ]
     },
     {
       "id": "pc",
-      "titulo": "PC + PROVA",
+      "titulo": "PC",
       "fala": 3,
+      "atraso": 0.6,
       "cortes": [
         {
-          "arq": "gravacoes/pc.mp4",
-          "de": 0,
-          "ate": 4,
-          "vel": 2,
-          "aviso": "No navegador: sem instalar."
-        },
-        {
-          "arq": "gravacoes/pc.mp4",
-          "de": 4,
-          "ate": 8,
+          "arq": "gravacoes/motion.mp4",
+          "de": 20.0,
+          "ate": 30.4,
           "vel": 1,
-          "som": 0.8,
-          "lado": {
-            "arq": "gravacoes/pc-recebendo.mp4",
-            "de": 4,
-            "ate": 8
-          },
-          "rotulos": [
-            "TRANSMITINDO",
-            "QUEM ASSISTE: 1920×1080"
-          ]
-        },
-        {
-          "arq": "gravacoes/ram.mp4",
-          "de": 0,
-          "ate": 3.5,
-          "vel": 1,
-          "som": 0,
-          "aviso": "Teste real: call transmitindo em Full HD / 56 FPS."
-        },
-        {
-          "arq": "gravacoes/ram.mp4",
-          "de": 5,
-          "ate": 8.5,
-          "vel": 1,
-          "som": 0,
-          "aviso": "Gerenciador de Tarefas do Windows, no mesmo PC e na mesma hora."
+          "som": 0.8
         }
-      ],
-      "atraso": 0.6
+      ]
     },
     {
       "id": "fim",
       "cortes": [
         {
           "arq": "gravacoes/rosto-fim.mp4",
-          "de": 0.5,
-          "ate": 6,
+          "de": 0,
+          "ate": 4.6,
           "vel": 1,
           "som": 1.5,
           "diz": "Sem convite, sem lista de espera e de graça. Comenta CELULAR que eu te mando o link.",

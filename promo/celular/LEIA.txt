@@ -6,6 +6,21 @@ coloca lado a lado, queima a legenda (palavras-chave em verde) e mistura as voze
 Quem fala: VOCÊ (rosto e voz) no começo e no fim; o NARRADOR (voz da ElevenLabs) no meio.
 Sem música por cima da prova.
 
+VERSÃO ATUAL: ANIMAÇÃO COM AS TELAS REAIS (não precisa gravar a tela)
+-----------------------------------------------------------------------
+O meio do vídeo é uma animação: os aparelhos são desenhados, mas o que aparece DENTRO das telas é o app de
+verdade, capturado numa cópia local de teste (contas de teste "tel", "ana", "caio" e "bia"; nunca toca o site).
+  Tel cria a conta no Android e entra na Call 1 · Ana instala pelo Safari e assiste a tela do Caio (Call 2),
+  com o aviso real do microfone · Bia baixa o app no PC, cria a conta e entra na Call 1 com o Tel.
+Passos (da raiz do repositório):
+  1. npm run build && node promo/celular/capturar.mjs   (telas reais → promo/out/celular/telas/)
+  2. node promo/celular/motion.mjs [--previa 3,12,25]   (animação → gravacoes/motion.mp4, com efeitos sonoros)
+  3. ASR_MODEL=<pasta do modelo> node promo/celular/render.mjs   (junta rosto + animação + narração + legenda)
+Arquivos seus em gravacoes/: rosto-inicio.mp4, rosto-fim.mp4, narracao.mp3 (as 3 falas do NARRADOR em
+sequência). Mudou a narração? Ajuste os tempos de cada cena no começo de motion.html (A0, I0, P0, END)
+e os "de"/"ate" do motion.mp4 no video.json.
+O roteiro antigo de gravação de tela continua abaixo, caso queira voltar para gravações reais.
+
 ANTES DE GRAVAR (5 minutos)
 ---------------------------
 1. Confira no Painel da equipe → Novas contas que o CADASTRO ESTÁ ABERTO (o vídeo diz "sem convite,

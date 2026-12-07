@@ -1,4 +1,5 @@
-ROTEIRO FINAL — "Tem pra celular?" (~42–45 s)
+ROTEIRO FINAL — "Tem pra celular?" (~40 s)
+O meio é uma ANIMAÇÃO (motion.html) com as telas reais do app: Tel no Android, Ana no iPhone, Bia no PC, e Tel + Bia na mesma call.
 (roteiro completo para ler; o editor usa roteiro-narracao.txt para a voz da ElevenLabs)
 
 [VOCÊ, rosto e voz — rosto-inicio.mp4]
@@ -11,8 +12,9 @@ No Android é pelo site: baixa o app, cria a conta e já cai no servidor do Rese
 [NARRADOR, ElevenLabs — iPhone]
 No iPhone ainda não tem na App Store, é pelo Safari. E tem um porém: se sair do app ou bloquear a tela, o microfone pausa. E pelo iPhone você assiste a tela dos amigos, mas não transmite.
 
-[NARRADOR, ElevenLabs — PC + prova]
-No PC roda direto no navegador. E transmitindo em Full HD a 56 FPS, o Resenha usou uns 300 a 400 mega de RAM a menos que o Discord só aberto... sem call nenhuma.
+[NARRADOR, ElevenLabs — PC] (fala nova: gerar na ElevenLabs)
+[confident] No PC é a mesma coisa: baixa direto do site, instala, cria a conta... [excited] e entra na mesma call que o Tel.
 
 [VOCÊ, rosto e voz — rosto-fim.mp4]
 Sem convite, sem lista de espera e de graça. Comenta CELULAR que eu te mando o link.
+(já gravado: take 2)
