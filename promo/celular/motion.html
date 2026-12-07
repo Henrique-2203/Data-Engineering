@@ -181,7 +181,8 @@ let TAPS = {};
 async function load() {
   TAPS = await (await fetch('../out/celular/telas/toques.json')).json();
 }
-const tapAnd = (name, top) => [TAPS[name].tap.x * 664, top + TAPS[name].tap.y * 1475];
+// a captura ocupa a largura da tela (664 px), então a altura escala na mesma proporção
+const tapAnd = (name, top) => [TAPS[name].tap.x * 664, top + TAPS[name].tap.y * TAPS[name].h * (664 / TAPS[name].w)];
 const tapIos = (name, top) => [TAPS[name].tap.x * 664, top + TAPS[name].tap.y * 1130];
 const tapPc = (name) => [TAPS[name].tap.x * 980, 30 + TAPS[name].tap.y * 612];
 

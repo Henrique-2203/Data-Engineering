@@ -259,7 +259,11 @@ if (narr.length) {
     const ms = Math.round(Math.max(0, p.at - lead) * 1000);
     return `[1:a]atrim=${head.toFixed(3)}:${tail.toFixed(3)},asetpts=PTS-STARTPTS,aresample=48000,afade=t=in:d=0.015,afade=t=out:st=${Math.max(0, tail - head - 0.04).toFixed(3)}:d=0.04,adelay=${ms}|${ms}[v${k}]`;
   });
-  filter += `;${parts.join(';')};${narr.map((_, k) => `[v${k}]`).join('')}amix=inputs=${narr.length}:normalize=0,apad,atrim=0:${TOTAL},asplit[voz][sc];[app][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300[appduck];[appduck][voz]amix=inputs=2:normalize=0[mix]`;
+  // 1º passo: só a narração numa faixa (num passo só, o ffmpeg podia travar misturando tudo junto)
+  const voz = path.join(TMP, 'voz.wav');
+  run(['-i', at(cfg.narracao), '-filter_complex', `${parts.join(';').replaceAll('[1:a]', '[0:a]')};${narr.map((_, k) => `[v${k}]`).join('')}amix=inputs=${narr.length}:normalize=0[voz]`, '-map', '[voz]', '-ar', '48000', '-ac', '2', voz], 'narração');
+  mixIn.push('-i', voz);
+  filter += `;[2:a]apad=whole_dur=${TOTAL},asplit[voz][sc];[app][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300[appduck];[appduck][voz]amix=inputs=2:normalize=0:duration=first[mix]`;
   outA = '[mix]';
 }
 const mixed = path.join(TMP, 'audio.wav');
