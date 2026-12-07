@@ -250,7 +250,15 @@ let outA = '[app]';
 const narr = placed.filter((p) => !p.own);
 if (narr.length) {
   mixIn.push('-i', at(cfg.narracao));
-  const parts = narr.map((p, k) => `[1:a]atrim=${Math.max(0, p.from - 0.08)}:${p.to + 0.15},asetpts=PTS-STARTPTS,aresample=48000,adelay=${Math.round((p.at - 0.08) * 1000)}|${Math.round((p.at - 0.08) * 1000)}[v${k}]`);
+  // cada fala é recortada sem invadir a vizinha (a narração pode vir colada, sem pausa entre as frases)
+  const parts = narr.map((p, k) => {
+    const prev = align[p.n - 2], next = align[p.n];
+    const head = Math.max(0, p.from - 0.08, prev ? prev.end : 0);
+    const tail = Math.min(p.to + 0.15, next ? next.start - 0.01 : Infinity);
+    const lead = p.from - head;
+    const ms = Math.round(Math.max(0, p.at - lead) * 1000);
+    return `[1:a]atrim=${head.toFixed(3)}:${tail.toFixed(3)},asetpts=PTS-STARTPTS,aresample=48000,afade=t=in:d=0.015,afade=t=out:st=${Math.max(0, tail - head - 0.04).toFixed(3)}:d=0.04,adelay=${ms}|${ms}[v${k}]`;
+  });
   filter += `;${parts.join(';')};${narr.map((_, k) => `[v${k}]`).join('')}amix=inputs=${narr.length}:normalize=0,apad,atrim=0:${TOTAL},asplit[voz][sc];[app][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300[appduck];[appduck][voz]amix=inputs=2:normalize=0[mix]`;
   outA = '[mix]';
 }

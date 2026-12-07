@@ -32,7 +32,7 @@
         {
           "arq": "gravacoes/rosto-inicio.mp4",
           "de": 0,
-          "ate": 5.4,
+          "ate": 5.05,
           "vel": 1,
           "som": 1.5,
           "cor": "eq=contrast=1.1:saturation=1.15:gamma=0.95",
@@ -41,14 +41,29 @@
       ]
     },
     {
-      "id": "android",
+      "id": "android-1",
       "titulo": "ANDROID",
       "fala": 1,
-      "atraso": 0.6,
+      "atraso": 0.3,
       "cortes": [
         {
           "arq": "gravacoes/motion.mp4",
           "de": 0,
+          "ate": 3.0,
+          "vel": 1,
+          "som": 0.8
+        }
+      ]
+    },
+    {
+      "id": "android-2",
+      "titulo": "ANDROID",
+      "fala": 2,
+      "atraso": 0.3,
+      "cortes": [
+        {
+          "arq": "gravacoes/motion.mp4",
+          "de": 3.0,
           "ate": 7.6,
           "vel": 1,
           "som": 0.8
@@ -56,30 +71,150 @@
       ]
     },
     {
-      "id": "iphone",
-      "titulo": "IPHONE",
-      "fala": 2,
-      "atraso": 0.6,
+      "id": "android-3",
+      "titulo": "ANDROID",
+      "fala": 3,
+      "atraso": 0.3,
       "cortes": [
         {
           "arq": "gravacoes/motion.mp4",
           "de": 7.6,
-          "ate": 20.0,
+          "ate": 10.6,
           "vel": 1,
           "som": 0.8
         }
       ]
     },
     {
-      "id": "pc",
-      "titulo": "PC",
-      "fala": 3,
-      "atraso": 0.6,
+      "id": "android-4",
+      "titulo": "ANDROID",
+      "fala": 4,
+      "atraso": 0.3,
       "cortes": [
         {
           "arq": "gravacoes/motion.mp4",
-          "de": 20.0,
-          "ate": 30.4,
+          "de": 10.6,
+          "ate": 14.6,
+          "vel": 1,
+          "som": 0.8
+        }
+      ]
+    },
+    {
+      "id": "iphone-1",
+      "titulo": "IPHONE",
+      "fala": 5,
+      "atraso": 0.3,
+      "cortes": [
+        {
+          "arq": "gravacoes/motion.mp4",
+          "de": 14.6,
+          "ate": 19.6,
+          "vel": 1,
+          "som": 0.8
+        }
+      ]
+    },
+    {
+      "id": "iphone-2",
+      "titulo": "IPHONE",
+      "fala": 6,
+      "atraso": 0.3,
+      "cortes": [
+        {
+          "arq": "gravacoes/motion.mp4",
+          "de": 19.6,
+          "ate": 24.6,
+          "vel": 1,
+          "som": 0.8
+        }
+      ]
+    },
+    {
+      "id": "iphone-3",
+      "titulo": "IPHONE",
+      "fala": 7,
+      "atraso": 0.3,
+      "cortes": [
+        {
+          "arq": "gravacoes/motion.mp4",
+          "de": 24.6,
+          "ate": 29.6,
+          "vel": 1,
+          "som": 0.8
+        }
+      ]
+    },
+    {
+      "id": "pc-1",
+      "titulo": "PC",
+      "fala": 8,
+      "atraso": 0.3,
+      "cortes": [
+        {
+          "arq": "gravacoes/motion.mp4",
+          "de": 29.6,
+          "ate": 32.2,
+          "vel": 1,
+          "som": 0.8
+        }
+      ]
+    },
+    {
+      "id": "pc-2",
+      "titulo": "PC",
+      "fala": 9,
+      "atraso": 0.3,
+      "cortes": [
+        {
+          "arq": "gravacoes/motion.mp4",
+          "de": 32.2,
+          "ate": 35.0,
+          "vel": 1,
+          "som": 0.8
+        }
+      ]
+    },
+    {
+      "id": "pc-3",
+      "titulo": "PC",
+      "fala": 10,
+      "atraso": 0.3,
+      "cortes": [
+        {
+          "arq": "gravacoes/motion.mp4",
+          "de": 35.0,
+          "ate": 37.2,
+          "vel": 1,
+          "som": 0.8
+        }
+      ]
+    },
+    {
+      "id": "pc-4",
+      "titulo": "PC",
+      "fala": 11,
+      "atraso": 0.3,
+      "cortes": [
+        {
+          "arq": "gravacoes/motion.mp4",
+          "de": 37.2,
+          "ate": 40.0,
+          "vel": 1,
+          "som": 0.8
+        }
+      ]
+    },
+    {
+      "id": "pc-5",
+      "titulo": "PC",
+      "fala": 12,
+      "atraso": 0.3,
+      "cortes": [
+        {
+          "arq": "gravacoes/motion.mp4",
+          "de": 40.0,
+          "ate": 45.2,
           "vel": 1,
           "som": 0.8
         }
@@ -91,7 +226,7 @@
         {
           "arq": "gravacoes/rosto-fim.mp4",
           "de": 0,
-          "ate": 4.6,
+          "ate": 3.85,
           "vel": 1,
           "som": 1.5,
           "diz": "Sem convite, sem lista de espera e de graça. Comenta CELULAR que eu te mando o link.",

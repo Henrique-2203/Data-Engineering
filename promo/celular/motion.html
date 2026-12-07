@@ -84,7 +84,9 @@ const SFX = [];
 window.SFX = SFX;
 
 // ---------------- tempos (s) ----------------
-const A0 = 0, I0 = 7.6, P0 = 20.0, END = 30.4;
+const A0 = 0, I0 = 14.6, P0 = 29.6, END = 45.2;
+// trechos de cada frase da narração dentro da animação (o video.json usa os mesmos números)
+window.SEG = { android: [0, 3.0, 7.6, 10.6, 14.6], iphone: [14.6, 19.6, 24.6, 29.6], pc: [29.6, 32.2, 35.0, 37.2, 40.0, 45.2] };
 window.DURATION = END;
 
 // ---------------- aparelhos ----------------
@@ -119,12 +121,19 @@ function shots(dev, list) {
   }
 }
 function schedule(dev, plan, from, to) {
-  // plan: [[t, nome], ...] em tempo global; a tela fica até a próxima
+  // plan: [[t, nome, fade?], ...] em tempo global; a tela fica até a próxima e entra com um fade suave
   on((t) => {
     if (t < from || t > to) return;
-    let cur = null;
-    for (const [s, n] of plan) if (t >= s) cur = n;
-    for (const [n, img] of Object.entries(dev.imgs)) img.style.opacity = n === cur ? 1 : 0;
+    let j = -1;
+    for (let k = 0; k < plan.length; k++) if (t >= plan[k][0]) j = k;
+    for (const img of Object.values(dev.imgs)) { img.style.opacity = 0; img.style.zIndex = 0; }
+    if (j < 0) return;
+    const [s, n, f = 0.3] = plan[j];
+    const prev = j > 0 ? dev.imgs[plan[j - 1][1]] : null;
+    const k = win(t, s, s + f);
+    if (prev && k < 1 && prev !== dev.imgs[n]) { prev.style.opacity = 1; prev.style.zIndex = 1; }
+    dev.imgs[n].style.opacity = ease(k);
+    dev.imgs[n].style.zIndex = 2;
   });
 }
 function ripples(dev, taps) {
@@ -134,11 +143,18 @@ function ripples(dev, taps) {
   on((t) => {
     let shown = false;
     for (const [s, x, y] of taps) {
-      const k = (t - s) / 0.38;
-      if (k >= 0 && k <= 1) {
+      const k = (t - s) / 0.5;
+      const pre = (t - s + 0.3) / 0.3;
+      if (pre >= 0 && k < 0) {
         r.style.left = `${x}px`;
         r.style.top = `${y}px`;
-        r.style.opacity = String(0.9 * (1 - k));
+        r.style.opacity = String(0.7 * pre);
+        r.style.transform = `scale(${0.45 - 0.1 * pre})`;
+        shown = true;
+      } else if (k >= 0 && k <= 1) {
+        r.style.left = `${x}px`;
+        r.style.top = `${y}px`;
+        r.style.opacity = String(0.8 * (1 - k));
         r.style.transform = `scale(${0.35 + 0.9 * out(k)})`;
         shown = true;
       }
@@ -170,216 +186,211 @@ const tapIos = (name, top) => [TAPS[name].tap.x * 664, top + TAPS[name].tap.y * 
 const tapPc = (name) => [TAPS[name].tap.x * 980, 30 + TAPS[name].tap.y * 612];
 
 function build() {
+  // Cada frase da narração tem o seu trecho (ver SEG). Dentro dele, os passos andam com calma.
   // =============== ANDROID (Tel) ===============
   const a = (s) => A0 + s;
   shots(AND, ['cel-site', 'cel-android', 'cel-cadastro-0', 'cel-cadastro-u1', 'cel-cadastro-u2', 'cel-cadastro-u3', 'cel-cadastro-p4', 'cel-cadastro-p8', 'cel-cadastro-p12', 'cel-cadastro-pronto', 'cel-boasvindas', 'cel-regras', 'cel-canais', 'cel-call', 'cel-call-2']);
-  const browserUntil = a(2.9);
-  // página do site fica abaixo da barra do navegador
+  const browserUntil = a(5.0);
   on((t) => { AND.content.style.top = t < browserUntil ? '114px' : '44px'; });
-  schedule(AND, [[a(0.95), 'cel-site'], [a(1.55), 'cel-android'], [a(3.45), 'cel-cadastro-0'], [a(3.6), 'cel-cadastro-u1'], [a(3.7), 'cel-cadastro-u2'], [a(3.8), 'cel-cadastro-u3'], [a(3.95), 'cel-cadastro-p4'], [a(4.05), 'cel-cadastro-p8'], [a(4.15), 'cel-cadastro-p12'], [a(4.3), 'cel-cadastro-pronto'], [a(4.75), 'cel-boasvindas'], [a(5.35), 'cel-regras'], [a(5.75), 'cel-canais'], [a(6.2), 'cel-call'], [P0 + 6.0, 'cel-call-2']], 0, END);
+  schedule(AND, [[a(1.75), 'cel-site'], [a(3.05), 'cel-android'], [a(7.85), 'cel-cadastro-0'], [a(8.35), 'cel-cadastro-u1', 0.05], [a(8.55), 'cel-cadastro-u2', 0.05], [a(8.75), 'cel-cadastro-u3', 0.05], [a(9.05), 'cel-cadastro-p4', 0.05], [a(9.25), 'cel-cadastro-p8', 0.05], [a(9.45), 'cel-cadastro-p12', 0.05], [a(9.8), 'cel-cadastro-pronto', 0.1], [a(10.65), 'cel-boasvindas'], [a(11.85), 'cel-regras'], [a(12.75), 'cel-canais'], [a(13.5), 'cel-call'], [P0 + 12.7, 'cel-call-2']], 0, END);
   const url = 'resenhabr.com.br';
   layer(AND, `<div class="urlbar" style="top:44px"><div class="pill"><span class="lock"></span><span class="u"></span><span class="caret"></span></div></div>`, (t, el) => {
     el.style.opacity = t < browserUntil ? 1 : 0;
-    const n = Math.round(url.length * win(t, a(0.25), a(0.85)));
+    const n = Math.round(url.length * win(t, a(0.7), a(1.55)));
     el.querySelector('.u').textContent = url.slice(0, n);
-    el.querySelector('.caret').style.opacity = t < a(0.95) && Math.floor(t * 4) % 2 === 0 ? 1 : 0;
+    el.querySelector('.caret').style.opacity = t < a(1.7) && Math.floor(t * 3) % 2 === 0 ? 1 : 0;
   });
   // notificação do download
   layer(AND, `<div class="card" style="left:24px;right:24px;top:56px;padding:26px 30px;display:flex;gap:22px;align-items:center"><div style="font-size:44px">⬇️</div><div style="flex:1"><div style="font-size:26px;font-weight:700">Resenha.apk</div><div class="st" style="font-size:22px;color:#aab3bd;margin:6px 0 12px">Baixando…</div><div class="bar"><i></i></div></div></div>`, (t, el) => {
-    const v = fadeWin(t, a(1.75), a(2.55));
-    el.style.opacity = v;
-    el.style.transform = `translateY(${-40 * (1 - out(win(t, a(1.75), a(1.95))))}px)`;
-    const p = win(t, a(1.8), a(2.25));
+    el.style.opacity = fadeWin(t, a(3.5), a(5.05), 0.25);
+    el.style.transform = `translateY(${-50 * (1 - out(win(t, a(3.5), a(3.85))))}px)`;
+    const p = win(t, a(3.6), a(4.5));
     el.querySelector('.bar i').style.width = `${p * 100}%`;
     el.querySelector('.st').textContent = p < 1 ? 'Baixando…' : 'Download concluído · toque para abrir';
   });
-  SFX.push({ t: a(2.27), type: 'ding' });
+  SFX.push({ t: a(4.52), type: 'ding' });
   // aviso do sistema: apps de fora da loja
   layer(AND, `<div class="card" style="left:0;right:0;bottom:0;padding:40px 44px 70px;border-radius:40px 40px 0 0"><div style="font-size:30px;font-weight:800;margin-bottom:14px">Instalar apps desconhecidos</div><div style="font-size:23px;color:#aab3bd;margin-bottom:30px">O Resenha não está na Play Store, então o celular pede para você permitir. É normal.</div><div style="display:flex;justify-content:space-between;align-items:center;font-size:26px">Permitir desta fonte <span class="toggle"><i></i></span></div></div>`, (t, el) => {
-    const v = fadeWin(t, a(2.55), a(3.05), 0.1);
-    el.style.opacity = v;
-    el.style.transform = `translateY(${300 * (1 - out(win(t, a(2.55), a(2.75))))}px)`;
-    const k = win(t, a(2.78), a(2.9));
+    el.style.opacity = fadeWin(t, a(5.05), a(6.2), 0.2);
+    el.style.transform = `translateY(${300 * (1 - out(win(t, a(5.05), a(5.4))))}px)`;
+    const k = ease(win(t, a(5.7), a(5.9)));
     el.querySelector('.toggle').style.background = k > 0.5 ? '#3ddc97' : '#4a515c';
     el.querySelector('.toggle i').style.transform = `translateX(${38 * k}px)`;
   });
   // instalar → instalando → abrir
   layer(AND, `<div class="card" style="left:60px;right:60px;top:520px;padding:44px;text-align:center"><div class="appicon" style="margin:0 auto 22px"></div><div style="font-size:32px;font-weight:800">Resenha</div><div class="q" style="font-size:24px;color:#aab3bd;margin:14px 0 30px">Quer instalar este app?</div><div class="bar" style="margin:0 20px 30px"><i></i></div><div class="bt" style="display:flex;justify-content:flex-end;gap:12px"></div></div>`, (t, el) => {
-    el.style.opacity = fadeWin(t, a(3.0), a(3.5), 0.1);
-    const phase = t < a(3.12) ? 0 : t < a(3.32) ? 1 : 2;
+    el.style.opacity = fadeWin(t, a(6.2), a(7.65), 0.2);
+    el.style.transform = `scale(${0.94 + 0.06 * out(win(t, a(6.2), a(6.45)))})`;
+    const phase = t < a(6.75) ? 0 : t < a(7.2) ? 1 : 2;
     el.querySelector('.q').textContent = ['Quer instalar este app?', 'Instalando…', 'App instalado.'][phase];
     el.querySelector('.bar').style.display = phase === 1 ? 'block' : 'none';
-    el.querySelector('.bar i').style.width = `${win(t, a(3.12), a(3.3)) * 100}%`;
+    el.querySelector('.bar i').style.width = `${win(t, a(6.75), a(7.15)) * 100}%`;
     el.querySelector('.bt').innerHTML = phase === 2 ? '<span class="btn o">Concluído</span><span class="btn g">Abrir</span>' : '<span class="btn o">Cancelar</span><span class="btn g">Instalar</span>';
   });
   // abertura do app
   layer(AND, `<div style="left:0;right:0;top:0;bottom:0;background:#0b0d11;display:flex;align-items:center;justify-content:center"><div class="appicon" style="width:200px;height:200px;border-radius:50px"></div></div>`, (t, el) => {
-    el.style.opacity = fadeWin(t, a(3.42), a(3.62), 0.08);
-    el.firstChild.style.transform = `scale(${0.7 + 0.4 * out(win(t, a(3.42), a(3.6)))})`;
+    el.style.opacity = fadeWin(t, a(7.5), a(8.05), 0.2);
+    el.firstChild.style.transform = `scale(${0.7 + 0.4 * out(win(t, a(7.5), a(7.9)))})`;
   });
   const UA = 114; // topo da página no navegador (status + barra)
-  const tapsA = [
-    [a(1.35), ...tapAnd('cel-site', UA)],
-    [a(2.35), 332, 160],
-    [a(2.84), 590, 1300],
-    [a(3.08), 520, 1010],
-    [a(3.36), 520, 1010],
-    [a(4.42), ...tapAnd('cel-cadastro-pronto', 44)],
-    [a(5.15), ...tapAnd('cel-boasvindas', 44)],
-    [a(5.62), ...tapAnd('cel-regras', 44)],
-    [a(6.02), ...tapAnd('cel-canais', 44)],
-  ];
-  ripples(AND, tapsA);
-  SFX.push({ t: a(6.3), type: 'join' });
+  ripples(AND, [
+    [a(2.75), ...tapAnd('cel-site', UA)],
+    [a(4.8), 332, 160],
+    [a(5.75), 590, 1300],
+    [a(6.6), 520, 1010],
+    [a(7.35), 520, 1010],
+    [a(10.25), ...tapAnd('cel-cadastro-pronto', 44)],
+    [a(11.6), ...tapAnd('cel-boasvindas', 44)],
+    [a(12.5), ...tapAnd('cel-regras', 44)],
+    [a(13.25), ...tapAnd('cel-canais', 44)],
+  ]);
+  SFX.push({ t: a(13.6), type: 'join' });
   chip('🎧 Tel entrou na call', '', (t, el) => {
     el.style.left = '250px';
     el.style.top = '980px';
-    const v = fadeWin(t, a(6.35), a(7.45), 0.15);
-    el.style.opacity = v;
-    el.style.transform = `scale(${0.8 + 0.2 * out(win(t, a(6.35), a(6.6)))})`;
+    el.style.opacity = fadeWin(t, a(13.7), a(14.6), 0.2);
+    el.style.transform = `scale(${0.8 + 0.2 * out(win(t, a(13.7), a(14.0)))})`;
   });
 
   // =============== iPHONE (Ana) ===============
   const i = (s) => I0 + s;
   shots(IOS, ['ip-site', 'ip-instalar', 'ip-call-tela', 'ip-assistindo', 'ip-aviso']);
-  schedule(IOS, [[i(0), 'ip-site'], [i(1.0), 'ip-instalar'], [i(3.95), 'ip-call-tela'], [i(7.75), 'ip-aviso'], [i(8.75), 'ip-call-tela'], [i(9.25), 'ip-assistindo']], I0 - 0.5, P0 + 0.6);
-  const safariUntil = i(3.75);
+  schedule(IOS, [[i(0), 'ip-site'], [i(1.65), 'ip-instalar'], [i(5.3), 'ip-call-tela'], [i(10.05), 'ip-aviso'], [i(11.1), 'ip-call-tela'], [i(11.65), 'ip-assistindo']], I0 - 0.7, P0 + 0.8);
+  const safariUntil = i(4.05);
   layer(IOS, `<div class="safari"><div class="addr"><span class="lock"></span>resenhabr.com.br</div><span>‹</span><span>›</span><span class="share"></span><span>▢</span><span>⧉</span></div>`, (t, el) => { el.style.opacity = t < safariUntil ? 1 : 0; });
   layer(IOS, `<div style="left:0;right:0;bottom:0;height:80px;background:#0b0d11"></div>`, (t, el) => { el.style.opacity = t >= safariUntil ? 1 : 0; });
   IOS.screen.appendChild($('<div class="homeind"></div>'));
   // menu Compartilhar
   layer(IOS, `<div class="card" style="left:0;right:0;bottom:0;padding:30px 0 60px;border-radius:36px 36px 0 0;background:#24282f"><div style="display:flex;gap:20px;align-items:center;padding:0 36px 26px;border-bottom:1px solid #353b45"><div class="appicon" style="width:80px;height:80px;border-radius:18px"></div><div><div style="font-size:26px;font-weight:700">Resenha</div><div style="font-size:20px;color:#aab3bd">resenhabr.com.br</div></div></div><div style="font-size:26px;padding:24px 36px;color:#cfd5dc">Copiar</div><div class="add" style="font-size:26px;padding:24px 36px;display:flex;justify-content:space-between;font-weight:700">Adicionar à Tela de Início <span style="border:3px solid #fff;border-radius:8px;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;font-size:26px">+</span></div><div style="font-size:26px;padding:24px 36px;color:#cfd5dc">Favoritos</div></div>`, (t, el) => {
-    el.style.opacity = fadeWin(t, i(1.85), i(2.75), 0.1);
-    el.style.transform = `translateY(${400 * (1 - out(win(t, i(1.85), i(2.1))))}px)`;
-    el.querySelector('.add').style.background = t > i(2.45) ? '#353b45' : 'transparent';
+    el.style.opacity = fadeWin(t, i(2.85), i(4.1), 0.2);
+    el.style.transform = `translateY(${400 * (1 - out(win(t, i(2.85), i(3.25))))}px)`;
+    el.querySelector('.add').style.background = t > i(3.6) ? '#353b45' : 'transparent';
   });
   // tela de início com o ícone do Resenha
   const pal = ['#5b6cff', '#ff8a3d', '#2fc4ff', '#ff4d8a', '#8b5cf6', '#ffd23d', '#37d27a', '#ff5e5e', '#4ad1c4', '#a3a8b3', '#6ee7b7'];
   layer(IOS, `<div style="left:0;right:0;top:44px;bottom:0;background:linear-gradient(160deg,#283a6b,#5b2f6b 55%,#a2475f)"><div class="grid">${pal.map((c) => `<div><div style="background:${c};opacity:.85"></div></div>`).join('')}<div class="rs"><div class="appicon"></div><div class="lbl">Resenha</div></div></div></div>`, (t, el) => {
-    const v = Math.max(fadeWin(t, i(2.8), i(4.0), 0.12), fadeWin(t, i(5.0), i(6.05), 0.12));
-    el.style.opacity = v;
-    const k = out(win(t, i(2.95), i(3.3)));
-    el.querySelector('.rs').style.transform = `scale(${t < i(4.2) ? k : 1})`;
+    el.style.opacity = Math.max(fadeWin(t, i(4.05), i(5.4), 0.2), fadeWin(t, i(6.95), i(7.95), 0.2));
+    const k = out(win(t, i(4.25), i(4.7)));
+    el.querySelector('.rs').style.transform = `scale(${t < i(5.5) ? k : 1})`;
   });
   // sair do app: o app encolhe para a tela de início
   layer(IOS, `<div style="left:0;right:0;top:44px;height:1130px;background:#0b0d11 url(../out/celular/telas/ip-call-tela.png) top/100% no-repeat;border-radius:40px"></div>`, (t, el) => {
-    const k = win(t, i(4.95), i(5.4));
-    el.style.opacity = t >= i(4.95) && t < i(5.4) ? 1 : 0;
+    const k = win(t, i(6.4), i(7.0));
+    el.style.opacity = t >= i(6.4) && t < i(7.0) ? 1 : 0;
     el.style.transform = `translateY(${-300 * ease(k)}px) scale(${1 - 0.8 * ease(k)})`;
   });
   // tela bloqueada
-  layer(IOS, `<div style="left:0;right:0;top:0;bottom:0;background:#050608;display:flex;flex-direction:column;align-items:center;padding-top:200px;gap:20px"><div style="font-size:40px">🔒</div><div style="font-size:120px;font-weight:300">21:42</div><div style="font-size:26px;color:#aab3bd">quarta-feira</div></div>`, (t, el) => { el.style.opacity = fadeWin(t, i(6.05), i(7.75), 0.1); });
+  layer(IOS, `<div style="left:0;right:0;top:0;bottom:0;background:#050608;display:flex;flex-direction:column;align-items:center;padding-top:200px;gap:20px"><div style="font-size:40px">🔒</div><div style="font-size:120px;font-weight:300">21:42</div><div style="font-size:26px;color:#aab3bd">quarta-feira</div></div>`, (t, el) => { el.style.opacity = fadeWin(t, i(7.8), i(10.1), 0.25); });
   // microfone pausa
   layer(IOS, `<div style="left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center"><div style="width:260px;height:260px;border-radius:50%;background:#ff4d5e;display:flex;align-items:center;justify-content:center;font-size:130px;box-shadow:0 0 0 30px rgba(255,77,94,.25)">🎙️</div></div>`, (t, el) => {
-    el.style.opacity = fadeWin(t, i(6.75), i(7.7), 0.12);
-    el.firstChild.style.transform = `scale(${0.6 + 0.4 * out(win(t, i(6.75), i(7.0)))})`;
+    el.style.opacity = fadeWin(t, i(8.6), i(10.0), 0.2);
+    el.firstChild.style.transform = `scale(${0.6 + 0.4 * out(win(t, i(8.6), i(8.95)))})`;
   });
   chip('MICROFONE PAUSA', 'red', (t, el) => {
     el.style.left = '310px';
     el.style.top = '1130px';
-    el.style.opacity = fadeWin(t, i(6.85), i(7.75), 0.12);
+    el.style.opacity = fadeWin(t, i(8.75), i(10.0), 0.2);
   });
-  const tapsI = [
-    [i(0.8), ...tapIos('ip-site', 44)],
-    [i(1.6), 332 - 0, 44 + 1130 + 40],
-    [i(2.45), 332, 1008],
-    [i(3.75), 506, 44 + 120 + 2 * 190 + 60],
-    [i(9.05), ...tapIos('ip-call-tela', 44)],
-  ];
-  ripples(IOS, tapsI);
+  ripples(IOS, [
+    [i(1.35), ...tapIos('ip-site', 44)],
+    [i(2.6), 332, 44 + 1130 + 40],
+    [i(3.65), 332, 1008],
+    [i(5.0), 506, 44 + 120 + 2 * 190 + 60],
+    [i(11.4), ...tapIos('ip-call-tela', 44)],
+  ]);
   chip('✅ ASSISTE A TELA', '', (t, el) => {
     el.style.left = '50px';
     el.style.top = '1050px';
-    el.style.opacity = fadeWin(t, i(9.45), P0 + 0.1, 0.15);
+    el.style.opacity = fadeWin(t, i(11.8), P0 + 0.1, 0.2);
   });
   chip('✕ NÃO TRANSMITE', 'red', (t, el) => {
     el.style.left = '570px';
     el.style.top = '1050px';
-    el.style.opacity = fadeWin(t, i(10.55), P0 + 0.1, 0.15);
+    el.style.opacity = fadeWin(t, i(13.1), P0 + 0.1, 0.2);
   });
 
   // =============== PC (Bia) ===============
   const p = (s) => P0 + s;
   shots(PC, ['pc-site', 'pc-cadastro-0', 'pc-cadastro-u1', 'pc-cadastro-u2', 'pc-cadastro-u3', 'pc-cadastro-p4', 'pc-cadastro-p8', 'pc-cadastro-p12', 'pc-cadastro-pronto', 'pc-boasvindas', 'pc-regras', 'pc-canais', 'pc-call']);
-  schedule(PC, [[p(0), 'pc-site'], [p(2.75), 'pc-cadastro-0'], [p(2.95), 'pc-cadastro-u1'], [p(3.05), 'pc-cadastro-u2'], [p(3.15), 'pc-cadastro-u3'], [p(3.3), 'pc-cadastro-p4'], [p(3.4), 'pc-cadastro-p8'], [p(3.5), 'pc-cadastro-p12'], [p(3.65), 'pc-cadastro-pronto'], [p(4.1), 'pc-boasvindas'], [p(4.55), 'pc-regras'], [p(4.95), 'pc-canais'], [p(5.45), 'pc-call']], P0 - 0.6, END);
-  const appFrom = p(2.7);
+  schedule(PC, [[p(0), 'pc-site'], [p(7.6), 'pc-cadastro-0'], [p(8.1), 'pc-cadastro-u1', 0.05], [p(8.3), 'pc-cadastro-u2', 0.05], [p(8.5), 'pc-cadastro-u3', 0.05], [p(8.8), 'pc-cadastro-p4', 0.05], [p(9.0), 'pc-cadastro-p8', 0.05], [p(9.2), 'pc-cadastro-p12', 0.05], [p(9.5), 'pc-cadastro-pronto', 0.1], [p(10.45), 'pc-boasvindas'], [p(11.25), 'pc-regras'], [p(11.95), 'pc-canais'], [p(12.65), 'pc-call']], P0 - 0.8, END);
+  const appFrom = p(7.55);
   layer(PC, `<div class="wbar"><span class="dots"><span>‹</span><span>›</span><span>↻</span></span><div class="pill"><span class="lock" style="transform:scale(.6)"></span>resenhabr.com.br</div><span style="width:60px"></span></div>`, (t, el) => { el.style.opacity = t < appFrom ? 1 : 0; });
   layer(PC, `<div class="wbar" style="justify-content:space-between"><span style="display:flex;gap:8px;align-items:center"><span class="appicon" style="width:18px;height:18px;border-radius:5px"></span>Resenha</span><span class="dots"><span>—</span><span>▢</span><span>✕</span></span></div>`, (t, el) => { el.style.opacity = t >= appFrom ? 1 : 0; });
   // download no navegador
   layer(PC, `<div class="win" style="right:16px;top:40px;width:300px;padding:14px 16px;opacity:1"><div style="display:flex;gap:12px;align-items:center"><span style="font-size:26px">⬇️</span><div style="flex:1"><div style="font-weight:700">Resenha-Setup.exe</div><div class="st" style="font-size:13px;color:#aab3bd;margin:4px 0 8px">Baixando…</div><div class="bar" style="height:6px"><i></i></div></div></div></div>`, (t, el) => {
-    el.style.opacity = fadeWin(t, p(1.25), p(2.05), 0.1);
-    const k = win(t, p(1.3), p(1.75));
+    el.style.opacity = fadeWin(t, p(3.1), p(5.45), 0.2);
+    const k = win(t, p(3.2), p(4.1));
     el.querySelector('.bar i').style.width = `${k * 100}%`;
     el.querySelector('.st').textContent = k < 1 ? 'Baixando…' : 'Concluído · clique para abrir';
   });
-  SFX.push({ t: p(1.77), type: 'ding' });
+  SFX.push({ t: p(4.12), type: 'ding' });
   // aviso do sistema na 1ª vez
-  layer(PC, `<div class="win" style="left:290px;top:190px;width:400px"><h4>Aviso do sistema</h4><div style="padding:16px">Este app foi baixado da internet. Quer abrir mesmo assim?<div style="text-align:right;margin-top:16px"><span class="sbtn">Executar assim mesmo</span></div></div></div>`, (t, el) => { el.style.opacity = fadeWin(t, p(2.05), p(2.4), 0.06); });
+  layer(PC, `<div class="win" style="left:290px;top:190px;width:400px"><h4>Aviso do sistema</h4><div style="padding:16px">Este app foi baixado da internet. Quer abrir mesmo assim?<div style="text-align:right;margin-top:16px"><span class="sbtn">Executar assim mesmo</span></div></div></div>`, (t, el) => { el.style.opacity = fadeWin(t, p(5.4), p(6.25), 0.15); });
   // instalador
   layer(PC, `<div class="win" style="left:300px;top:210px;width:380px"><h4>Instalando o Resenha</h4><div style="padding:18px 16px 22px;display:flex;gap:14px;align-items:center"><span class="appicon" style="width:44px;height:44px;border-radius:12px"></span><div style="flex:1"><div style="margin-bottom:10px">Instalando, aguarde…</div><div class="bar" style="height:8px"><i></i></div></div></div></div>`, (t, el) => {
-    el.style.opacity = fadeWin(t, p(2.4), p(2.75), 0.06);
-    el.querySelector('.bar i').style.width = `${win(t, p(2.42), p(2.7)) * 100}%`;
+    el.style.opacity = fadeWin(t, p(6.2), p(7.6), 0.15);
+    el.querySelector('.bar i').style.width = `${win(t, p(6.3), p(7.3)) * 100}%`;
   });
   // cursor
   const cur = $(`<svg class="cursor" viewBox="0 0 30 44"><path d="M2 2 L2 36 L11 28 L17 42 L23 39 L17 26 L28 26 Z" fill="#fff" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></svg>`);
   PC.screen.appendChild(cur);
   const path = [
-    [p(0.2), 760, 470], [p(1.15), ...tapPc('pc-site')], [p(1.95), 840, 60], [p(2.3), 610, 286],
-    [p(2.95), 640, 230], [p(3.8), ...tapPc('pc-cadastro-pronto')], [p(4.4), ...tapPc('pc-boasvindas')], [p(4.8), ...tapPc('pc-regras')], [p(5.25), ...tapPc('pc-canais')], [p(6.2), 700, 420],
+    [p(0.6), 760, 520], [p(2.85), ...tapPc('pc-site')], [p(4.75), 840, 60], [p(5.95), 610, 286],
+    [p(8.0), 640, 230], [p(10.0), ...tapPc('pc-cadastro-pronto')], [p(11.0), ...tapPc('pc-boasvindas')], [p(11.7), ...tapPc('pc-regras')], [p(12.4), ...tapPc('pc-canais')], [p(13.3), 700, 420],
   ];
-  const clicks = [p(1.15), p(1.95), p(2.3), p(3.8), p(4.4), p(4.8), p(5.25)];
+  const clicks = [p(2.85), p(4.75), p(5.95), p(10.0), p(11.0), p(11.7), p(12.4)];
   on((t) => {
     let x = path[0][1], y = path[0][2];
     for (let k = 1; k < path.length; k++) {
       const [s, px, py] = path[k];
       const [s0, qx, qy] = path[k - 1];
       if (t >= s0) {
-        const e = ease(win(t, Math.max(s0, s - 0.45), s));
+        const e = ease(win(t, Math.max(s0, s - 0.8), s));
         x = lerp(qx, px, e);
         y = lerp(qy, py, e);
       }
     }
     cur.style.left = `${x}px`;
     cur.style.top = `${y}px`;
-    cur.style.opacity = t > p(0.1) && t < p(6.4) ? 1 : 0;
+    cur.style.opacity = t > p(0.5) && t < p(13.4) ? 1 : 0;
   });
-  ripples(PC, clicks.map((s) => [s, ...(() => { const k = path.find((q) => q[0] === s); return [k[1], k[2]]; })()]));
+  ripples(PC, clicks.map((s) => { const k = path.find((q) => q[0] === s); return [s, k[1], k[2]]; }));
   PC.screen.querySelectorAll('.ripple').forEach((r) => { r.style.width = r.style.height = '54px'; r.style.margin = '-27px 0 0 -27px'; });
-  SFX.push({ t: p(5.55), type: 'join' });
+  SFX.push({ t: p(12.75), type: 'join' });
   chip('📱 Tel + 💻 Bia na mesma call', 'dark', (t, el) => {
     el.style.left = '60px';
     el.style.top = '1130px';
-    el.style.opacity = fadeWin(t, p(6.7), END + 1, 0.2);
-    el.style.transform = `scale(${0.85 + 0.15 * out(win(t, p(6.6), p(6.9)))})`;
+    el.style.opacity = fadeWin(t, p(13.9), END + 1, 0.3);
+    el.style.transform = `scale(${0.85 + 0.15 * out(win(t, p(13.9), p(14.3)))})`;
   });
 
   // =============== movimento dos aparelhos e câmera ===============
   on((t) => {
     // Android: entra de baixo, sai para a esquerda; volta pequeno no final
-    const inA = out(win(t, A0, A0 + 0.45));
-    const outA = ease(win(t, I0 - 0.35, I0 + 0.15));
-    const back = ease(win(t, p(6.0), p(6.6)));
+    const inA = out(win(t, A0, A0 + 0.7));
+    const outA = ease(win(t, I0 - 0.55, I0 + 0.15));
+    const back = ease(win(t, p(13.0), p(13.9)));
     let ax = 190 - 1100 * outA, ay = 300 + 900 * (1 - inA), s = 1, rot = -4 * (1 - inA) - 8 * outA;
-    if (t > p(5.9)) { ax = lerp(-900, 560, back); ay = lerp(1100, 990, back); s = 0.56; rot = lerp(-10, 4, back); }
+    if (t > p(12.9)) { ax = lerp(-900, 560, back); ay = lerp(1100, 990, back); s = 0.56; rot = lerp(-10, 4, back); }
     AND.el.style.transform = `translate(${ax}px,${ay}px) rotate(${rot}deg) scale(${s})`;
     AND.el.style.transformOrigin = '0 0';
-    AND.el.style.opacity = t < I0 + 0.2 || t > p(5.9) ? 1 : 0;
+    AND.el.style.opacity = t < I0 + 0.2 || t > p(12.9) ? 1 : 0;
     // iPhone
-    const inI = out(win(t, I0 - 0.2, I0 + 0.35));
-    const outI = ease(win(t, P0 - 0.35, P0 + 0.1));
+    const inI = out(win(t, I0 - 0.35, I0 + 0.45));
+    const outI = ease(win(t, P0 - 0.55, P0 + 0.1));
     IOS.el.style.transform = `translate(${190 + 1100 * (1 - inI) - 1100 * outI}px,330px) rotate(${6 * (1 - inI) - 8 * outI}deg)`;
-    IOS.el.style.opacity = t > I0 - 0.25 && t < P0 + 0.15 ? 1 : 0;
+    IOS.el.style.opacity = t > I0 - 0.4 && t < P0 + 0.15 ? 1 : 0;
     // PC: "câmera" que segue o cursor com zoom (a tela inteira do PC fica pequena demais no celular)
-    const inP = out(win(t, P0 - 0.15, P0 + 0.4));
-    PC.el.style.opacity = t > P0 - 0.2 ? 1 : 0;
+    const inP = out(win(t, P0 - 0.25, P0 + 0.6));
+    PC.el.style.opacity = t > P0 - 0.3 ? 1 : 0;
     const site = tapPc('pc-site'), form = [490, 250], dlg = tapPc('pc-boasvindas'), side = tapPc('pc-canais');
     const cam = [
-      [p(0), 1, 490, 321, 820], [p(0.55), 1, 490, 321, 820], [p(1.0), 1.75, site[0], site[1] - 60, 820],
-      [p(1.25), 1.75, site[0], site[1] - 60, 820], [p(1.55), 1.75, 790, 110, 820], [p(1.95), 1.75, 790, 110, 820],
-      [p(2.15), 1.7, 490, 280, 820], [p(2.6), 1.7, 490, 280, 820], [p(2.85), 1.95, form[0], form[1], 820],
-      [p(3.85), 1.95, form[0], form[1], 820], [p(4.1), 1.6, 490, dlg[1] - 140, 820], [p(4.85), 1.6, 490, dlg[1] - 140, 820],
-      [p(5.05), 1.9, side[0] + 120, side[1] - 40, 820], [p(5.35), 1.9, side[0] + 120, side[1] - 40, 820],
-      [p(5.7), 1.15, 560, 330, 820], [p(6.05), 1.15, 560, 330, 820], [p(6.6), 1, 490, 321, 700],
+      [p(0), 1, 490, 321, 820], [p(1.3), 1, 490, 321, 820], [p(2.5), 1.75, site[0], site[1] - 60, 820],
+      [p(3.0), 1.75, site[0], site[1] - 60, 820], [p(3.6), 1.75, 790, 110, 820], [p(5.0), 1.75, 790, 110, 820],
+      [p(5.5), 1.7, 490, 280, 820], [p(7.4), 1.7, 490, 280, 820], [p(7.9), 1.95, form[0], form[1], 820],
+      [p(10.2), 1.95, form[0], form[1], 820], [p(10.6), 1.6, 490, dlg[1] - 140, 820], [p(11.75), 1.6, 490, dlg[1] - 140, 820],
+      [p(12.1), 1.9, side[0] + 120, side[1] - 40, 820], [p(12.5), 1.9, side[0] + 120, side[1] - 40, 820],
+      [p(12.95), 1.15, 560, 330, 820], [p(13.1), 1.15, 560, 330, 820], [p(13.9), 1, 490, 321, 700],
     ];
     let c = cam[0];
     for (let k = 1; k < cam.length; k++) {
@@ -392,8 +403,7 @@ function build() {
     PC.el.style.transformOrigin = '0 0';
     PC.el.style.transform = `translate(${540 - s2 * (20 + fx)}px,${cy - s2 * (20 + fy) + 1000 * (1 - inP)}px) scale(${s2})`;
   });
-  // saída e entrada com whoosh
-  for (const s of [I0 - 0.2, P0 - 0.2, P0 + 6.1]) SFX.push({ t: s, type: 'whoosh' });
+  for (const s of [I0 - 0.3, P0 - 0.3, p(13.1)]) SFX.push({ t: s, type: 'whoosh' });
 }
 
 window.seek = (t) => { for (const f of parts) f(t); };

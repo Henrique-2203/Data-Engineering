@@ -97,7 +97,7 @@ try {
 
   browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   // ---------- celular (Android) ----------
-  const phoneCtx = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 2.5, permissions: ['microphone', 'camera'] });
+  const phoneCtx = await browser.newContext({ ...devices['Pixel 7'], colorScheme: 'dark', deviceScaleFactor: 2.5, permissions: ['microphone', 'camera'] });
   const ph = await phoneCtx.newPage();
   ph.on('pageerror', (e) => console.error('[celular]', e.message));
   await ph.goto(`${BASE}/`);
@@ -114,7 +114,7 @@ try {
 
   // ---------- Caio (outro PC) já está na Call 2 transmitindo um jogo (cena desenhada aqui, original) ----------
   const caio = await api('/auth/register', { username: 'caio', password: 'Cor-Forte-Xis-42', displayName: 'Caio', acceptTerms: true });
-  const cCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['microphone'] });
+  const cCtx = await browser.newContext({ colorScheme: 'dark', viewport: { width: 1280, height: 800 }, permissions: ['microphone'] });
   await cCtx.addInitScript(() => {
     navigator.mediaDevices.getDisplayMedia = async () => {
       const c = document.createElement('canvas');
@@ -172,7 +172,7 @@ try {
 
   // ---------- iPhone (Safari): instalar pela Tela de Início, assistir a tela do Caio (Call 2), microfone pausa ----------
   const ana = await api('/auth/register', { username: 'ana', password: 'Cor-Forte-Xis-42', displayName: 'Ana', acceptTerms: true });
-  const ipCtx = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 2.5, permissions: ['microphone'] });
+  const ipCtx = await browser.newContext({ ...devices['iPhone 13'], colorScheme: 'dark', deviceScaleFactor: 2.5, permissions: ['microphone'] });
   await ipCtx.addInitScript(() => {
     let vis = 'visible';
     Object.defineProperty(document, 'visibilityState', { get: () => vis, configurable: true });
@@ -209,7 +209,7 @@ try {
   await ip.getByText('No iPhone, o microfone pausa').first().waitFor({ timeout: 8000 }).catch(() => console.log('  (iphone: aviso não apareceu)'));
   await shot(ip, 'ip-aviso');
   // ---------- PC ----------
-  const pcCtx = await browser.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5, permissions: ['microphone', 'camera'] });
+  const pcCtx = await browser.newContext({ colorScheme: 'dark', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5, permissions: ['microphone', 'camera'] });
   const pc = await pcCtx.newPage();
   pc.on('pageerror', (e) => console.error('[pc]', e.message));
   await pc.goto(`${BASE}/`);
