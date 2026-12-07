@@ -1,4 +1,4 @@
-"TEM PRA CELULAR?" — como gravar e gerar o vídeo (Reels/TikTok/Shorts, 9:16, ~55 a 65 s)
+"TEM PRA CELULAR?" — como gravar e gerar o vídeo (Reels/TikTok/Shorts, 9:16, ~40 s)
 =====================================================================================
 
 A regra do vídeo: TUDO é gravação de tela de verdade. O programa só corta, acelera, dá zoom leve,
@@ -34,9 +34,9 @@ pc.mp4       (PC, navegador comum, SEM o app de Windows; ~20 s cru)
 
 pc-recebendo.mp4  (no MESMO momento, gravando o outro aparelho que ASSISTE a transmissão)
    Mostre os números da transmissão no quadro (ex.: 1920×1080). Se aparecer menos que 1920×1080,
-   NÃO fale "Full HD": troque a fala 9 do roteiro e o rótulo no video.json.
+   NÃO fale "Full HD": troque a fala 4 do roteiro e o rótulo no video.json.
 
-pc-app.mp4   (~5 s) o app de Windows aberto transmitindo (pode ser o mesmo PC).
+rosto.mp4    (~6 s) você, celular em pé, falando o fechamento para a câmera (a voz vem da narração).
 
 ram.mp4      (A PROVA; ~15 s) Gerenciador de Tarefas do Windows (Ctrl+Shift+Esc → Processos), com o
    Resenha transmitindo em Full HD/56 FPS e o Discord só aberto, NO MESMO PC E NA MESMA HORA.
@@ -55,7 +55,7 @@ Cada "corte" diz de qual gravação, de que segundo ("de") até que segundo ("at
 1 = normal com som real, 2 ou 3 = acelerado e sem som). Abra cada gravação, anote os segundos dos
 momentos bons e troque os números. "som" é o volume do som real (0 a 1). "aviso" é o texto pequeno.
 O lado a lado usa "lado" (a outra gravação, nos mesmos segundos) e "rotulos".
-Meta: gancho ~4 s · Android ~14 s · iPhone ~11 s · PC ~9 s · RAM ~10 s · fim ~6 s (total ~55–65 s). O programa avisa se uma fala
+Meta: gancho ~4 s · Android ~9 s · iPhone ~10 s · PC + prova ~11 s · fim ~6 s (total ~40 s). O programa avisa se uma fala
 não couber no trecho.
 
 GERAR

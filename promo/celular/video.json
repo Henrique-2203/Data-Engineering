@@ -1,43 +1,160 @@
 {
   "saida": "resenha-tem-pra-celular",
   "narracao": "gravacoes/narracao.m4a",
-  "verde": ["celular", "sim", "android", "servidor do resenha", "amizade", "proprio servidor", "iphone", "limitacao", "microfone pausa", "assistir", "pc", "navegador", "app", "full hd", "56 fps", "discord", "ram", "de graca", "sem convite", "lista de espera"],
+  "verde": [
+    "celular",
+    "zero",
+    "call",
+    "android",
+    "servidor do resenha",
+    "iphone",
+    "porem",
+    "microfone pausa",
+    "assiste",
+    "nao transmite",
+    "pc",
+    "navegador",
+    "full hd",
+    "56 fps",
+    "ram",
+    "discord",
+    "de graca",
+    "sem convite",
+    "lista de espera"
+  ],
   "segmentos": [
-    { "id": "gancho", "tipo": "texto", "texto": "TEM PRA\\N{\\c&H97DC3D&}CELULAR?", "dur": 3.4, "fala": 1, "fundo": { "arq": "gravacoes/android.mp4", "t": 1 } },
     {
-      "id": "android", "titulo": "ANDROID", "fala": [2, 3, 4],
+      "id": "gancho",
+      "tipo": "texto",
+      "texto": "TEM PRA\\N{\\c&H97DC3D&}CELULAR?",
+      "dur": 3.4,
+      "fala": 1,
+      "fundo": {
+        "arq": "gravacoes/android.mp4",
+        "t": 1
+      }
+    },
+    {
+      "id": "android",
+      "titulo": "ANDROID",
+      "fala": 2,
       "cortes": [
-        { "arq": "gravacoes/android.mp4", "de": 0, "ate": 6, "vel": 2 },
-        { "arq": "gravacoes/android.mp4", "de": 6, "ate": 15, "vel": 3, "aviso": "Ainda não está na Play Store: o celular pede para permitir. É normal." },
-        { "arq": "gravacoes/android.mp4", "de": 15, "ate": 24, "vel": 2 },
-        { "arq": "gravacoes/android-servidor.mp4", "de": 0, "ate": 5, "vel": 1, "som": 0.5 },
-        { "arq": "gravacoes/android-servidor.mp4", "de": 5, "ate": 11, "vel": 1, "som": 0.8 }
+        {
+          "arq": "gravacoes/android.mp4",
+          "de": 0,
+          "ate": 6,
+          "vel": 2
+        },
+        {
+          "arq": "gravacoes/android.mp4",
+          "de": 6,
+          "ate": 15,
+          "vel": 3,
+          "aviso": "Ainda não está na Play Store: o celular pede para permitir. É normal."
+        },
+        {
+          "arq": "gravacoes/android-servidor.mp4",
+          "de": 0,
+          "ate": 5,
+          "vel": 1,
+          "som": 0.5
+        }
       ]
     },
     {
-      "id": "iphone", "titulo": "IPHONE", "fala": [5, 6],
+      "id": "iphone",
+      "titulo": "IPHONE",
+      "fala": 3,
       "cortes": [
-        { "arq": "gravacoes/iphone.mp4", "de": 0, "ate": 8, "vel": 2 },
-        { "arq": "gravacoes/iphone.mp4", "de": 8, "ate": 12, "vel": 1.5 },
-        { "arq": "gravacoes/iphone.mp4", "de": 12, "ate": 18, "vel": 1, "som": 0.8, "aviso": "No iPhone: saiu do app ou bloqueou a tela, o microfone pausa (limite do iOS)." },
-        { "arq": "gravacoes/iphone.mp4", "de": 18, "ate": 22, "vel": 1, "som": 0.8, "aviso": "Pelo iPhone: assiste a tela dos amigos, mas não transmite." }
+        {
+          "arq": "gravacoes/iphone.mp4",
+          "de": 0,
+          "ate": 8,
+          "vel": 2
+        },
+        {
+          "arq": "gravacoes/iphone.mp4",
+          "de": 8,
+          "ate": 12,
+          "vel": 1.5
+        },
+        {
+          "arq": "gravacoes/iphone.mp4",
+          "de": 12,
+          "ate": 18,
+          "vel": 1,
+          "som": 0.8,
+          "aviso": "No iPhone: saiu do app ou bloqueou a tela, o microfone pausa (limite do iOS)."
+        },
+        {
+          "arq": "gravacoes/iphone.mp4",
+          "de": 18,
+          "ate": 22,
+          "vel": 1,
+          "som": 0.8,
+          "aviso": "Pelo iPhone: assiste a tela dos amigos, mas não transmite."
+        }
       ]
     },
     {
-      "id": "pc", "titulo": "PC", "fala": [7, 8],
+      "id": "pc",
+      "titulo": "PC + PROVA",
+      "fala": 4,
       "cortes": [
-        { "arq": "gravacoes/pc.mp4", "de": 0, "ate": 4, "vel": 1.5, "aviso": "No navegador: sem instalar." },
-        { "arq": "gravacoes/pc.mp4", "de": 4, "ate": 8, "vel": 1, "som": 0.8, "lado": { "arq": "gravacoes/pc-recebendo.mp4", "de": 4, "ate": 8 }, "rotulos": ["TRANSMITINDO", "QUEM ASSISTE: 1920×1080"] },
-        { "arq": "gravacoes/pc-app.mp4", "de": 0, "ate": 4, "vel": 1, "som": 0.6, "aviso": "App de Windows: som do jogo na live e prioridade para a transmissão." }
+        {
+          "arq": "gravacoes/pc.mp4",
+          "de": 0,
+          "ate": 4,
+          "vel": 1.5,
+          "aviso": "No navegador: sem instalar."
+        },
+        {
+          "arq": "gravacoes/pc.mp4",
+          "de": 4,
+          "ate": 8,
+          "vel": 1,
+          "som": 0.8,
+          "lado": {
+            "arq": "gravacoes/pc-recebendo.mp4",
+            "de": 4,
+            "ate": 8
+          },
+          "rotulos": [
+            "TRANSMITINDO",
+            "QUEM ASSISTE: 1920×1080"
+          ]
+        },
+        {
+          "arq": "gravacoes/ram.mp4",
+          "de": 0,
+          "ate": 5,
+          "vel": 1,
+          "som": 0,
+          "aviso": "Teste real: call transmitindo em Full HD / 56 FPS."
+        },
+        {
+          "arq": "gravacoes/ram.mp4",
+          "de": 5,
+          "ate": 11,
+          "vel": 1,
+          "som": 0,
+          "aviso": "Gerenciador de Tarefas do Windows, no mesmo PC e na mesma hora."
+        }
       ]
     },
     {
-      "id": "ram", "titulo": "RESENHA × DISCORD", "fala": [9, 10],
+      "id": "fim",
+      "titulo": "RESENHABR.COM.BR",
+      "fala": 5,
       "cortes": [
-        { "arq": "gravacoes/ram.mp4", "de": 0, "ate": 5, "vel": 1, "som": 0, "aviso": "Teste real: call transmitindo em Full HD / 56 FPS." },
-        { "arq": "gravacoes/ram.mp4", "de": 5, "ate": 11, "vel": 1, "som": 0, "aviso": "Gerenciador de Tarefas do Windows, no mesmo PC e na mesma hora." }
+        {
+          "arq": "gravacoes/rosto.mp4",
+          "de": 0,
+          "ate": 6,
+          "vel": 1,
+          "som": 0
+        }
       ]
-    },
-    { "id": "fim", "titulo": "RESENHABR.COM.BR", "fala": 11, "cortes": [ { "arq": "gravacoes/android-servidor.mp4", "de": 11, "ate": 18, "vel": 1, "som": 0.35 } ] }
+    }
   ]
 }
