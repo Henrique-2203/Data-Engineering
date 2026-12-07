@@ -1,6 +1,11 @@
-A pergunta que mais me fazem, e a resposta é sim: já dá pra usar hoje.
-No Android: entra no site, baixa o app e pronto, já tá na call.
-No iPhone nem precisa de App Store: Safari, compartilhar, adicionar à tela de início.
-E no PC nem instala: abre no navegador e transmite em Full HD.
-Sem convite, sem lista de espera, de graça. Link na bio.
-Comenta CELULAR que eu te mando o link.
+Tem pra celular? Essa é a pergunta que mais chega aqui. E tem, sim.
+No Android você entra no site, baixa o app e cria a sua conta.
+Criou, já cai direto no servidor do Resenha, cheio de gente pra conversar e fazer amizade.
+Dá pra entrar numa call ali mesmo, ou chamar a sua galera e criar o seu próprio servidor.
+No iPhone ainda não tem na App Store: você abre no Safari e coloca na tela de início.
+Só que tem uma limitação: se sair do app ou bloquear a tela, o microfone pausa. E pelo iPhone dá pra assistir a tela dos amigos, mas não transmitir.
+No PC nem precisa instalar, roda direto no navegador.
+Mas se quiser o som do jogo na transmissão e o PC priorizando a live, aí vale baixar o app.
+E pra quem tem medo de pesar no PC: fiz o teste com um amigo, transmitindo em Full HD a 56 FPS.
+O Discord só aberto, sem call nenhuma, estava usando uns 300 a 400 mega de RAM a mais que o Resenha.
+Sem convite, sem lista de espera e de graça. Comenta CELULAR que eu te mando o link.
