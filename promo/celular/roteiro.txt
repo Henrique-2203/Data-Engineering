@@ -12,8 +12,9 @@ No Android é pelo site: baixa o app, cria a conta e já cai no servidor do Rese
 [NARRADOR, ElevenLabs — iPhone]
 No iPhone ainda não tem na App Store, é pelo Safari. E tem um porém: se sair do app ou bloquear a tela, o microfone pausa. E pelo iPhone você assiste a tela dos amigos, mas não transmite.
 
-[NARRADOR, ElevenLabs — PC] (fala nova: gerar na ElevenLabs)
-[confident] No PC é a mesma coisa: baixa direto do site, instala, cria a conta... [excited] e entra na mesma call que o Tel.
+[NARRADOR, ElevenLabs — PC]
+[confident] No PC é a mesma coisa: baixa direto do site, instala, cria conta... [excited] e entra na mesma call que o Tel.
+(já gerado: narracao-pc.mp3)
 
 [VOCÊ, rosto e voz — rosto-fim.mp4]
 Sem convite, sem lista de espera e de graça. Comenta CELULAR que eu te mando o link.

@@ -102,7 +102,7 @@ try {
   ph.on('pageerror', (e) => console.error('[celular]', e.message));
   await ph.goto(`${BASE}/`);
   await sleep(1200);
-  await shot(ph, 'cel-site', ph.getByRole('link', { name: /Baixar app/ }).first());
+  await shot(ph, 'cel-site', ph.getByRole('link', { name: /Baixar para Android|Baixar app/ }).first());
   await ph.goto(`${BASE}/android`);
   await sleep(1200);
   await shot(ph, 'cel-android', ph.getByRole('link', { name: /Baixar/ }).first());
@@ -186,7 +186,7 @@ try {
   ip.on('pageerror', (e) => console.error('[iphone]', e.message));
   await ip.goto(`${BASE}/`);
   await sleep(1200);
-  const inst = ip.getByRole('button', { name: /Instalar no celular|Instalar/ }).first();
+  const inst = ip.getByRole('button', { name: /Adicionar à Tela de Início|Instalar/ }).first();
   await shot(ip, 'ip-site', inst);
   await inst.click().catch(() => console.log('  (iphone: sem botão Instalar)'));
   await sleep(800);
@@ -209,12 +209,12 @@ try {
   await ip.getByText('No iPhone, o microfone pausa').first().waitFor({ timeout: 8000 }).catch(() => console.log('  (iphone: aviso não apareceu)'));
   await shot(ip, 'ip-aviso');
   // ---------- PC ----------
-  const pcCtx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5, permissions: ['microphone', 'camera'] });
+  const pcCtx = await browser.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5, permissions: ['microphone', 'camera'] });
   const pc = await pcCtx.newPage();
   pc.on('pageerror', (e) => console.error('[pc]', e.message));
   await pc.goto(`${BASE}/`);
   await sleep(1200);
-  await shot(pc, 'pc-site', pc.getByRole('link', { name: 'Baixar para Windows' }).first());
+  await shot(pc, 'pc-site', pc.getByRole('link', { name: /Baixar para Windows/ }).first());
   await signup(pc, 'pc', 'bia', 'Bia');
   await sleep(2500);
   await shot(pc, 'pc-entrou');

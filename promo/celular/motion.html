@@ -241,8 +241,8 @@ function build() {
 
   // =============== iPHONE (Ana) ===============
   const i = (s) => I0 + s;
-  shots(IOS, ['ip-site', 'ip-call-tela', 'ip-assistindo', 'ip-aviso']);
-  schedule(IOS, [[i(0), 'ip-site'], [i(3.95), 'ip-call-tela'], [i(7.75), 'ip-aviso'], [i(8.75), 'ip-call-tela'], [i(9.25), 'ip-assistindo']], I0 - 0.5, P0 + 0.6);
+  shots(IOS, ['ip-site', 'ip-instalar', 'ip-call-tela', 'ip-assistindo', 'ip-aviso']);
+  schedule(IOS, [[i(0), 'ip-site'], [i(1.0), 'ip-instalar'], [i(3.95), 'ip-call-tela'], [i(7.75), 'ip-aviso'], [i(8.75), 'ip-call-tela'], [i(9.25), 'ip-assistindo']], I0 - 0.5, P0 + 0.6);
   const safariUntil = i(3.75);
   layer(IOS, `<div class="safari"><div class="addr"><span class="lock"></span>resenhabr.com.br</div><span>‹</span><span>›</span><span class="share"></span><span>▢</span><span>⧉</span></div>`, (t, el) => { el.style.opacity = t < safariUntil ? 1 : 0; });
   layer(IOS, `<div style="left:0;right:0;bottom:0;height:80px;background:#0b0d11"></div>`, (t, el) => { el.style.opacity = t >= safariUntil ? 1 : 0; });
@@ -280,6 +280,7 @@ function build() {
     el.style.opacity = fadeWin(t, i(6.85), i(7.75), 0.12);
   });
   const tapsI = [
+    [i(0.8), ...tapIos('ip-site', 44)],
     [i(1.6), 332 - 0, 44 + 1130 + 40],
     [i(2.45), 332, 1008],
     [i(3.75), 506, 44 + 120 + 2 * 190 + 60],
