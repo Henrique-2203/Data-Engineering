@@ -36,7 +36,6 @@ import { Avatar } from './Avatar';
 import { UserSettings } from './UserSettings';
 import { AdminReports, ReportModal } from './Reports';
 import { CreatePollModal, EventsModal, PushSettings } from './Community';
-import { SupportModal } from './Support';
 import { CallReportModal } from './CallReport';
 import { ChangelogModal } from './Changelog';
 import { ScreenShareModal } from './ScreenShareModal';
@@ -105,8 +104,6 @@ export function Modals({ onLogout }: { onLogout(): void }) {
       return <AdminReports />;
     case 'createPoll':
       return <CreatePollModal channelId={modal.channelId} />;
-    case 'support':
-      return <SupportModal />;
     case 'apoio':
       return <ApoioModal />;
     case 'explore':

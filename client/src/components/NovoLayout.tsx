@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { create } from 'zustand';
-import { ArrowLeft, ArrowLeftRight, Bell, ChevronLeft, ChevronRight, Columns2, Compass, Hash, Home, LayoutGrid, MessageSquare, Mic, MicOff, PhoneOff, Pin, Plus, Users, Volume2, X } from 'lucide-react';
-import { findChannel, goHome, markRead, openModal, selectChannel, selectGuild, toast, useApp } from '../store/app';
+import { ArrowLeft, ArrowLeftRight, Bell, ChevronLeft, ChevronRight, Columns2, Compass, Hash, Home, LayoutGrid, LifeBuoy, MessageSquare, Mic, MicOff, PhoneOff, Pin, Plus, Users, Volume2, X } from 'lucide-react';
+import { findChannel, goHome, markRead, openModal, openSupportPage, selectChannel, selectGuild, toast, useApp } from '../store/app';
 import { useVoice } from '../store/voice';
 import { voice } from '../voice/engine';
 import { Avatar } from './Avatar';
@@ -242,9 +242,10 @@ export function TabsBar() {
   const stripRef = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
   const selected = selectedChannelId ? findChannel(selectedChannelId) : undefined;
-  const homeActive = !selectedGuildId && selected?.type !== 'dm';
+  const supportActive = useApp((s) => s.supportPage !== null);
+  const homeActive = !supportActive && !selectedGuildId && selected?.type !== 'dm';
   // aba acesa: o canal aberto, se fixado; senão o servidor dele, se fixado
-  const activeId = homeActive ? null : selectedChannelId && tabs.includes(selectedChannelId) ? selectedChannelId : selectedGuildId && tabs.includes(guildTabId(selectedGuildId)) ? guildTabId(selectedGuildId) : null;
+  const activeId = homeActive || supportActive ? null : selectedChannelId && tabs.includes(selectedChannelId) ? selectedChannelId : selectedGuildId && tabs.includes(guildTabId(selectedGuildId)) ? guildTabId(selectedGuildId) : null;
 
   // conversas abertas há pouco (para o Início); a conversa da esquerda não fica repetida ao lado
   useEffect(() => {
@@ -319,6 +320,11 @@ export function TabsBar() {
             {!homeActive && homeAlerts > 0 && <span className="novo-badge mention">{homeAlerts}</span>}
           </button>
         </div>
+        <div className={`novo-tab${supportActive ? ' active' : ''}`}>
+          <button type="button" className="novo-tab-btn" aria-current={supportActive ? 'page' : undefined} onClick={() => openSupportPage()}>
+            <LifeBuoy size={16} /> <span className="novo-tab-label">Suporte</span>
+          </button>
+        </div>
         {tabs.map((id) => (
           <Tab key={id} id={id} active={id === activeId} />
         ))}
@@ -336,6 +342,7 @@ export function TabsBar() {
 // ---------------- celular: barra de baixo e as seções ----------------
 
 function goSection(section: MobileSection) {
+  useApp.setState({ supportPage: null });
   if (section === 'inicio') {
     useApp.setState({ selectedGuildId: null, selectedChannelId: null, mobilePanel: 'nav' });
   } else if (section === 'servidores') {
@@ -355,6 +362,8 @@ export function backToServers() {
 
 export function BottomNav() {
   const section = useNovo((s) => s.section);
+  const supportActive = useApp((s) => s.supportPage !== null);
+  const supportUnread = useApp((s) => s.supportUnread);
   const dmUnread = useApp((s) => s.dmOrder.filter((id) => s.unread[id]).length);
   const avisos = useApp((s) => s.friends.filter((f) => f.status === 'incoming').length + Object.values(s.mentions).reduce((n, m) => n + (m > 0 ? 1 : 0), 0));
   const serverUnread = useApp((s) => s.guildOrder.some((gid) => s.guilds[gid]?.channels.some((c) => s.unread[c.id])));
@@ -371,7 +380,7 @@ export function BottomNav() {
       <CallControls compact />
       <nav className="novo-bottomnav" aria-label="Seções do Resenha">
         {items.map((it) => (
-          <button key={it.id} type="button" className={section === it.id ? 'active' : ''} aria-current={section === it.id ? 'page' : undefined} onClick={() => goSection(it.id)}>
+          <button key={it.id} type="button" className={!supportActive && section === it.id ? 'active' : ''} aria-current={!supportActive && section === it.id ? 'page' : undefined} onClick={() => goSection(it.id)}>
             <span className="novo-bn-icon">
               {it.icon}
               {!!it.badge && <span className="novo-badge mention">{it.badge > 99 ? '99+' : it.badge}</span>}
@@ -380,6 +389,10 @@ export function BottomNav() {
             <span>{it.label}</span>
           </button>
         ))}
+        <button type="button" className={supportActive ? 'active' : ''} aria-current={supportActive ? 'page' : undefined} onClick={() => openSupportPage()}>
+          <span className="novo-bn-icon"><LifeBuoy size={22} />{supportUnread > 0 && <span className="novo-badge mention">{supportUnread > 99 ? '99+' : supportUnread}</span>}</span>
+          <span>Suporte</span>
+        </button>
       </nav>
     </div>
   );
@@ -486,7 +499,7 @@ function VoceScreen({ onLogout }: { onLogout(): void }) {
     { label: 'Aparência e layout', onClick: () => openModal({ kind: 'userSettings', section: 'appearance' }) },
     { label: 'Voz, vídeo e transmissão', onClick: () => openModal({ kind: 'userSettings', section: 'voice' }) },
     { label: 'Notificações', onClick: () => openModal({ kind: 'userSettings', section: 'notifications' }) },
-    { label: 'Suporte', onClick: () => openModal({ kind: 'support' }) },
+    { label: 'Suporte', onClick: () => openSupportPage() },
     { label: 'Apoie o Resenha', onClick: () => openModal({ kind: 'apoio' }), tone: 'accent' },
     { label: 'Sair', onClick: onLogout, tone: 'danger' },
   ];

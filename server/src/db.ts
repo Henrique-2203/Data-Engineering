@@ -441,6 +441,14 @@ alter table users add column if not exists call_banner_image text;
 alter table users add column if not exists call_banner_pos smallint not null default 50;
 -- v18: diagnóstico da call anexado ao chamado ("Relatar problema da call")
 alter table support_tickets add column if not exists diagnostics jsonb;
+
+-- Suporte conversacional: metadados de encerramento, reabertura e deduplicação.
+alter table support_tickets add column if not exists closed_by text check (closed_by in ('user', 'team'));
+alter table support_tickets add column if not exists closed_at timestamptz;
+alter table support_tickets add column if not exists reopen_count smallint not null default 0;
+alter table support_messages add column if not exists kind text not null default 'message' check (kind in ('message', 'solved', 'still_needs_help', 'reopened', 'closed_by_team'));
+alter table support_messages add column if not exists client_id text;
+create unique index if not exists support_messages_client_uniq on support_messages(ticket_id, client_id) where client_id is not null;
 -- v19: saúde das calls (só somas por dia, sem identificar ninguém) e erros do site agrupados
 create table if not exists call_health (
   day date not null,

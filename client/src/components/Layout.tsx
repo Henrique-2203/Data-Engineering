@@ -21,9 +21,11 @@ import { CallUserMenuHost } from './CallUserMenu';
 import { ImageCropHost } from './ImageCropper';
 import { BottomNav, MobileSectionScreen, NovoHome, SplitDropZone, SplitView, TabsBar, useNovo } from './NovoLayout';
 import { useIsDesktop, useNovoLayout } from '../lib/layoutMode';
+import { SupportPage } from './Support';
 
 export function Layout({ onLogout }: { onLogout(): void }) {
   const mobilePanel = useApp((s) => s.mobilePanel);
+  const support = useApp((s) => s.supportPage);
   const showMembers = useApp((s) => s.showMembers);
   const selectedGuildId = useApp((s) => s.selectedGuildId);
   const selectedChannelId = useApp((s) => s.selectedChannelId);
@@ -47,7 +49,9 @@ export function Layout({ onLogout }: { onLogout(): void }) {
   }, []);
 
   let main;
-  if (!selectedGuildId) {
+  if (support) {
+    main = <SupportPage key={support.ticketId ?? 'list'} ticketId={support.ticketId} />;
+  } else if (!selectedGuildId) {
     // Início: conversa direta aberta ou a lista de amigos
     main = channel?.type === 'dm' ? <ChatView channel={channel} /> : novo && desktop ? <NovoHome /> : <FriendsView />;
   } else if (channel?.type === 'voice') {
@@ -64,13 +68,13 @@ export function Layout({ onLogout }: { onLogout(): void }) {
   }
 
   // layout novo no computador: outra conversa aberta ao lado
-  const splitOn = novo && desktop && !!split && split !== selectedChannelId && !!findChannel(split);
+  const splitOn = !support && novo && desktop && !!split && split !== selectedChannelId && !!findChannel(split);
   const sidePanel = useApp((s) => s.sidePanel);
-  const panelVisible = !splitOn && !!sidePanel && !!channel && channel.type !== 'voice';
-  const membersVisible = !splitOn && !panelVisible && showMembers && channel?.type === 'text';
+  const panelVisible = !support && !splitOn && !!sidePanel && !!channel && channel.type !== 'voice';
+  const membersVisible = !support && !splitOn && !panelVisible && showMembers && channel?.type === 'text';
 
   return (
-    <div className={`layout panel-${mobilePanel}${membersVisible ? ' with-members' : ''}${panelVisible ? ' with-panel' : ''}${novo ? ' layout-novo' : ''}`}>
+    <div className={`layout panel-${mobilePanel}${membersVisible ? ' with-members' : ''}${panelVisible ? ' with-panel' : ''}${novo ? ' layout-novo' : ''}${support ? ' layout-support' : ''}`}>
       {novo && <TabsBar />}
       <nav className="nav-drawer" aria-label="Servidores e canais">
         <ServerRail />
@@ -78,7 +82,7 @@ export function Layout({ onLogout }: { onLogout(): void }) {
       </nav>
       <main className="main">
         {splitOn ? <SplitView primary={main} channelId={split!} /> : main}
-        {novo && desktop && <SplitDropZone />}
+        {!support && novo && desktop && <SplitDropZone />}
       </main>
       {membersVisible && selectedGuildId && <MemberList guildId={selectedGuildId} />}
       {panelVisible && <SidePanel />}

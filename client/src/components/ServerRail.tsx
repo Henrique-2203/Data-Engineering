@@ -1,7 +1,7 @@
 import { LifeBuoy, Link2, Plus, Volume2 } from 'lucide-react';
 import { ApoioButton } from './Apoio';
 import { Compass } from 'lucide-react';
-import { goHome, openModal, selectGuild, useApp } from '../store/app';
+import { goHome, openModal, openSupportPage, selectGuild, useApp } from '../store/app';
 import { useVoice } from '../store/voice';
 import { useNovoLayout } from '../lib/layoutMode';
 import { guildTabId, tabDrag } from './NovoLayout';
@@ -18,6 +18,7 @@ export function ServerRail() {
   const guildOrder = useApp((s) => s.guildOrder);
   const guilds = useApp((s) => s.guilds);
   const selected = useApp((s) => s.selectedGuildId);
+  const supportActive = useApp((s) => s.supportPage !== null);
   const novo = useNovoLayout();
   const unread = useApp((s) => s.unread);
   const mentions = useApp((s) => s.mentions);
@@ -31,7 +32,7 @@ export function ServerRail() {
   return (
     <div className="rail">
       <button
-        className={`rail-item home${selected === null ? ' active' : ''}`}
+        className={`rail-item home${selected === null && !supportActive ? ' active' : ''}`}
         title="Início: amigos e mensagens diretas"
         aria-label="Início"
         onClick={() => {
@@ -113,12 +114,14 @@ export function ServerRail() {
 /** Suporte: fala com a equipe (com aviso quando a equipe responde). Fica no pé da coluna de servidores. */
 function SupportButton() {
   const unread = useApp((s) => s.supportUnread);
+  const active = useApp((s) => s.supportPage !== null);
   return (
     <button
-      className="rail-item action rail-support"
+      className={`rail-item action rail-support${active ? ' active' : ''}`}
+      aria-current={active ? 'page' : undefined}
       title="Suporte"
       aria-label={`Suporte${unread ? ` (${unread} resposta${unread > 1 ? 's' : ''} nova${unread > 1 ? 's' : ''})` : ''}`}
-      onClick={() => openModal({ kind: 'support' })}
+      onClick={() => openSupportPage()}
     >
       <span className="rail-icon">
         <LifeBuoy size={20} />
