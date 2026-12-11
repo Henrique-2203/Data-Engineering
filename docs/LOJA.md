@@ -45,12 +45,15 @@ Todos são **cosméticos ou de conveniência**, nenhum muda a call.
 | Temas de cor e papel de parede do chat | Enfeite | Já existem temas gratuitos; os pagos seriam mais variados |
 | Variações de ícone do app | Enfeite | Já há uma biblioteca de ícones do logo |
 | Selo ou cor de nome | Enfeite | Visível só no perfil; nunca some ou tira destaque de quem é gratuito |
-| Emojis e figurinhas próprias de servidor | Enfeite | Limite por servidor; tamanho e moderação iguais aos gratuitos |
+| GIF no banner de perfil e banner animado na call | Enfeite (bloqueado hoje) | Já recusado para todos; precisa de limite de tamanho e quadros (ver `GRATIS-E-PAGO.md`) |
 | Pacote "Fundador" anual | Assinatura de apoio | Reúne selo, anel e temas por um período; é apoio, não compra de função |
 | Servidor com mais espaço de arquivo | **Não recomendado** | Cota grátis precisa continuar generosa; mexer nisso mistura o grátis com o pago |
 
 Ideias que **não** entram: qualidade de transmissão paga, mais pessoas na call paga, anúncios,
 venda de dados e "remover limite de mensagens".
+
+**Importante:** o que já é grátis (foto com GIF, emojis e figurinhas com limite, temas e papéis de
+parede) continua grátis. Veja o mapa completo em `docs/GRATIS-E-PAGO.md`.
 
 ## 4. Objetivos
 
