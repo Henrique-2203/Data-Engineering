@@ -9595,7 +9595,7 @@ body.dm-call-full .chat .voice-stage.embedded .stage:not(.focused) .stage-people
 .together-unified.together-native iframe { pointer-events: auto; }
 
 /* ---------- Suporte conversacional (N3.1): balões por remetente, ações depois da resposta e compositor ---------- */
-.chat {
+.support-thread-log {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -9710,7 +9710,7 @@ body.dm-call-full .chat .voice-stage.embedded .stage:not(.focused) .stage-people
   white-space: nowrap;
 }
 @media (max-width: 600px) {
-  .chat {
+  .support-thread-log {
     max-height: 40vh;
   }
   .chat-msg {
@@ -9802,7 +9802,7 @@ body.dm-call-full .chat .voice-stage.embedded .stage:not(.focused) .stage-people
   padding: 8px 18px;
   overflow: auto;
 }
-.user-support-history .chat { flex: 1; min-height: 0; max-height: none; margin: 0; padding: 8px 0; }
+.user-support-history .support-thread-log { flex: 1; min-height: 0; max-height: none; margin: 0; padding: 8px 0; }
 .user-support-reply {
   flex: none;
   max-height: 55%;

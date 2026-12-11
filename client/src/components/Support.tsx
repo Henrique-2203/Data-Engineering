@@ -199,7 +199,7 @@ export function Conversation({ ticket, viewer }: { ticket: SupportTicket; viewer
     box.current?.scrollTo({ top: box.current.scrollHeight });
   }, [ticket.id, ticket.messages.length]);
   return (
-    <div className="chat" ref={box} role="log" aria-label="Conversa do chamado" aria-live="polite">
+    <div className="support-thread-log" ref={box} role="log" aria-label="Conversa do chamado" aria-live="polite">
       {ticket.messages.map((m) => {
         if (m.kind === 'solved' || m.kind === 'closed_by_team')
           return (

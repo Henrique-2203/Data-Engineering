@@ -95,6 +95,12 @@ try {
   assert(!(await pa.getByRole('dialog', { name: 'Novidades do Resenha' }).isVisible()), 'não aparece de novo');
   step('novidades: pop-up com o resumo, só fecha com "Entendi", gravado na conta (não volta)');
 
+  await pa.locator('.rail').getByRole('button', { name: 'Galera', exact: true }).click();
+  const regularChat = pa.locator('.main .chat');
+  await regularChat.waitFor();
+  assert(await regularChat.evaluate((el) => getComputedStyle(el).maxHeight) === 'none', 'chat do servidor não tem a altura limitada pelo Suporte');
+  step('chat do servidor mantém a altura normal');
+
   // ---------- suporte pela interface ----------
   await pa.getByRole('button', { name: /^Suporte/ }).click();
   await pa.getByText('Transmissão trava').click();
