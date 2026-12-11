@@ -47,6 +47,7 @@ export interface AppState {
 
   selectedGuildId: string | null;
   selectedChannelId: string | null;
+  supportPage: { ticketId?: string } | null;
   lastChannelByGuild: Record<string, string>;
   mobilePanel: MobilePanel;
   showMembers: boolean;
@@ -77,7 +78,6 @@ export type SidePanel =
   | { kind: 'pins'; channelId: string };
 
 export type ModalState =
-  | { kind: 'support' }
   | { kind: 'apoio' }
   | { kind: 'explore' }
   | { kind: 'rules'; guildId: string }
@@ -137,6 +137,7 @@ export const useApp = create<AppState>(() => ({
   maxVoicePeers: 10,
   selectedGuildId: null,
   selectedChannelId: null,
+  supportPage: null,
   lastChannelByGuild: {},
   mobilePanel: 'nav',
   showMembers: true,
@@ -165,6 +166,7 @@ export function toast(message: string, ms = 3500) {
 
 export const openModal = (modal: ModalState) => set({ modal });
 export const closeModal = () => set({ modal: null });
+export const openSupportPage = (ticketId?: string) => set({ supportPage: { ticketId }, mobilePanel: "main", modal: null });
 
 export function findChannel(channelId: string | null): Channel | undefined {
   if (!channelId) return undefined;
@@ -196,7 +198,7 @@ export function findMember(guildId: string | null | undefined, userId: string): 
 
 /** Vai para o Início: abre a última conversa direta, ou a lista de amigos. */
 export function goHome(channelId: string | null = null) {
-  set({ selectedGuildId: null, selectedChannelId: channelId, mobilePanel: 'main' });
+  set({ selectedGuildId: null, selectedChannelId: channelId, supportPage: null, mobilePanel: 'main' });
   if (channelId) markRead(channelId);
 }
 
@@ -223,7 +225,7 @@ export function selectGuild(guildId: string) {
   const remembered = s.lastChannelByGuild[guildId];
   const channel =
     g.channels.find((c) => c.id === remembered && c.type === 'text') ?? g.channels.find((c) => c.type === 'text');
-  set({ selectedGuildId: guildId, selectedChannelId: channel?.id ?? null });
+  set({ selectedGuildId: guildId, selectedChannelId: channel?.id ?? null, supportPage: null });
   if (channel) markRead(channel.id);
 }
 
@@ -233,6 +235,7 @@ export function selectChannel(channelId: string) {
   set((s) => ({
     selectedGuildId: c.type === 'dm' ? null : c.guildId,
     selectedChannelId: c.id,
+    supportPage: null,
     lastChannelByGuild: c.type === 'text' ? { ...s.lastChannelByGuild, [c.guildId]: c.id } : s.lastChannelByGuild,
     mobilePanel: 'main',
     // painel da direita acompanha o canal: fixadas do canal novo; a busca continua se for o mesmo servidor

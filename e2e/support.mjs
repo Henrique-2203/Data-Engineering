@@ -95,6 +95,12 @@ try {
   assert(!(await pa.getByRole('dialog', { name: 'Novidades do Resenha' }).isVisible()), 'não aparece de novo');
   step('novidades: pop-up com o resumo, só fecha com "Entendi", gravado na conta (não volta)');
 
+  await pa.locator('.rail').getByRole('button', { name: 'Galera', exact: true }).click();
+  const regularChat = pa.locator('.main .chat');
+  await regularChat.waitFor();
+  assert(await regularChat.evaluate((el) => getComputedStyle(el).maxHeight) === 'none', 'chat do servidor não tem a altura limitada pelo Suporte');
+  step('chat do servidor mantém a altura normal');
+
   // ---------- suporte pela interface ----------
   await pa.getByRole('button', { name: /^Suporte/ }).click();
   await pa.getByText('Transmissão trava').click();
@@ -103,10 +109,10 @@ try {
   await pa.getByRole('button', { name: 'Novo chamado' }).click();
   await pa.getByLabel('Título').fill('Ruído de teclado');
   await pa.getByLabel('O que aconteceu?').fill('Meus amigos ouvem meu teclado na call.');
-  await pa.getByRole('dialog', { name: 'Novo chamado' }).getByRole('button', { name: 'Enviar', exact: true }).click();
+  await pa.getByRole('region', { name: 'Suporte', exact: true }).getByRole('button', { name: 'Enviar', exact: true }).click();
   await pa.getByText('Chamado aberto!').waitFor();
   await pa.getByText('Meus amigos ouvem meu teclado na call.').waitFor();
-  await pa.keyboard.press('Escape');
+  await pa.getByRole('button', { name: 'Voltar ao início' }).click();
 
   const pe = await open(equipe.token);
   await pe.goto(`${BASE}/app`);
@@ -128,6 +134,22 @@ try {
   await pa.getByRole('button', { name: 'Suporte', exact: true }).waitFor({ timeout: 5000 });
   step('suporte: chamado pelo app, equipe responde no painel, aviso de resposta nova some ao ler');
 
+  const own = (await api('/support', null, ana.token)).tickets.find((ticket) => ticket.subject === 'Ruído de teclado');
+  assert((await api('/support/' + own.id + '/close', {}, ana.token)).status === 404, 'quem abriu não encerra o chamado');
+  assert((await api('/support/' + own.id + '/reopen', { message: 'Ainda preciso de ajuda' }, ana.token)).status === 409, 'chamado ativo não reabre');
+  const desk = pe.locator('.support-desk');
+  await desk.getByRole('combobox').selectOption('all');
+  await desk.getByRole('button', { name: /Ruído de teclado/ }).click();
+  await desk.getByRole('button', { name: 'Encerrar', exact: true }).click();
+  await pe.getByRole('alertdialog').getByRole('button', { name: 'Encerrar', exact: true }).click();
+  await pa.getByRole('button', { name: 'Reabrir chamado' }).click();
+  await pa.getByPlaceholder('Explique o que voltou a acontecer').fill('O ruído voltou na chamada.');
+  await pa.getByRole('button', { name: 'Reabrir e enviar' }).click();
+  await pa.getByText('O ruído voltou na chamada.', { exact: true }).waitFor();
+  await pa.getByText('Ligue a Supressão de ruído', { exact: false }).waitFor();
+  await desk.getByText('O ruído voltou na chamada.', { exact: true }).waitFor();
+  step('suporte: equipe encerra, visitante reabre e ambos mantêm o histórico');
+
   // ---------- site separado do app ----------
   await pa.goto(`${BASE}/suporte`);
   await pa.getByRole('heading', { name: 'Suporte', exact: true }).waitFor();
@@ -135,7 +157,7 @@ try {
   await pa.getByText('Modo desempenho', { exact: false }).first().waitFor();
   await pa.getByRole('link', { name: 'Abrir um chamado no Resenha' }).click();
   await pa.waitForURL(`${BASE}/app`);
-  await pa.getByRole('dialog', { name: 'Suporte' }).waitFor();
+  await pa.getByRole('region', { name: 'Suporte', exact: true }).waitFor();
   await pa.goto(BASE);
   await pa.getByRole('link', { name: 'Abrir o Resenha' }).first().waitFor();
   await pa.getByRole('link', { name: 'Suporte' }).first().waitFor();

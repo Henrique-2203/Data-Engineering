@@ -3,7 +3,7 @@ import { PhoneCamera } from './components/PhoneCam';
 import type { DmChannel, Friend, Guild, PublicUser } from '../../shared/types';
 import { api, hasSession, markSession, migrateLegacySession, setUnauthorizedHandler } from './lib/api';
 import { connectSocket, disconnectSocket, refreshBlocks } from './lib/socket';
-import { findChannel, goHome, openModal, selectChannel, selectGuild, setDms, setFriends, setGuilds, useApp } from './store/app';
+import { findChannel, goHome, openModal, openSupportPage, selectChannel, selectGuild, setDms, setFriends, setGuilds, useApp } from './store/app';
 import { disablePush, initPush, pushActive } from './lib/push';
 import { pendingChangelog } from './components/Changelog';
 import { initHealth } from './lib/health';
@@ -44,7 +44,8 @@ const pendingChannel = { id: takeChannelFromUrl() };
 /** /app?camera=TOKEN: veio do QR Code da câmera do celular (em teste) */
 const pendingCamera = { token: new URLSearchParams(location.search).get('camera') };
 if (pendingCamera.token) history.replaceState(null, '', location.pathname);
-const pendingSupport = { open: new URLSearchParams(location.search).has('suporte') };
+const supportParam = new URLSearchParams(location.search).get('suporte');
+const pendingSupport = { open: supportParam !== null, id: supportParam && /^[\w-]{1,64}$/.test(supportParam) ? supportParam : (undefined as string | undefined) };
 if (pendingSupport.open) history.replaceState(null, '', location.pathname);
 
 /** Abre o canal da notificação (se ainda tenho acesso). */
@@ -84,6 +85,7 @@ function MainApp() {
     markSession(false);
     useApp.setState({
       me: null,
+      supportPage: null,
       guilds: {},
       guildOrder: [],
       dms: {},
@@ -155,7 +157,7 @@ function MainApp() {
     } else if (pendingSupport.open) {
       // veio do "Abrir um chamado" da página /suporte
       pendingSupport.open = false;
-      openModal({ kind: 'support' });
+      openSupportPage(pendingSupport.id);
     } else if (useApp.getState().pendingChangelog.length) {
       // novidades primeiro (o convite de e-mail fica para a próxima vez)
     }

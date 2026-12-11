@@ -214,10 +214,12 @@ export function connectSocket() {
       playSound('mention');
     }
   });
+  s.on('support:changed', () => window.dispatchEvent(new Event('resenha:support-admin-update')));
+  s.on('support:sync', () => window.dispatchEvent(new Event('resenha:support-sync')));
   s.on('support:update', () => {
     set((st) => ({ supportUnread: st.supportUnread + 1 }));
     window.dispatchEvent(new Event('resenha:support-update'));
-    if (useApp.getState().modal?.kind !== 'support') toast('💬 O suporte do Resenha respondeu seu chamado. Toque na boia (no pé da coluna de servidores) para ler.');
+    if (!useApp.getState().supportPage) toast('O suporte do Resenha respondeu seu chamado. Abra Suporte para ler.');
     playSound('mention');
   });
 
