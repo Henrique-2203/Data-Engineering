@@ -1,0 +1,29 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Capa</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#07080b;font-family:Inter,'Noto Color Emoji',sans-serif;color:#fff}
+.blob{position:absolute;border-radius:50%;filter:blur(150px);opacity:.55}
+#logo{position:absolute;left:60px;top:250px;width:110px;height:110px}#logo svg{width:100%;height:100%}
+#brand{position:absolute;left:190px;top:270px;font-weight:900;font-size:64px;letter-spacing:-2px}
+#t1{position:absolute;left:0;right:0;top:400px;text-align:center;font-weight:900;font-size:118px;line-height:1;letter-spacing:-5px;-webkit-text-stroke:12px #000;paint-order:stroke fill}
+#t1 b{color:#3ddc97}
+#t2{position:absolute;left:0;right:0;top:690px;text-align:center;font-weight:900;font-size:76px;letter-spacing:-2px;-webkit-text-stroke:10px #000;paint-order:stroke fill}
+#t2 i{font-style:normal;color:#ff4d5e}
+#panel{position:absolute;left:90px;top:860px;width:900px;height:560px;border-radius:30px;overflow:hidden;box-shadow:0 40px 100px rgba(0,0,0,.7),0 0 0 2px rgba(255,255,255,.1),0 0 90px rgba(61,220,151,.4);transform:rotate(-2deg)}
+#panel img{position:absolute;width:1000px;left:-50px;top:-30px}
+.chip{position:absolute;padding:16px 34px;border-radius:999px;font-weight:900;font-size:50px;box-shadow:0 14px 30px rgba(0,0,0,.5)}
+</style></head><body>
+<div class="blob" style="width:900px;height:900px;background:#3ddc97;left:-300px;top:-100px"></div>
+<div class="blob" style="width:800px;height:800px;background:#7c3aed;left:500px;top:900px"></div>
+<div class="blob" style="width:700px;height:700px;background:#ff3d7f;left:-100px;top:1300px"></div>
+<div id="logo"></div><div id="brand">Resenha</div>
+<div id="t1"><b>3 COISAS</b><br>que o Resenha faz</div>
+<div id="t2">e você <i>não sabe</i> 🤔</div>
+<div id="panel"><img src="../out/tres-topicos/shots/juntos-tela.png"></div>
+<div class="chip" style="left:60px;top:1380px;background:#3ddc97;color:#06281a;transform:rotate(-4deg)">🎁 Grátis</div>
+<div class="chip" style="left:330px;top:1460px;background:#fff;color:#111;transform:rotate(3deg)">🍿 Assistir juntos</div>
+<div class="chip" style="left:520px;top:1370px;background:#ff4d5e;transform:rotate(-2deg)">🔐 Sua senha</div>
+<script type="module">
+document.getElementById('logo').innerHTML = await (await fetch('../../client/public/icon.svg')).text();
+await Promise.all([...document.images].map(i=>i.decode()));await document.fonts.ready;window.ready=true;
+</script></body></html>
