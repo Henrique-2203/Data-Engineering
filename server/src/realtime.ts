@@ -19,6 +19,7 @@ import { youtubeDuration, youtubeVideoDetails } from './ytDuration.ts';
 import { assertNotBlocked, blockedByMe, blockedEitherWay } from './blocks.ts';
 import { HttpError } from './http.ts';
 import { limit } from './security.ts';
+import { isPresenceStatus, type PresenceShown, type PresenceStatus } from '../../shared/presence.ts';
 
 type Ack = (res: any) => void;
 
@@ -49,6 +50,11 @@ export class Realtime {
   shuttingDown = false;
   /** userId -> número de conexões abertas */
   private online = new Map<string, number>();
+  /** status MANUAL de quem está conectado (userId -> status). Vem do banco quando a primeira conexão abre. */
+  private manualPresence = new Map<string, PresenceStatus>();
+  /** "Online" que virou "Ausente" sozinho (nenhuma conexão visível por um tempo). O status manual sempre prevalece. */
+  private autoAway = new Set<string>();
+  private autoAwayTimers = new Map<string, ReturnType<typeof setTimeout>>();
   /** conexões com o Resenha visível na tela (userId -> socketIds): quem não tem nenhuma recebe notificação no celular */
   private activeSockets = new Map<string, Set<string>>();
   /** socketId -> estado de voz */
@@ -167,12 +173,87 @@ export class Realtime {
     (hidden.length ? to.except(hidden) : to).emit(event, payload);
   }
 
+  // ---------- Presença 2.0 ----------
+
+  /**
+   * O que TERCEIROS podem ver: 'online' | 'busy' | 'away', ou null. Null vale para desconectado E para invisível
+   * (status Indisponível): por dentro são coisas diferentes, por fora ninguém consegue distinguir.
+   */
+  shownPresence(userId: string): PresenceShown | null {
+    if (!this.online.has(userId)) return null;
+    const manual = this.manualPresence.get(userId) ?? 'online';
+    if (manual === 'unavailable') return null;
+    if (manual === 'online') return this.autoAway.has(userId) ? 'away' : 'online';
+    return manual;
+  }
+
+  /** só quem aparece como busy/away (quem é "online" é o padrão e não precisa de entrada) */
+  private shownDetails(ids: Iterable<string>): Record<string, PresenceShown> {
+    const out: Record<string, PresenceShown> = {};
+    for (const id of ids) {
+      const p = this.shownPresence(id);
+      if (p && p !== 'online') out[id] = p;
+    }
+    return out;
+  }
+
+  /** Avisa quem se relaciona com a pessoa (e os outros aparelhos dela) do que ela mostra agora. */
+  private async broadcastPresence(userId: string, withActivity: boolean) {
+    const shown = this.shownPresence(userId);
+    await this.emitRelated(userId, 'presence:update', { userId, online: !!shown, ...(shown ? { status: shown } : {}) });
+    if (withActivity) {
+      const act = this.activities.get(userId);
+      await this.emitRelated(userId, 'activity:update', { userId, activity: shown && act ? act : null });
+    }
+  }
+
+  /** Os aparelhos da própria pessoa sabem o status MANUAL dela (também quando está invisível). */
+  private emitSelfPresence(userId: string) {
+    this.emitUser(userId, 'presence:self', { status: this.manualPresence.get(userId) ?? 'online', auto: this.autoAway.has(userId) });
+  }
+
+  /** Troca o status manual (já validado e gravado pela rota). Sincroniza todas as sessões e quem se relaciona com a pessoa. */
+  async setManualPresence(userId: string, status: PresenceStatus) {
+    if (!isPresenceStatus(status) || !this.online.has(userId)) return;
+    const before = this.shownPresence(userId);
+    this.manualPresence.set(userId, status);
+    this.emitSelfPresence(userId);
+    // ficar invisível/visível muda também o "Jogando agora" que os outros veem
+    if (this.shownPresence(userId) !== before || !before) await this.broadcastPresence(userId, true);
+  }
+
+  /** Nenhuma conexão visível por um tempo: "Online" vira "Ausente" (só se o status manual for Online). Voltou a ver: desfaz. */
+  private refreshAutoAway(userId: string) {
+    const visible = (this.activeSockets.get(userId)?.size ?? 0) > 0;
+    if (visible) {
+      const t = this.autoAwayTimers.get(userId);
+      if (t) clearTimeout(t);
+      this.autoAwayTimers.delete(userId);
+      if (this.autoAway.delete(userId)) {
+        this.emitSelfPresence(userId);
+        void this.broadcastPresence(userId, false);
+      }
+      return;
+    }
+    if (this.autoAwayTimers.has(userId) || this.autoAway.has(userId) || !this.online.has(userId)) return;
+    const timer = setTimeout(() => {
+      this.autoAwayTimers.delete(userId);
+      if (!this.online.has(userId) || (this.activeSockets.get(userId)?.size ?? 0) > 0) return;
+      this.autoAway.add(userId);
+      this.emitSelfPresence(userId);
+      void this.broadcastPresence(userId, false);
+    }, config.autoAwayMs);
+    timer.unref?.();
+    this.autoAwayTimers.set(userId, timer);
+  }
+
   /** duas pessoas acabaram de se relacionar (amizade aceita, conversa nova): cada uma passa a ver a presença da outra */
   linkUsers(a: string, b: string) {
     for (const [x, y] of [[a, b], [b, a]] as const) {
-      if (this.online.has(y)) this.emitUser(x, 'presence:update', { userId: y, online: true });
+      const shown = this.shownPresence(y);
+      if (shown) this.emitUser(x, 'presence:update', { userId: y, online: true, status: shown });
       const act = this.activities.get(y);
-      if (act) this.emitUser(x, 'activity:update', { userId: y, activity: act });
+      if (act && shown) this.emitUser(x, 'activity:update', { userId: y, activity: act });
     }
   }
 
@@ -221,9 +302,11 @@ export class Realtime {
     void (async () => {
       const mates = await this.db.query<{ user_id: string }>('select user_id from members where guild_id = $1', [guildId]).catch(() => []);
       const ids = new Set(mates.map((m) => m.user_id));
-      this.emitUser(userId, 'presence:bulk', { online: [...this.online.keys()].filter((id) => ids.has(id)) });
-      // quem já estava no servidor passa a ver esta pessoa online
-      if (this.online.has(userId)) this.io.to(`guild:${guildId}`).emit('presence:update', { userId, online: true });
+      const visibleIds = [...this.online.keys()].filter((id) => ids.has(id) && this.shownPresence(id));
+      this.emitUser(userId, 'presence:bulk', { online: visibleIds, presence: this.shownDetails(visibleIds) });
+      // quem já estava no servidor passa a ver esta pessoa online (se ela não estiver invisível)
+      const shown = this.shownPresence(userId);
+      if (shown) this.io.to(`guild:${guildId}`).emit('presence:update', { userId, online: true, status: shown });
     })();
   }
 
@@ -325,25 +408,34 @@ export class Realtime {
     for (const g of guildIds) socket.join(`guild:${g}`);
 
     const count = (this.online.get(user.id) ?? 0) + 1;
+    if (count === 1) {
+      // o status manual vem do banco (a fonte da verdade), antes de qualquer um saber que a pessoa chegou
+      const [row] = await this.db.query<{ presence_status: string }>('select presence_status from users where id = $1', [user.id]).catch(() => []);
+      this.manualPresence.set(user.id, isPresenceStatus(row?.presence_status) ? row.presence_status : 'online');
+    }
     this.online.set(user.id, count);
-    // presença vai para todos: amigos podem não ter nenhum servidor em comum
-    if (count === 1) void this.emitRelated(user.id, 'presence:update', { userId: user.id, online: true });
+    // presença vai para todos: amigos podem não ter nenhum servidor em comum (quem está invisível não anuncia chegada)
+    if (count === 1 && this.shownPresence(user.id)) void this.broadcastPresence(user.id, false);
 
     const dmRows = await this.db.query<{ channel_id: string }>('select channel_id from dm_members where user_id = $1', [user.id]);
     const dmIds = new Set(dmRows.map((r) => r.channel_id));
     const related = await this.relatedTo(user.id);
     const hiddenIds = new Set(await blockedEitherWay(this.db, user.id).catch((): string[] => []));
     const visible = (id: string) => id === user.id || (related.ids.has(id) && !hiddenIds.has(id));
+    // quem aparece para MIM: relacionado, sem bloqueio e não invisível (o próprio eu sai pelo selfPresence)
+    const seenOnline = [...this.online.keys()].filter((id) => visible(id) && (id === user.id ? true : !!this.shownPresence(id)));
     const visibleVoice = [...this.voice.values()].filter((s) =>
       s.guildId ? guildIds.includes(s.guildId) && this.canSeeVoice(s, user.id) : dmIds.has(s.channelId),
     );
     socket.emit('ready', {
       socketId: socket.id,
-      online: [...this.online.keys()].filter(visible),
+      online: seenOnline,
+      presence: this.shownDetails(seenOnline),
+      selfPresence: { status: this.manualPresence.get(user.id) ?? 'online', auto: this.autoAway.has(user.id) },
       voiceStates: visibleVoice,
       djChannels: this.djChannelsFor(visibleVoice),
       maxVoicePeers: config.maxVoicePeers,
-      activities: Object.fromEntries([...this.activities].filter(([id]) => visible(id))),
+      activities: Object.fromEntries([...this.activities].filter(([id]) => visible(id) && (id === user.id || this.shownPresence(id)))),
     });
     for (const hook of this.connectHooks) void hook(user.id).catch((err) => console.warn('[realtime] hook de conexão', err));
     // ligação tocando para mim enquanto eu estava desconectado/recarregando
@@ -435,7 +527,8 @@ export class Realtime {
       if (current?.name === p.data.name && (current.kind ?? 'game') === kind && (current.details ?? null) === details) return;
       const activity: Activity = { name: p.data.name, startedAt: new Date().toISOString(), ...(kind === 'music' ? { kind, details } : {}) };
       this.activities.set(user.id, activity);
-      void this.emitRelated(user.id, 'activity:update', { userId: user.id, activity });
+      // Indisponível (invisível) suprime a divulgação automática do jogo
+      if (this.shownPresence(user.id)) void this.emitRelated(user.id, 'activity:update', { userId: user.id, activity });
     });
 
     socket.on('voice:update', (payload: unknown) => {
@@ -551,9 +644,16 @@ export class Realtime {
       this.setActive(user.id, socket.id, false);
       const left = (this.online.get(user.id) ?? 1) - 1;
       if (left <= 0) {
+        const wasShown = !!this.shownPresence(user.id);
         this.online.delete(user.id);
-        void this.emitRelated(user.id, 'presence:update', { userId: user.id, online: false });
-        if (this.activities.delete(user.id)) void this.emitRelated(user.id, 'activity:update', { userId: user.id, activity: null });
+        this.manualPresence.delete(user.id);
+        this.autoAway.delete(user.id);
+        const t = this.autoAwayTimers.get(user.id);
+        if (t) clearTimeout(t);
+        this.autoAwayTimers.delete(user.id);
+        // quem estava invisível não "sai": para os outros ela já estava desconectada
+        if (wasShown) void this.emitRelated(user.id, 'presence:update', { userId: user.id, online: false });
+        if (this.activities.delete(user.id) && wasShown) void this.emitRelated(user.id, 'activity:update', { userId: user.id, activity: null });
       } else {
         this.online.set(user.id, left);
       }
@@ -567,6 +667,7 @@ export class Realtime {
     else set.delete(socketId);
     if (set.size) this.activeSockets.set(userId, set);
     else this.activeSockets.delete(userId);
+    this.refreshAutoAway(userId);
   }
 
   /** As calls em que a pessoa está agora (normalmente uma). */
@@ -762,12 +863,13 @@ export class Realtime {
     if (!callee) return;
     // offline: toca mesmo assim. O celular dela recebe "fulano está te ligando" e, se abrir o Resenha
     // enquanto toca, a chamada aparece na hora (ver o 'connection': quem conecta recebe o call:ring).
-    const offline = !this.online.has(callee);
+    // invisível conta como "offline" para quem liga: o toque e o aviso no celular seguem iguais (não revela a diferença)
+    const offline = !this.shownPresence(callee);
     this.stopRing(channelId);
     if (offline) {
       socket.emit('call:ringing-offline', { channelId, userId: callee });
       void import('./push.ts')
-        .then(({ sendPush }) => sendPush(this.db, [callee], { title: `📞 ${caller.displayName} está te ligando`, body: 'Toque para abrir o Resenha e atender.', channelId, tag: `call-${channelId}` }))
+        .then(({ sendPush }) => sendPush(this.db, [callee], { title: `📞 ${caller.displayName} está te ligando`, body: 'Toque para abrir o Resenha e atender.', channelId, tag: `call-${channelId}`, essential: true }))
         .catch(() => {});
     }
     const timer = setTimeout(() => {
@@ -776,7 +878,7 @@ export class Realtime {
       this.io.to(socket.id).emit('call:missed', { channelId, userId: callee });
       if (!this.online.has(callee)) {
         void import('./push.ts')
-          .then(({ sendPush }) => sendPush(this.db, [callee], { title: `Chamada perdida de ${caller.displayName}`, body: 'Toque para ver a conversa.', channelId, tag: `call-${channelId}` }))
+          .then(({ sendPush }) => sendPush(this.db, [callee], { title: `Chamada perdida de ${caller.displayName}`, body: 'Toque para ver a conversa.', channelId, tag: `call-${channelId}`, essential: true }))
           .catch(() => {});
       }
     }, offline ? config.ringTimeoutMs + 15_000 : config.ringTimeoutMs);

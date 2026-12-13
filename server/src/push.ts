@@ -6,6 +6,7 @@ import type { Db } from './db.ts';
 import type { requireAuth } from './auth.ts';
 import { HttpError, parse, wrap } from './http.ts';
 import { limit } from './security.ts';
+import { busyUserIds } from './presence.ts';
 
 /**
  * Notificações no celular / com o site fechado (Web Push). O texto vai criptografado até o
@@ -50,6 +51,11 @@ export interface PushPayload {
   guildId?: string | null;
   tag?: string;
   kind?: 'test';
+  /**
+   * Aviso essencial (mensagem direta, menção, chamada recebida, segurança): chega mesmo em "Ocupado".
+   * Sem isto o aviso é considerado NÃO essencial e é silenciado para quem está Ocupado.
+   */
+  essential?: boolean;
 }
 
 /**
@@ -57,7 +63,12 @@ export interface PushPayload {
  * `onlyAway`: pula quem está com o Resenha aberto e visível em algum aparelho (lá a página já avisa).
  */
 export async function sendPush(db: Db, userIds: string[], payload: PushPayload, opts: { onlyAway?: { isActive(userId: string): boolean } } = {}) {
-  const targets = [...new Set(userIds)].filter((id) => !opts.onlyAway?.isActive(id));
+  let targets = [...new Set(userIds)].filter((id) => !opts.onlyAway?.isActive(id));
+  // Ocupado: só chegam os avisos essenciais (respeita o que a pessoa escolheu, mesmo com o app fechado)
+  if (targets.length && !payload.essential && payload.kind !== 'test') {
+    const busy = await busyUserIds(db, targets);
+    if (busy.size) targets = targets.filter((id) => !busy.has(id));
+  }
   if (!targets.length) return 0;
   const subs = await db.query<{ id: string; user_id: string; endpoint: string; p256dh: string; auth: string }>(
     'select id, user_id, endpoint, p256dh, auth from push_subscriptions where user_id = any($1)',

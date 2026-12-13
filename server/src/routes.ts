@@ -49,6 +49,7 @@ import { type MemberAccess, canSee, channelAudience, guildUsage, loadChannel, me
 import { Perm, has } from '../../shared/permissions.ts';
 import { siteVersion } from './version.ts';
 import { registerProfileRoutes } from './profile.ts';
+import { registerPresenceRoutes } from './presence.ts';
 import { registerExpressionRoutes, usableExpression } from './expressions.ts';
 import { isPlatformAdmin, registerReportRoutes } from './reports.ts';
 import { registerWaitlistRoutes } from './waitlist.ts';
@@ -147,7 +148,7 @@ export function createRoutes(db: Db, rt: Realtime) {
       (message.poll ? `📊 ${message.poll.question}` : message.attachments.length ? '📎 Arquivo' : message.sticker ? 'Figurinha' : '');
     if (!c.guildId) {
       const others = (await dmMemberIds(db, c.id)).filter((id) => id !== author.id);
-      await sendPush(db, others, { title: author.displayName, body: preview, channelId: c.id, tag: c.id }, { onlyAway: rt });
+      await sendPush(db, others, { title: author.displayName, body: preview, channelId: c.id, tag: c.id, essential: true }, { onlyAway: rt });
       return;
     }
     const audience = await channelAudience(db, c);
@@ -168,7 +169,7 @@ export function createRoutes(db: Db, rt: Realtime) {
     await sendPush(
       db,
       targets,
-      { title: `${author.displayName} em #${c.name}`, body: preview, channelId: c.id, guildId: c.guildId, tag: c.id },
+      { title: `${author.displayName} em #${c.name}`, body: preview, channelId: c.id, guildId: c.guildId, tag: c.id, essential: true },
       { onlyAway: rt },
     );
   }
@@ -575,6 +576,7 @@ export function createRoutes(db: Db, rt: Realtime) {
   registerSocialRoutes(r, db, rt, auth);
   registerGuildRoutes(r, db, rt, auth);
   registerProfileRoutes(r, db, rt, auth);
+  registerPresenceRoutes(r, db, rt, auth);
   registerExpressionRoutes(r, db, rt, auth);
   registerSecurityRoutes(r, db, rt, auth);
   registerAccountRoutes(r, db, rt, auth);

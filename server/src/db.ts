@@ -177,6 +177,8 @@ alter table users add column if not exists links jsonb not null default '[]';
 alter table users add column if not exists status_text text;
 alter table users add column if not exists status_emoji text;
 alter table users add column if not exists status_expires_at timestamptz;
+-- Avatar & Presence 2.0: status manual de presença (online, busy, away, unavailable), por conta
+alter table users add column if not exists presence_status text not null default 'online';
 
 -- v6: emojis, figurinhas, soundboard e perfil por servidor
 create table if not exists expressions (

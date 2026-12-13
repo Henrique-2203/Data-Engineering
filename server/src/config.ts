@@ -23,6 +23,8 @@ export const config = {
   maxVoicePeers: Number(process.env.MAX_VOICE_PEERS ?? 10),
   /** quanto tempo uma ligação de DM toca antes de virar "não atendeu" */
   ringTimeoutMs: Number(process.env.RING_TIMEOUT_MS ?? 30_000),
+  /** sem nenhuma aba visível por este tempo, quem está "Online" passa a "Ausente" sozinho (status manual sempre prevalece) */
+  autoAwayMs: Number(process.env.PRESENCE_AUTO_AWAY_MS ?? 10 * 60_000),
   /** tamanho máximo de cada imagem enviada (o navegador já reduz fotos grandes antes) */
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB ?? 8),
   /** tamanho máximo do banco: acima disso novos arquivos guardados NO BANCO são recusados (Neon grátis = 512 MB) */
