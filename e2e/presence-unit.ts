@@ -84,11 +84,11 @@ const sentTest = await sendPush(db, ['u-busy'], { title: 'Teste', body: 'Notific
 assert.equal(sentTest, 1, 'o teste de notificação que a própria pessoa pede sempre chega');
 ok('Ocupado: avisos não essenciais silenciados; mensagens, chamadas e segurança continuam');
 
-assert.equal(screenCountsForIndicator({ isSelf: false, inSameCall: false, blockedByAudience: false }), false, 'tela de quem está em outra call não entra no indicador');
-assert.equal(screenCountsForIndicator({ isSelf: false, inSameCall: true, blockedByAudience: true }), false, 'fora da audiência da transmissão: não entra');
-assert.equal(screenCountsForIndicator({ isSelf: false, inSameCall: true, blockedByAudience: false }), true, 'na call e na audiência: entra');
-assert.equal(screenCountsForIndicator({ isSelf: true, inSameCall: false, blockedByAudience: false }), true, 'a própria pessoa sempre se vê');
-const fora = indicatorFor('online', { screen: screenCountsForIndicator({ isSelf: false, inSameCall: true, blockedByAudience: true }), voice: true });
+assert.equal(screenCountsForIndicator({ isSelf: false, inSameCall: false, confirmedByServer: false }), false, 'tela de quem está em outra call não entra no indicador');
+assert.equal(screenCountsForIndicator({ isSelf: false, inSameCall: true, confirmedByServer: false }), false, 'estado DESCONHECIDO (sem screen:access positivo) ou fora da audiência: não entra (falha fechado)');
+assert.equal(screenCountsForIndicator({ isSelf: false, inSameCall: true, confirmedByServer: true }), true, 'na call e na audiência: entra');
+assert.equal(screenCountsForIndicator({ isSelf: true, inSameCall: false, confirmedByServer: true }), true, 'a própria pessoa sempre se vê');
+const fora = indicatorFor('online', { screen: screenCountsForIndicator({ isSelf: false, inSameCall: true, confirmedByServer: false }), voice: true });
 assert.equal(fora.symbol, 'voice', 'fora da audiência o indicador mostra voz, não tela');
 ok('indicador de tela respeita a audiência da transmissão');
 

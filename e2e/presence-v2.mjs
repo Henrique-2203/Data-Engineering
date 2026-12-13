@@ -258,6 +258,22 @@ try {
   check(!sAna.events.slice(mD).some((e) => e.ev === 'activity:update' && e.payload.userId === edu.user.id && e.payload.activity?.name === 'Jogo secreto'), 'jogo iniciado já invisível nunca é divulgado');
   await close(e3);
   step('7b) transições rápidas em invisível: nada obsoleto fica publicado');
+
+  // ---------- 8. confirmação POSITIVA da audiência da tela (o indicador falha fechado sem ela) ----------
+  const accessOf = (s, sid) => of(s, 'screen:access').filter((e) => e.payload.socketId === sid);
+  const sA = await connect(ana.token), sB = await connect(bia.token);
+  await join(sA, voz);
+  await join(sB, voz);
+  const mS = sB.events.length;
+  sA.emit('voice:update', { screen: true });
+  check(await waitFor(() => sB.events.slice(mS).some((e) => e.ev === 'screen:access' && e.payload.socketId === sA.id && e.payload.allowed === true)), 'transmissão aberta: quem já está na call recebe confirmação positiva');
+  const sC = await connect(edu.token);
+  await join(sC, voz);
+  check(await waitFor(() => accessOf(sC, sA.id).at(-1)?.payload.allowed === true), 'quem entra depois numa transmissão em andamento recebe a confirmação positiva');
+  await new Promise((res) => sA.emit('screen:audience', { mode: 'only', userIds: [bia.user.id] }, res));
+  check(await waitFor(() => accessOf(sC, sA.id).at(-1)?.payload.allowed === false), 'mudou a audiência: quem ficou de fora recebe allowed=false');
+  check(accessOf(sB, sA.id).at(-1)?.payload.allowed === true, 'quem continua na audiência segue confirmado');
+  step('8) screen:access positivo ao iniciar, ao entrar depois e ao mudar a audiência');
 } catch (err) {
   fails.push(`erro no teste: ${err?.stack ?? err}`);
 } finally {

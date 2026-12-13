@@ -31,7 +31,7 @@ function flagsKey(st: ReturnType<typeof useApp.getState>, userId: string): strin
     if (v.userId !== userId) continue;
     voice = 1;
     if (v.camera) camera = 1;
-    const canSeeScreen = screenCountsForIndicator({ isSelf: st.me?.id === userId, inSameCall: vc.status !== 'idle' && vc.channelId === v.channelId, blockedByAudience: !!vc.screenBlocked[v.socketId] });
+    const canSeeScreen = screenCountsForIndicator({ isSelf: st.me?.id === userId, inSameCall: vc.status !== 'idle' && vc.channelId === v.channelId, confirmedByServer: !!vc.screenAllowed[v.socketId] && !vc.screenBlocked[v.socketId] });
     if (v.screen && canSeeScreen) screen = 1;
   }
   const act = st.activities[userId];
@@ -51,7 +51,7 @@ export function useViewedPresence(userId: string | undefined): { presence: Viewe
     return st.online[userId] ? st.presence[userId] ?? 'online' : 'offline';
   });
   // reavalia também quando a minha call/audiência muda (a chave de tela depende disso)
-  useVoice((v) => `${v.status}|${v.channelId}|${Object.keys(v.screenBlocked).join(',')}`);
+  useVoice((v) => `${v.status}|${v.channelId}|${Object.keys(v.screenBlocked).join(',')}|${Object.keys(v.screenAllowed).join(',')}`);
   const key = useApp((st) => (userId ? flagsKey(st, userId) : '0000'));
   return { presence, flags: flagsFromKey(key) };
 }

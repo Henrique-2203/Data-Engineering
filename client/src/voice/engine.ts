@@ -152,9 +152,15 @@ class VoiceEngine {
       if (getV().status === 'idle') return;
       setV((s) => {
         const screenBlocked = { ...s.screenBlocked };
-        if (allowed) delete screenBlocked[socketId];
-        else screenBlocked[socketId] = true;
-        return { screenBlocked };
+        const screenAllowed = { ...s.screenAllowed };
+        if (allowed) {
+          delete screenBlocked[socketId];
+          screenAllowed[socketId] = true;
+        } else {
+          screenBlocked[socketId] = true;
+          delete screenAllowed[socketId];
+        }
+        return { screenBlocked, screenAllowed };
       });
       if (!allowed && getV().watching[socketId]) this.watch(socketId, false);
     });
@@ -379,6 +385,7 @@ class VoiceEngine {
       streamInfo: {},
       streamHint: {},
       screenBlocked: {},
+      screenAllowed: {},
       focus: null,
       audioBlocked: false,
       pttActive: false,

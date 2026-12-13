@@ -42,6 +42,14 @@ export function onSocketReady(fn: (s: Socket) => void) {
 const set = useApp.setState;
 
 /** guarda só quem está Ocupado ou Ausente (o resto é Online) */
+function dropScreenAllowed(socketId: string) {
+  const cur = useVoice.getState().screenAllowed;
+  if (!cur[socketId]) return;
+  const next = { ...cur };
+  delete next[socketId];
+  useVoice.setState({ screenAllowed: next });
+}
+
 function onlyBusyAway(p: Record<string, PresenceShown> | undefined): Record<string, 'busy' | 'away'> {
   return Object.fromEntries(Object.entries(p ?? {}).filter(([, v]) => v === 'busy' || v === 'away')) as Record<string, 'busy' | 'away'>;
 }
@@ -194,15 +202,18 @@ export function connectSocket() {
     if (prev && !prev.screen && v.screen && v.socketId !== s.id && v.channelId === useVoice.getState().channelId) {
       if (!isBusyNow()) playSound('stream');
     }
+    // a transmissão começou, parou ou recomeçou: a confirmação de audiência anterior não vale mais (o servidor manda outra)
+    if (!prev || prev.screen !== v.screen) dropScreenAllowed(v.socketId);
     set((st) => ({ voiceStates: { ...st.voiceStates, [v.socketId]: v } }));
   });
-  s.on('voice:state-remove', ({ socketId }: { socketId: string }) =>
+  s.on('voice:state-remove', ({ socketId }: { socketId: string }) => {
+    dropScreenAllowed(socketId);
     set((st) => {
       const next = { ...st.voiceStates };
       delete next[socketId];
       return { voiceStates: next };
-    }),
-  );
+    });
+  });
   s.on('voice:states', ({ guildId, states }: { guildId: string; states: VoiceState[] }) =>
     set((st) => ({
       voiceStates: {

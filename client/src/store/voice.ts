@@ -51,6 +51,8 @@ export interface VoiceStore {
   streamHint: Record<string, number>;
   /** transmissões que NÃO posso assistir (quem transmite escolheu outras pessoas): socketId -> true */
   screenBlocked: Record<string, true>;
+  /** transmissões que o servidor CONFIRMOU que posso assistir (só o indicador de presença usa; sem confirmação = desconhecido = não mostra): socketId -> true */
+  screenAllowed: Record<string, true>;
   /** fechei o "Assistir juntos" só para mim (continua para os outros) */
   togetherHidden: boolean;
   /** estou ouvindo o Resenha Bot (DJ)? Cada um escolhe: o som não começa sozinho para quem não pediu a música */
@@ -99,6 +101,7 @@ export const useVoice = create<VoiceStore>(() => ({
   streamInfo: {},
   streamHint: {},
   screenBlocked: {},
+  screenAllowed: {},
   togetherHidden: false,
   djListen: false,
   callChat: [],

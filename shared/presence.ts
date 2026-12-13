@@ -111,8 +111,9 @@ export function avatarLayers(size: number): { indicator: boolean; badge: boolean
 
 /**
  * A transmissão de tela só entra no indicador de quem pode mesmo assisti-la: a própria pessoa, ou alguém que está na MESMA call
- * e que o servidor não deixou de fora da audiência. Para os demais, o indicador cai para câmera/voz.
+ * e para quem o servidor CONFIRMOU a audiência (`screen:access` com allowed=true). Desconhecido = não. Para os demais, o indicador cai para câmera/voz.
  */
-export function screenCountsForIndicator(o: { isSelf: boolean; inSameCall: boolean; blockedByAudience: boolean }): boolean {
-  return o.isSelf || (o.inSameCall && !o.blockedByAudience);
+export function screenCountsForIndicator(o: { isSelf: boolean; inSameCall: boolean; confirmedByServer: boolean }): boolean {
+  // falha fechado: sem confirmação positiva do servidor (estado desconhecido) a tela NÃO entra no indicador
+  return o.isSelf || (o.inSameCall && o.confirmedByServer);
 }

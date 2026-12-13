@@ -592,9 +592,12 @@ export class Realtime {
         })
         .safeParse(payload);
       if (!state || !p.success) return;
-      if (p.data.screen && !state.screen) bump('screen_share');
+      const screenStarts = !!p.data.screen && !state.screen;
+      if (screenStarts) bump('screen_share');
       Object.assign(state, p.data);
       this.emitVoice(state, 'voice:state', state);
+      // quem entra numa transmissão que começa agora recebe a confirmação POSITIVA de que pode assistir (o indicador só mostra tela com ela)
+      if (screenStarts) void this.sendScreenAccess(socket.id);
     });
 
     // Assistir juntos (YouTube sincronizado): qualquer pessoa da call controla
@@ -848,8 +851,9 @@ export class Realtime {
       this.io.to(peer.socketId).emit('voice:peer-joined', { socketId: socket.id, userId: user.id });
     }
     // transmissões restritas já em andamento: conta a quem chegou se pode assistir
-    for (const sid of this.screenAudience.keys()) {
-      if (this.voice.get(sid)?.channelId === state.channelId) void this.sendScreenAccess(sid, [socket.id]);
+    // (também as abertas a todos: o indicador de tela só aparece com confirmação positiva do servidor)
+    for (const v of this.voice.values()) {
+      if (v.socketId !== socket.id && v.channelId === state.channelId && (v.screen || this.screenAudience.has(v.socketId))) void this.sendScreenAccess(v.socketId, [socket.id]);
     }
     this.emitVoice(state, 'voice:state', state);
 
