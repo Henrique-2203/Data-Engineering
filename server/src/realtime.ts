@@ -1161,11 +1161,16 @@ export class Realtime {
   private async sendScreenAccess(streamerSid: string, only?: string[]) {
     const st = this.voice.get(streamerSid);
     if (!st) return;
+    const channelId = st.channelId;
+    const audience = this.screenAudience.get(streamerSid);
     const targets = only ?? [...this.voice.values()].filter((v) => v.channelId === st.channelId && v.socketId !== streamerSid).map((v) => v.socketId);
     for (const sid of targets) {
       const v = this.voice.get(sid);
-      if (!v) continue;
+      if (!v || v.channelId !== channelId) continue;
       const allowed = await this.canWatchScreen(streamerSid, v.userId).catch(() => false);
+      // Uma mudança de audiência inicia outra consulta. Descarte o resultado anterior mesmo se ele terminar depois.
+      if (this.voice.get(streamerSid) !== st || this.screenAudience.get(streamerSid) !== audience) return;
+      if (this.voice.get(sid) !== v || v.channelId !== channelId) continue;
       this.io.to(sid).emit('screen:access', { socketId: streamerSid, allowed });
     }
   }
