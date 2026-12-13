@@ -26,6 +26,8 @@ let ip = 1;
 const call = async (method, p, token, body, extra = {}) => {
   const res = await fetch(`${BASE}/api${p}`, {
     method,
+    // Só importa a autorização da rota local, inclusive quando ela devolve um redirecionamento de download.
+    redirect: 'manual',
     headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.20.${(ip >> 8) % 250}.${ip++ % 250}`, ...(token ? { authorization: `Bearer ${token}` } : {}), ...extra },
     body: body !== undefined ? JSON.stringify(body) : method === 'GET' || method === 'HEAD' || method === 'DELETE' ? undefined : '{}',
   });
