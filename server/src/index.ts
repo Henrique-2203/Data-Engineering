@@ -128,7 +128,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ error: 'Erro interno do servidor.' });
 });
 
-http.listen(config.port, () => {
+http.listen({ port: config.port, host: process.env.RESENHA_LISTEN_HOST || undefined }, () => {
   console.log(`[resenha] rodando em http://localhost:${config.port}`);
 });
 
