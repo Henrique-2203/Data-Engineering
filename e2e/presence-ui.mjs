@@ -207,6 +207,7 @@ try {
       await pm.getByRole('region', { name: 'Suporte', exact: true }).waitFor({ timeout: 8000 });
       await pm.getByRole('button', { name: 'Abrir menu' }).first().click();
       assert((await nav.getByRole('button', { name: /Você/ }).getAttribute('aria-current')) === 'page', 'com o Suporte aberto, "Você" fica ativo');
+      assert((await nav.locator('[aria-current="page"]').count()) === 1, 'só um item ativo');
       await nav.getByRole('button', { name: /Você/ }).click();
       await pm.locator('.novo-voce-head').getByTestId('presence-trigger').click();
       const sheet = pm.getByTestId('presence-menu');

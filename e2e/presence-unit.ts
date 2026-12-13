@@ -5,7 +5,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
-  ACTIVITY_PRIORITY, PRESENCE_INFO, PRESENCE_STATUSES, activeActivities, avatarLayers, indicatorFor, isPresenceStatus, topActivity,
+  ACTIVITY_PRIORITY, PRESENCE_INFO, PRESENCE_STATUSES, activeActivities, avatarLayers, indicatorFor, isPresenceStatus, screenCountsForIndicator, topActivity,
 } from '../shared/presence.ts';
 
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), 'resenha-presence-unit-'));
@@ -83,6 +83,14 @@ assert.equal(sentEssential, 4, 'aviso essencial (mensagem, segurança, chamada) 
 const sentTest = await sendPush(db, ['u-busy'], { title: 'Teste', body: 'Notificações ligadas', kind: 'test' });
 assert.equal(sentTest, 1, 'o teste de notificação que a própria pessoa pede sempre chega');
 ok('Ocupado: avisos não essenciais silenciados; mensagens, chamadas e segurança continuam');
+
+assert.equal(screenCountsForIndicator({ isSelf: false, inSameCall: false, blockedByAudience: false }), false, 'tela de quem está em outra call não entra no indicador');
+assert.equal(screenCountsForIndicator({ isSelf: false, inSameCall: true, blockedByAudience: true }), false, 'fora da audiência da transmissão: não entra');
+assert.equal(screenCountsForIndicator({ isSelf: false, inSameCall: true, blockedByAudience: false }), true, 'na call e na audiência: entra');
+assert.equal(screenCountsForIndicator({ isSelf: true, inSameCall: false, blockedByAudience: false }), true, 'a própria pessoa sempre se vê');
+const fora = indicatorFor('online', { screen: screenCountsForIndicator({ isSelf: false, inSameCall: true, blockedByAudience: true }), voice: true });
+assert.equal(fora.symbol, 'voice', 'fora da audiência o indicador mostra voz, não tela');
+ok('indicador de tela respeita a audiência da transmissão');
 
 console.log('\n✓ Presença 2.0 (unidade): tudo certo');
 process.exit(0);

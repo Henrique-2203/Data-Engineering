@@ -1,7 +1,8 @@
 import { useApp, toast } from '../store/app';
+import { useVoice } from '../store/voice';
 import { api, ApiError } from './api';
 import {
-  PRESENCE_INFO, indicatorFor, type ActivityFlags, type IndicatorSpec, type PresenceStatus, type ViewedPresence,
+  PRESENCE_INFO, indicatorFor, screenCountsForIndicator, type ActivityFlags, type IndicatorSpec, type PresenceStatus, type ViewedPresence,
 } from '../../../shared/presence';
 
 /**
@@ -17,14 +18,21 @@ export function myViewedPresence(st: { myPresence: PresenceStatus; myPresenceAut
   return st.myPresence;
 }
 
-/** Chave curta e comparável por valor (evita re-renderizar todo avatar a cada mudança do mapa de voz). */
+/**
+ * Chave curta e comparável por valor (evita re-renderizar todo avatar a cada mudança do mapa de voz).
+ * Transmissão de tela: só conta para o indicador quando eu realmente posso assistir àquela transmissão, isto é, estou na MESMA
+ * call e o servidor não me marcou como fora da audiência (`screenBlocked`, vindo de `screen:access`). Para quem está fora da call ou da
+ * audiência, o indicador cai para câmera/voz: o estado da sala continua igual, só o novo selo não revela a transmissão.
+ */
 function flagsKey(st: ReturnType<typeof useApp.getState>, userId: string): string {
+  const vc = useVoice.getState();
   let screen = 0, camera = 0, voice = 0;
   for (const v of Object.values(st.voiceStates)) {
     if (v.userId !== userId) continue;
     voice = 1;
     if (v.camera) camera = 1;
-    if (v.screen) screen = 1;
+    const canSeeScreen = screenCountsForIndicator({ isSelf: st.me?.id === userId, inSameCall: vc.status !== 'idle' && vc.channelId === v.channelId, blockedByAudience: !!vc.screenBlocked[v.socketId] });
+    if (v.screen && canSeeScreen) screen = 1;
   }
   const act = st.activities[userId];
   const game = act && act.kind !== 'music' ? 1 : 0;
@@ -42,6 +50,8 @@ export function useViewedPresence(userId: string | undefined): { presence: Viewe
     if (st.me?.id === userId) return myViewedPresence(st);
     return st.online[userId] ? st.presence[userId] ?? 'online' : 'offline';
   });
+  // reavalia também quando a minha call/audiência muda (a chave de tela depende disso)
+  useVoice((v) => `${v.status}|${v.channelId}|${Object.keys(v.screenBlocked).join(',')}`);
   const key = useApp((st) => (userId ? flagsKey(st, userId) : '0000'));
   return { presence, flags: flagsFromKey(key) };
 }

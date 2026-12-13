@@ -108,3 +108,11 @@ export function avatarLayers(size: number): { indicator: boolean; badge: boolean
     badgeSize: Math.max(14, Math.round(size * 0.32)),
   };
 }
+
+/**
+ * A transmissão de tela só entra no indicador de quem pode mesmo assisti-la: a própria pessoa, ou alguém que está na MESMA call
+ * e que o servidor não deixou de fora da audiência. Para os demais, o indicador cai para câmera/voz.
+ */
+export function screenCountsForIndicator(o: { isSelf: boolean; inSameCall: boolean; blockedByAudience: boolean }): boolean {
+  return o.isSelf || (o.inSameCall && !o.blockedByAudience);
+}

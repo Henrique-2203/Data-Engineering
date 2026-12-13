@@ -370,6 +370,8 @@ export function BottomNav() {
   const avisos = useApp((s) => s.friends.filter((f) => f.status === 'incoming').length + Object.values(s.mentions).reduce((n, m) => n + (m > 0 ? 1 : 0), 0));
   const serverUnread = useApp((s) => s.guildOrder.some((gid) => s.guilds[gid]?.channels.some((c) => s.unread[c.id])));
   const me = useApp((s) => s.me);
+  // só UM item fica ativo: com o Suporte aberto (a partir de qualquer seção) o ativo é "Você", que é onde o Suporte mora
+  const activeId: MobileSection = supportActive ? 'voce' : section;
   const items: { id: MobileSection; label: string; icon: React.ReactNode; badge?: number; dot?: boolean }[] = [
     { id: 'inicio', label: 'Início', icon: <Home size={22} /> },
     { id: 'servidores', label: 'Servidores', icon: <LayoutGrid size={22} />, dot: serverUnread },
@@ -382,7 +384,7 @@ export function BottomNav() {
       <CallControls compact />
       <nav className="novo-bottomnav" aria-label="Seções do Resenha">
         {items.map((it) => (
-          <button key={it.id} type="button" data-nav={it.id} className={(it.id === 'voce' ? supportActive || section === 'voce' : section === it.id) ? 'active' : ''} aria-current={(it.id === 'voce' ? supportActive || section === 'voce' : section === it.id) ? 'page' : undefined} onClick={() => goSection(it.id)}>
+          <button key={it.id} type="button" data-nav={it.id} className={activeId === it.id ? 'active' : ''} aria-current={activeId === it.id ? 'page' : undefined} onClick={() => goSection(it.id)}>
             <span className="novo-bn-icon">
               {it.icon}
               {!!it.badge && <span className="novo-badge mention">{it.badge > 99 ? '99+' : it.badge}</span>}
@@ -491,8 +493,8 @@ function AvisosScreen() {
 
 function VoceScreen({ onLogout }: { onLogout(): void }) {
   const me = useApp((s) => s.me);
-  if (!me) return null;
   const supportUnread = useApp((s) => s.supportUnread);
+  if (!me) return null;
   const rows: { label: string; onClick(): void; tone?: 'accent' | 'danger' }[] = [
     { label: 'Conta e segurança', onClick: () => openModal({ kind: 'userSettings', section: 'account' }) },
     { label: 'Aparência e layout', onClick: () => openModal({ kind: 'userSettings', section: 'appearance' }) },

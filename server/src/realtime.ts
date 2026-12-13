@@ -165,12 +165,28 @@ export class Realtime {
   }
 
   /** manda o evento só para quem se relaciona com a pessoa (e para os outros aparelhos dela) */
-  async emitRelated(userId: string, event: string, payload: unknown) {
+  async emitRelated(userId: string, event: string, payload: unknown | (() => unknown)) {
     const { rooms } = await this.relatedTo(userId).catch(() => ({ rooms: [] as string[] }));
     // quem tem bloqueio com a pessoa não recebe presença/atividade/perfil dela (e ela não recebe os dele)
     const hidden = (await blockedEitherWay(this.db, userId).catch((): string[] => [])).map((id) => `user:${id}`);
+    // Presença 2.0: o conteúdo é calculado AGORA, depois das consultas acima (que são assíncronas): se o status mudou
+    // enquanto esperávamos, nunca sai um aviso velho (nem "online" de quem acabou de ficar invisível).
+    const body = typeof payload === 'function' ? (payload as () => unknown)() : payload;
+    if (body === undefined) return;
     const to = this.io.to([`user:${userId}`, ...rooms]);
-    (hidden.length ? to.except(hidden) : to).emit(event, payload);
+    (hidden.length ? to.except(hidden) : to).emit(event, body);
+  }
+
+  /** o que os outros devem saber da presença de alguém neste instante */
+  private presenceNow(userId: string) {
+    const shown = this.shownPresence(userId);
+    return { userId, online: !!shown, ...(shown ? { status: shown } : {}) };
+  }
+
+  /** a atividade (jogo/música) que os outros podem ver neste instante: nenhuma se a pessoa está invisível ou desconectada */
+  private activityNow(userId: string) {
+    const act = this.activities.get(userId);
+    return { userId, activity: this.shownPresence(userId) && act ? act : null };
   }
 
   // ---------- Presença 2.0 ----------
@@ -199,12 +215,8 @@ export class Realtime {
 
   /** Avisa quem se relaciona com a pessoa (e os outros aparelhos dela) do que ela mostra agora. */
   private async broadcastPresence(userId: string, withActivity: boolean) {
-    const shown = this.shownPresence(userId);
-    await this.emitRelated(userId, 'presence:update', { userId, online: !!shown, ...(shown ? { status: shown } : {}) });
-    if (withActivity) {
-      const act = this.activities.get(userId);
-      await this.emitRelated(userId, 'activity:update', { userId, activity: shown && act ? act : null });
-    }
+    await this.emitRelated(userId, 'presence:update', () => this.presenceNow(userId));
+    if (withActivity) await this.emitRelated(userId, 'activity:update', () => this.activityNow(userId));
   }
 
   /** Os aparelhos da própria pessoa sabem o status MANUAL dela (também quando está invisível). */
@@ -407,15 +419,51 @@ export class Realtime {
     const guildIds = rows.map((r) => r.guild_id);
     for (const g of guildIds) socket.join(`guild:${g}`);
 
-    const count = (this.online.get(user.id) ?? 0) + 1;
-    if (count === 1) {
-      // o status manual vem do banco (a fonte da verdade), antes de qualquer um saber que a pessoa chegou
-      const [row] = await this.db.query<{ presence_status: string }>('select presence_status from users where id = $1', [user.id]).catch(() => []);
-      this.manualPresence.set(user.id, isPresenceStatus(row?.presence_status) ? row.presence_status : 'online');
+    // O status manual vem do banco (a fonte da verdade). A leitura é feita ANTES de contar a sessão: depois do await, a contagem e o
+    // registro abaixo acontecem de forma síncrona, então duas primeiras sessões simultâneas nunca calculam "1" as duas.
+    // Se a consulta falhar, NÃO divulgamos Online: a pessoa fica invisível (Indisponível) até conseguir escolher de novo.
+    let loaded: PresenceStatus = 'unavailable';
+    try {
+      if (process.env.PRESENCE_TEST_DELAY_MS) await new Promise((r) => setTimeout(r, Number(process.env.PRESENCE_TEST_DELAY_MS))); // só nos testes: alarga a janela da corrida
+      const [row] = await this.db.query<{ presence_status: string }>('select presence_status from users where id = $1', [user.id]);
+      loaded = isPresenceStatus(row?.presence_status) ? row.presence_status : 'online';
+    } catch {
+      loaded = 'unavailable';
     }
+    if (!socket.connected) return; // desistiu antes de terminar de entrar: nada foi registrado ainda
+    const count = (this.online.get(user.id) ?? 0) + 1;
+    if (count === 1) this.manualPresence.set(user.id, loaded);
     this.online.set(user.id, count);
     // presença vai para todos: amigos podem não ter nenhum servidor em comum (quem está invisível não anuncia chegada)
     if (count === 1 && this.shownPresence(user.id)) void this.broadcastPresence(user.id, false);
+
+    // registrado já aqui (sem nenhum await entre contar a sessão e este ponto): se ela cair durante o resto da entrada, a contagem desce
+    // 'disconnecting' (e não 'disconnect') porque aqui socket.rooms ainda está preenchido.
+    socket.on('disconnecting', () => {
+      // servidor desligando para atualizar: NÃO avisa que todo mundo saiu da call (os apps mantêm a
+      // voz, que é direta entre os aparelhos, e voltam sozinhos para o servidor novo)
+      if (this.shuttingDown) return;
+      this.phoneCam.end(socket.id, 'closed');
+      this.leaveVoice(socket.id);
+      this.setActive(user.id, socket.id, false);
+      const left = (this.online.get(user.id) ?? 1) - 1;
+      if (left <= 0) {
+        const wasShown = !!this.shownPresence(user.id);
+        this.online.delete(user.id);
+        this.manualPresence.delete(user.id);
+        this.autoAway.delete(user.id);
+        const t = this.autoAwayTimers.get(user.id);
+        if (t) clearTimeout(t);
+        this.autoAwayTimers.delete(user.id);
+        // quem estava invisível não "sai": para os outros ela já estava desconectada
+        const hadActivity = this.activities.delete(user.id);
+        // calculado na hora de enviar: se a pessoa reconectou nesse meio-tempo, sai o estado verdadeiro e atual
+        if (wasShown) void this.emitRelated(user.id, 'presence:update', () => this.presenceNow(user.id));
+        if (hadActivity && wasShown) void this.emitRelated(user.id, 'activity:update', () => this.activityNow(user.id));
+      } else {
+        this.online.set(user.id, left);
+      }
+    });
 
     const dmRows = await this.db.query<{ channel_id: string }>('select channel_id from dm_members where user_id = $1', [user.id]);
     const dmIds = new Set(dmRows.map((r) => r.channel_id));
@@ -519,7 +567,7 @@ export class Realtime {
       if (!p.data.name) {
         if (!current) return;
         this.activities.delete(user.id);
-        void this.emitRelated(user.id, 'activity:update', { userId: user.id, activity: null });
+        void this.emitRelated(user.id, 'activity:update', () => this.activityNow(user.id));
         return;
       }
       const kind = p.data.kind ?? 'game';
@@ -528,7 +576,7 @@ export class Realtime {
       const activity: Activity = { name: p.data.name, startedAt: new Date().toISOString(), ...(kind === 'music' ? { kind, details } : {}) };
       this.activities.set(user.id, activity);
       // Indisponível (invisível) suprime a divulgação automática do jogo
-      if (this.shownPresence(user.id)) void this.emitRelated(user.id, 'activity:update', { userId: user.id, activity });
+      if (this.shownPresence(user.id)) void this.emitRelated(user.id, 'activity:update', () => this.activityNow(user.id));
     });
 
     socket.on('voice:update', (payload: unknown) => {
@@ -634,30 +682,6 @@ export class Realtime {
       ack?.({ ok: true });
     });
 
-    // 'disconnecting' (e não 'disconnect') porque aqui socket.rooms ainda está preenchido.
-    socket.on('disconnecting', () => {
-      // servidor desligando para atualizar: NÃO avisa que todo mundo saiu da call (os apps mantêm a
-      // voz, que é direta entre os aparelhos, e voltam sozinhos para o servidor novo)
-      if (this.shuttingDown) return;
-      this.phoneCam.end(socket.id, 'closed');
-      this.leaveVoice(socket.id);
-      this.setActive(user.id, socket.id, false);
-      const left = (this.online.get(user.id) ?? 1) - 1;
-      if (left <= 0) {
-        const wasShown = !!this.shownPresence(user.id);
-        this.online.delete(user.id);
-        this.manualPresence.delete(user.id);
-        this.autoAway.delete(user.id);
-        const t = this.autoAwayTimers.get(user.id);
-        if (t) clearTimeout(t);
-        this.autoAwayTimers.delete(user.id);
-        // quem estava invisível não "sai": para os outros ela já estava desconectada
-        if (wasShown) void this.emitRelated(user.id, 'presence:update', { userId: user.id, online: false });
-        if (this.activities.delete(user.id) && wasShown) void this.emitRelated(user.id, 'activity:update', { userId: user.id, activity: null });
-      } else {
-        this.online.set(user.id, left);
-      }
-    });
   }
 
 

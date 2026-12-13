@@ -14,7 +14,7 @@ const check = (c, m) => {
   if (!c) fails.push(m);
 };
 const server = spawn(process.execPath, ['--import', 'tsx', 'server/src/index.ts'], {
-  env: { ...process.env, PORT: String(PORT), DATA_DIR: tempDir('resenha-presence-'), PLATFORM_ADMINS: 'equipe', PRESENCE_AUTO_AWAY_MS: '1500', PUSH_TEST_OUTBOX: '1' },
+  env: { ...process.env, PORT: String(PORT), DATA_DIR: tempDir('resenha-presence-'), PLATFORM_ADMINS: 'equipe', PRESENCE_AUTO_AWAY_MS: '1500', PUSH_TEST_OUTBOX: '1', PRESENCE_TEST_DELAY_MS: '250' },
   stdio: ['ignore', 'ignore', 'pipe'],
 });
 server.stderr.on('data', (d) => /\[ice\]|BACKUP_KEY|\[segurança\]/.test(d) || process.stderr.write(`[server] ${d}`));
@@ -217,6 +217,47 @@ try {
   const outbox = await call('GET', '/push/test-outbox', ana.token);
   check((outbox.items ?? []).some((i) => i.userId === bia.user.id && i.payload.channelId === dm.id), 'Ocupado continua recebendo aviso de MENSAGEM direta (essencial)');
   step('6) Ocupado mantém o aviso de mensagem (o filtro dos não essenciais está em e2e/presence-unit.ts)');
+
+  // ---------- 7. corridas: duas primeiras sessões ao mesmo tempo e trocas rápidas ----------
+  const edu = await reg('edu');
+  await call('POST', `/invites/${guild.inviteCode}/join`, edu.token);
+  const mC = sAna.events.length;
+  const [e1, e2] = await Promise.all([connect(edu.token), connect(edu.token)]);
+  await sleep(600);
+  await close(e1);
+  await sleep(600);
+  check(!sAna.events.slice(mC).some((e) => e.ev === 'presence:update' && e.payload.userId === edu.user.id && e.payload.online === false), 'duas sessões simultâneas: fechar uma NÃO derruba a presença da outra');
+  const sAnaNew = await connect(ana.token);
+  check(sAnaNew.ready.online.includes(edu.user.id), 'depois de fechar uma das duas sessões, a conta continua online para os outros');
+  await close(sAnaNew);
+  await close(e2);
+  await sleep(600);
+  check(of(sAna, 'presence:update', edu.user.id).at(-1)?.payload.online === false, 'fechando a última sessão, a conta sai');
+  step('7a) duas conexões simultâneas da mesma conta, uma encerrando: presença correta');
+
+  // trocas rápidas com Indisponível: nenhum aviso velho publicado depois
+  await call('PUT', '/me/presence', edu.token, { status: 'online' });
+  const e3 = await connect(edu.token);
+  await sleep(400);
+  const mD = sAna.events.length;
+  const puts = [];
+  for (let i = 0; i < 8; i++) {
+    e3.emit('activity:set', { name: `Jogo ${i}`, kind: 'game' });
+    puts.push(call('PUT', '/me/presence', edu.token, { status: i % 2 ? 'online' : 'unavailable' }));
+    e3.emit('activity:set', { name: null });
+  }
+  await Promise.all(puts);
+  e3.emit('activity:set', { name: 'Jogo final', kind: 'game' });
+  await call('PUT', '/me/presence', edu.token, { status: 'unavailable' });
+  e3.emit('activity:set', { name: 'Jogo secreto', kind: 'game' });
+  await sleep(1500);
+  const lastP = of(sAna, 'presence:update', edu.user.id).at(-1);
+  const lastA = of(sAna, 'activity:update', edu.user.id).at(-1);
+  check(lastP?.payload.online === false, `no fim, quem vê a edu a vê desconectada (veio ${JSON.stringify(lastP?.payload)})`);
+  check(!lastA || lastA.payload.activity === null, `no fim, nenhum jogo da edu aparece para os outros (veio ${JSON.stringify(lastA?.payload)})`);
+  check(!sAna.events.slice(mD).some((e) => e.ev === 'activity:update' && e.payload.userId === edu.user.id && e.payload.activity?.name === 'Jogo secreto'), 'jogo iniciado já invisível nunca é divulgado');
+  await close(e3);
+  step('7b) transições rápidas em invisível: nada obsoleto fica publicado');
 } catch (err) {
   fails.push(`erro no teste: ${err?.stack ?? err}`);
 } finally {
