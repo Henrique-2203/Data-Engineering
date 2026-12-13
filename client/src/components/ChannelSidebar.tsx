@@ -41,6 +41,7 @@ import { MOVE_DRAG_TYPE, voiceMod, voiceModRights } from '../voice/moderation';
 import { SoundboardButton } from './Soundboard';
 import { BotTag } from './Bots';
 import { canShareScreen } from '../voice/settings';
+import { PresencePicker } from './PresencePicker';
 import { Avatar } from './Avatar';
 import { HomeSidebar } from './HomeSidebar';
 import { AndroidAppBanner } from './AndroidDownload';
@@ -562,8 +563,8 @@ function UserPanel({ onLogout: _onLogout }: { onLogout(): void }) {
   const myLine = useApp((s) => presenceLine(s.me ?? undefined, s.me ? s.activities[s.me.id] : undefined));
   return (
     <div className="user-panel">
+      <PresencePicker size={34} speaking={speaking} />
       <button className="user-panel-me" aria-label="Meu perfil e status" title="Meu perfil e status" onClick={() => openModal({ kind: 'status' })}>
-        <Avatar user={me} size={34} speaking={speaking} />
         <span className="user-panel-name">
           <strong className="ellipsis">{me.displayName}</strong>
           <span className="muted ellipsis">{myLine ?? `@${me.username}`}</span>

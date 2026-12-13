@@ -5,6 +5,7 @@ import { acceptFriend, openDm, removeFriend, sendFriendRequest } from '../lib/so
 import { openModal, toast, useApp } from '../store/app';
 import { presenceLine } from '../lib/presence';
 import { Avatar } from './Avatar';
+import { UserAvatar } from './UserAvatar';
 import { MobileHeader } from './MobileHeader';
 import { askConfirm } from '../lib/ask';
 
@@ -103,7 +104,7 @@ function FriendRow({ friend, online }: { friend: Friend; online: boolean }) {
   return (
     <li className="friend-row">
       <button className="author-avatar" aria-label={`Perfil de ${user.displayName}`} onClick={() => openModal({ kind: 'profile', userId: user.id })}>
-        <Avatar user={user} size={36} online={status === 'friend' ? online : undefined} />
+        {status === 'friend' ? <UserAvatar userId={user.id} user={user} size={36} /> : <Avatar user={user} size={36} />}
       </button>
       <div className="friend-name">
         <strong className="ellipsis">{user.displayName}</strong>

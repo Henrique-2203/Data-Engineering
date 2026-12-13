@@ -3,6 +3,7 @@ import { io, type Socket } from 'socket.io-client';
 import type { Activity, Channel, Guild, GuildEvent, Member, Message, PublicUser, VoiceState } from '../../../shared/types';
 import { api } from './api';
 import type { DmChannel, Friend } from '../../../shared/types';
+import type { PresenceShown, PresenceStatus } from '../../../shared/presence';
 import {
   addMessage,
   findChannel,
@@ -24,6 +25,7 @@ import {
 import { useVoice } from '../store/voice';
 import { onIncomingMessage } from './notify';
 import { playSound } from './sounds';
+import { isBusyNow } from './presenceView';
 
 let socket: Socket | null = null;
 let onVisibility: (() => void) | null = null;
@@ -39,6 +41,11 @@ export function onSocketReady(fn: (s: Socket) => void) {
 
 const set = useApp.setState;
 
+/** guarda só quem está Ocupado ou Ausente (o resto é Online) */
+function onlyBusyAway(p: Record<string, PresenceShown> | undefined): Record<string, 'busy' | 'away'> {
+  return Object.fromEntries(Object.entries(p ?? {}).filter(([, v]) => v === 'busy' || v === 'away')) as Record<string, 'busy' | 'away'>;
+}
+
 /** Conecta o tempo real (a sessão vai no cookie protegido, junto com a conexão). */
 export function connectSocket() {
   disconnectSocket();
@@ -53,17 +60,32 @@ export function connectSocket() {
   s.on('server:restarting', () => set({ updating: true }));
   s.on('disconnect', () => set({ connected: false, socketId: null }));
 
-  s.on('ready', (p: { socketId: string; online: string[]; voiceStates: VoiceState[]; djChannels?: string[]; maxVoicePeers: number; activities?: Record<string, Activity> }) => {
-    set({
-      djChannels: Object.fromEntries((p.djChannels ?? []).map((id) => [id, true as const])),
-      socketId: p.socketId,
-      activities: p.activities ?? {},
-      online: Object.fromEntries(p.online.map((id) => [id, true as const])),
-      voiceStates: Object.fromEntries(p.voiceStates.map((v) => [v.socketId, v])),
-      maxVoicePeers: p.maxVoicePeers,
-    });
-    for (const fn of listeners) fn(s);
-  });
+  s.on(
+    'ready',
+    (p: {
+      socketId: string;
+      online: string[];
+      presence?: Record<string, PresenceShown>;
+      selfPresence?: { status: PresenceStatus; auto: boolean };
+      voiceStates: VoiceState[];
+      djChannels?: string[];
+      maxVoicePeers: number;
+      activities?: Record<string, Activity>;
+    }) => {
+      set({
+        djChannels: Object.fromEntries((p.djChannels ?? []).map((id) => [id, true as const])),
+        socketId: p.socketId,
+        activities: p.activities ?? {},
+        online: Object.fromEntries(p.online.map((id) => [id, true as const])),
+        presence: onlyBusyAway(p.presence),
+        // reconectou: o servidor diz qual é o meu status guardado (vale em todos os aparelhos)
+        ...(p.selfPresence ? { myPresence: p.selfPresence.status, myPresenceAuto: p.selfPresence.auto } : {}),
+        voiceStates: Object.fromEntries(p.voiceStates.map((v) => [v.socketId, v])),
+        maxVoicePeers: p.maxVoicePeers,
+      });
+      for (const fn of listeners) fn(s);
+    },
+  );
 
   // o Resenha Bot (DJ) entrou/saiu da call
   s.on('voice:dj', ({ channelId, active }: { channelId: string; active: boolean }) => {
@@ -75,18 +97,28 @@ export function connectSocket() {
     });
   });
 
-  // presença
-  s.on('presence:update', ({ userId, online }: { userId: string; online: boolean }) => {
+  // presença (o servidor só manda quem aparece conectado; invisível chega igual a desconectado)
+  s.on('presence:update', ({ userId, online, status }: { userId: string; online: boolean; status?: PresenceShown }) => {
+    // o meu próprio status vem em 'presence:self' (invisível, para mim, é só um status)
+    if (userId === useApp.getState().me?.id) return;
     set((st) => {
       const next = { ...st.online };
+      const detail = { ...st.presence };
       if (online) next[userId] = true;
       else delete next[userId];
-      return { online: next };
+      if (online && (status === 'busy' || status === 'away')) detail[userId] = status;
+      else delete detail[userId];
+      return { online: next, presence: detail };
     });
   });
-  s.on('presence:bulk', ({ online }: { online: string[] }) => {
-    set((st) => ({ online: { ...st.online, ...Object.fromEntries(online.map((id) => [id, true as const])) } }));
+  s.on('presence:bulk', ({ online, presence }: { online: string[]; presence?: Record<string, PresenceShown> }) => {
+    set((st) => ({
+      online: { ...st.online, ...Object.fromEntries(online.map((id) => [id, true as const])) },
+      presence: { ...Object.fromEntries(Object.entries(st.presence).filter(([id]) => !online.includes(id))), ...onlyBusyAway(presence) },
+    }));
   });
+  // meu status manual mudou (em outro aparelho, ou a ausência automática ligou/desligou)
+  s.on('presence:self', ({ status, auto }: { status: PresenceStatus; auto?: boolean }) => set({ myPresence: status, myPresenceAuto: !!auto }));
 
   // mensagens
   s.on('message:new', async ({ message }: { message: Message }) => {
@@ -160,7 +192,7 @@ export function connectSocket() {
     const prev = useApp.getState().voiceStates[v.socketId];
     // aviso sonoro quando alguém da sua chamada começa a transmitir a tela
     if (prev && !prev.screen && v.screen && v.socketId !== s.id && v.channelId === useVoice.getState().channelId) {
-      playSound('stream');
+      if (!isBusyNow()) playSound('stream');
     }
     set((st) => ({ voiceStates: { ...st.voiceStates, [v.socketId]: v } }));
   });
@@ -196,7 +228,8 @@ export function connectSocket() {
     const g = st.guilds[guildId];
     const ev = g?.events?.find((e) => e.id === id);
     // avisa quem marcou interesse
-    if (g && ev && st.me && ev.interestedIds.includes(st.me.id)) {
+    // Ocupado: o aviso de evento é não essencial e fica quieto
+    if (g && ev && st.me && ev.interestedIds.includes(st.me.id) && !isBusyNow()) {
       playSound('mention');
       toast(`📅 Começou: ${title} (${g.name})`);
     }
@@ -211,7 +244,7 @@ export function connectSocket() {
     window.dispatchEvent(new Event('resenha:apoio-update'));
     if (status === 'confirmed') {
       toast('💚 Seu selo e seus anéis de Fundador chegaram! Escolha o seu anel no botão de coração. Obrigado por apoiar o Resenha.');
-      playSound('mention');
+      if (!isBusyNow()) playSound('mention');
     }
   });
   s.on('support:changed', () => window.dispatchEvent(new Event('resenha:support-admin-update')));
@@ -220,7 +253,7 @@ export function connectSocket() {
     set((st) => ({ supportUnread: st.supportUnread + 1 }));
     window.dispatchEvent(new Event('resenha:support-update'));
     if (!useApp.getState().supportPage) toast('O suporte do Resenha respondeu seu chamado. Abra Suporte para ler.');
-    playSound('mention');
+    if (!isBusyNow()) playSound('mention');
   });
 
   // a sessão foi encerrada em outro aparelho (ou a senha foi trocada)

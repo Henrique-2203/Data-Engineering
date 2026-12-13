@@ -5,6 +5,7 @@ import { openDm } from '../lib/social';
 import { selectChannel, selectGuild } from '../store/app';
 import { goHome, useApp } from '../store/app';
 import { Avatar } from './Avatar';
+import { UserAvatar } from './UserAvatar';
 import { useNovoLayout } from '../lib/layoutMode';
 import { tabDrag } from './NovoLayout';
 
@@ -42,7 +43,7 @@ export function HomeSidebar() {
         return (
           <div key={id} className={`channel dm-item${selected === id ? ' active' : ''}${unread[id] ? ' unread' : ''}`} {...tabDrag(id, novo)}>
             <button className="channel-main" onClick={() => goHome(id)}>
-              <Avatar user={dm.recipient} size={30} online={!!online[dm.recipient.id]} />
+              <UserAvatar userId={dm.recipient.id} user={dm.recipient} size={30} />
               <span className="ellipsis">{dm.recipient.displayName}</span>
               {inCall.has(id) && (
                 <span className="dm-call" title="Chamada em andamento" aria-label="Chamada em andamento">
@@ -83,7 +84,7 @@ export function OnlineFriends() {
         {list.slice(0, 20).map((u) => (
           <button key={u.id} className="home-online-item" title={u.displayName} aria-label={`Conversar com ${u.displayName}`} onClick={() => void openDm(u.id)}>
             <span className="home-online-av">
-              <Avatar user={u} size={48} online />
+              <UserAvatar userId={u.id} user={u} size={48} />
               {inVoice.has(u.id) ? (
                 <span className="home-online-tag voice" aria-label="em call"><Volume2 size={11} strokeWidth={2.8} /></span>
               ) : activities[u.id] ? (

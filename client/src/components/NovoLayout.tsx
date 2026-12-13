@@ -5,6 +5,8 @@ import { findChannel, goHome, markRead, openModal, openSupportPage, selectChanne
 import { useVoice } from '../store/voice';
 import { voice } from '../voice/engine';
 import { Avatar } from './Avatar';
+import { PresencePicker } from './PresencePicker';
+import { UserAvatar } from './UserAvatar';
 import type { DmChannel } from '../../../shared/types';
 import { Happening, OnlineFriends } from './HomeSidebar';
 import { ChatView } from './ChatView';
@@ -373,14 +375,14 @@ export function BottomNav() {
     { id: 'servidores', label: 'Servidores', icon: <LayoutGrid size={22} />, dot: serverUnread },
     { id: 'mensagens', label: 'Mensagens', icon: <MessageSquare size={22} />, badge: dmUnread },
     { id: 'avisos', label: 'Avisos', icon: <Bell size={22} />, badge: avisos },
-    { id: 'voce', label: 'Você', icon: me ? <Avatar user={me} size={24} /> : <Home size={22} /> },
+    { id: 'voce', label: 'Você', icon: me ? <UserAvatar userId={me.id} user={me} size={26} /> : <Home size={22} />, badge: supportUnread },
   ];
   return (
     <div className="novo-bottom">
       <CallControls compact />
       <nav className="novo-bottomnav" aria-label="Seções do Resenha">
         {items.map((it) => (
-          <button key={it.id} type="button" className={!supportActive && section === it.id ? 'active' : ''} aria-current={!supportActive && section === it.id ? 'page' : undefined} onClick={() => goSection(it.id)}>
+          <button key={it.id} type="button" data-nav={it.id} className={(it.id === 'voce' ? supportActive || section === 'voce' : section === it.id) ? 'active' : ''} aria-current={(it.id === 'voce' ? supportActive || section === 'voce' : section === it.id) ? 'page' : undefined} onClick={() => goSection(it.id)}>
             <span className="novo-bn-icon">
               {it.icon}
               {!!it.badge && <span className="novo-badge mention">{it.badge > 99 ? '99+' : it.badge}</span>}
@@ -389,10 +391,6 @@ export function BottomNav() {
             <span>{it.label}</span>
           </button>
         ))}
-        <button type="button" className={supportActive ? 'active' : ''} aria-current={supportActive ? 'page' : undefined} onClick={() => openSupportPage()}>
-          <span className="novo-bn-icon"><LifeBuoy size={22} />{supportUnread > 0 && <span className="novo-badge mention">{supportUnread > 99 ? '99+' : supportUnread}</span>}</span>
-          <span>Suporte</span>
-        </button>
       </nav>
     </div>
   );
@@ -465,7 +463,7 @@ function MessagesScreen() {
           return (
             <li key={id}>
               <button type="button" className={`novo-row${n ? ' unread' : ''}`} onClick={() => selectChannel(id)}>
-                <Avatar user={d.recipient} size={46} online={!!online[d.recipient.id]} />
+                <UserAvatar userId={d.recipient.id} user={d.recipient} size={46} />
                 <span className="novo-row-text">
                   <strong className="ellipsis">{d.recipient.displayName}</strong>
                   <span className="muted small ellipsis">@{d.recipient.username}</span>
@@ -494,12 +492,12 @@ function AvisosScreen() {
 function VoceScreen({ onLogout }: { onLogout(): void }) {
   const me = useApp((s) => s.me);
   if (!me) return null;
+  const supportUnread = useApp((s) => s.supportUnread);
   const rows: { label: string; onClick(): void; tone?: 'accent' | 'danger' }[] = [
     { label: 'Conta e segurança', onClick: () => openModal({ kind: 'userSettings', section: 'account' }) },
     { label: 'Aparência e layout', onClick: () => openModal({ kind: 'userSettings', section: 'appearance' }) },
     { label: 'Voz, vídeo e transmissão', onClick: () => openModal({ kind: 'userSettings', section: 'voice' }) },
     { label: 'Notificações', onClick: () => openModal({ kind: 'userSettings', section: 'notifications' }) },
-    { label: 'Suporte', onClick: () => openSupportPage() },
     { label: 'Apoie o Resenha', onClick: () => openModal({ kind: 'apoio' }), tone: 'accent' },
     { label: 'Sair', onClick: onLogout, tone: 'danger' },
   ];
@@ -507,7 +505,7 @@ function VoceScreen({ onLogout }: { onLogout(): void }) {
     <div className="novo-screen voce" aria-label="Você">
       <div className="novo-voce-banner" style={{ background: me.avatarColor }} />
       <div className="novo-voce-head">
-        <Avatar user={me} size={84} online />
+        <PresencePicker size={84} />
         <h1>{me.displayName}</h1>
         <span className="muted">@{me.username}</span>
         <div className="novo-voce-btns">
@@ -515,10 +513,19 @@ function VoceScreen({ onLogout }: { onLogout(): void }) {
             Editar perfil
           </button>
           <button type="button" className="btn" onClick={() => openModal({ kind: 'status' })}>
-            Mudar status
+            Texto do status
           </button>
         </div>
       </div>
+      <button type="button" className="novo-support-card" data-testid="voce-suporte" onClick={() => openSupportPage()}>
+        <span className="novo-support-ic"><LifeBuoy size={22} /></span>
+        <span className="novo-support-tx">
+          <strong>Suporte</strong>
+          <small>Falar com a equipe, acompanhar chamados e tirar dúvidas.</small>
+        </span>
+        {supportUnread > 0 && <span className="novo-badge mention static">{supportUnread > 99 ? '99+' : supportUnread}</span>}
+        <ChevronRight size={18} />
+      </button>
       <ul className="novo-settings">
         {rows.map((r) => (
           <li key={r.label}>

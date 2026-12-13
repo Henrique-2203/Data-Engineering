@@ -4,6 +4,7 @@ import { Crown } from 'lucide-react';
 import type { Member } from '../../../shared/types';
 import { useApp } from '../store/app';
 import { Avatar } from './Avatar';
+import { UserAvatar } from './UserAvatar';
 import { ProfileCard } from './ProfileCard';
 import { presenceLine } from '../lib/presence';
 import { memberColor } from '../lib/perms';
@@ -43,7 +44,7 @@ export function MemberList({ guildId }: { guildId: string }) {
                     }}
                     aria-expanded={openId === m.id}
                   >
-                    <Avatar user={m} size={32} online={group.isOn} />
+                    <UserAvatar userId={m.id} user={m} size={32} />
                     <span className="member-text">
                       <span className="ellipsis" style={{ color: memberColor(guild, m.id, 'inherit') }}>
                         {m.displayName}

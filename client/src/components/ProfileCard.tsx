@@ -9,6 +9,7 @@ import { LINK_INFO, activeStatus, playingFor } from '../lib/presence';
 import { blockUser, openDm, sendFriendRequest, unblockUser } from '../lib/social';
 import { closeModal, findMember, openModal, toast, useApp } from '../store/app';
 import { Avatar } from './Avatar';
+import { UserAvatar } from './UserAvatar';
 import { MemberModeration } from './GuildSettings';
 import { askSuspension, askConfirm } from '../lib/ask';
 
@@ -62,7 +63,7 @@ export function ProfileCard({ userId, guildId, onAction }: { userId: string; gui
       <div className="profile-banner" style={banner ? { backgroundImage: `url(${banner})` } : { background: user.avatarColor }} />
       <div className="profile-head">
         <span className="profile-avatar">
-          <Avatar user={user} size={84} online={online} />
+          <UserAvatar userId={user.id} user={user} size={84} />
         </span>
         {status && (
           <span className="profile-status-bubble" title={status.expiresAt ? `Até ${new Date(status.expiresAt).toLocaleString('pt-BR', { timeStyle: 'short', dateStyle: 'short' })}` : undefined}>

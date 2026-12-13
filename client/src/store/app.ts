@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { mentionsUser } from '../lib/mentions';
 import type { Activity, Channel, DmChannel, Friend, Guild, Member, Message, PublicUser, VoiceState } from '../../../shared/types';
+import type { PresenceStatus } from '../../../shared/presence';
 
 interface ChannelMessages {
   items: Message[];
@@ -24,6 +25,12 @@ export interface AppState {
   blocks: PublicUser[];
   messages: Record<string, ChannelMessages>;
   online: Record<string, true>;
+  /** de quem está online: só quem aparece Ocupado ou Ausente (quem não está aqui está Online). Quem é invisível/desconectado não aparece em `online`. */
+  presence: Record<string, 'busy' | 'away'>;
+  /** MEU status manual (guardado por conta; igual em todos os meus aparelhos) */
+  myPresence: PresenceStatus;
+  /** estou "Ausente" só porque ninguém olha o app há um tempo (o manual é Online) */
+  myPresenceAuto: boolean;
   /** "Jogando agora" de cada pessoa online */
   activities: Record<string, Activity>;
   voiceStates: Record<string, VoiceState>; // por socketId
@@ -122,6 +129,9 @@ export const useApp = create<AppState>(() => ({
   blocks: [],
   messages: {},
   online: {},
+  presence: {},
+  myPresence: 'online',
+  myPresenceAuto: false,
   activities: {},
   voiceStates: {},
   djChannels: {},

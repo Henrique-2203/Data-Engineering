@@ -5,6 +5,7 @@ import { playSound } from './sounds';
 import { mentionsUser } from './mentions';
 import { plainEmojis } from './expressions';
 import { pushActive } from './push';
+import { isBusyNow } from './presenceView';
 
 export const notificationsSupported = () => typeof window !== 'undefined' && 'Notification' in window;
 
@@ -24,6 +25,8 @@ export function onIncomingMessage(message: Message) {
   const mentioned = !!app.me && channel?.type !== 'dm' && mentionsUser(message.content, app.me.username, message.mentionEveryone);
   // menção toca mesmo com o canal aberto, se a aba estiver escondida
   if (!hidden && app.selectedChannelId === message.channelId) return;
+  // Ocupado: só mensagem direta e menção avisam (o resto de um canal fica quieto)
+  if (isBusyNow() && channel?.type !== 'dm' && !mentioned) return;
 
   playSound(mentioned ? 'mention' : 'message');
 

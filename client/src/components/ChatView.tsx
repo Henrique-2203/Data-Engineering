@@ -9,6 +9,7 @@ import { api } from '../lib/api';
 import { channelMessages, findMember, jumpToMessage, markRead, openModal, patchMessages, toast, useApp } from '../store/app';
 import { ChatHeaderTools } from './Community';
 import { Avatar } from './Avatar';
+import { UserAvatar } from './UserAvatar';
 import { MobileHeader } from './MobileHeader';
 import { MessageItem } from './chat/MessageItem';
 import { Composer, type ComposerHandle } from './chat/Composer';
@@ -227,7 +228,7 @@ export function ChatView({ channel, callPanel }: { channel: Channel; callPanel?:
           title={dm.recipient.displayName}
           icon={
             <button className="author-avatar" aria-label={`Perfil de ${dm.recipient.displayName}`} onClick={() => openModal({ kind: 'profile', userId: dm.recipient.id })}>
-              <Avatar user={dm.recipient} size={26} online={recipientOnline} />
+              <UserAvatar userId={dm.recipient.id} user={dm.recipient} size={26} />
             </button>
           }
           actions={
@@ -256,7 +257,7 @@ export function ChatView({ channel, callPanel }: { channel: Channel; callPanel?:
           <div className="channel-start">
             {dm ? (
               <>
-                <Avatar user={dm.recipient} size={72} />
+                <UserAvatar userId={dm.recipient.id} user={dm.recipient} size={72} />
                 <h3>{dm.recipient.displayName}</h3>
                 <p className="muted">
                   Este é o começo da sua conversa com <strong>@{dm.recipient.username}</strong>. Só vocês dois veem estas mensagens.

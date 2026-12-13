@@ -9900,3 +9900,77 @@ body.dm-call-full .chat .voice-stage.embedded .stage:not(.focused) .stage-people
 }
 
 .report-list[hidden] { display: none; }
+
+/* ---------- Presença 2.0: indicador híbrido (embaixo à direita) e insígnia (embaixo à esquerda) ---------- */
+.av-indicator {
+  position: absolute;
+  z-index: 3; /* acima do anel (z-index 1) e da insígnia */
+  right: calc(var(--av, 32px) * -0.04);
+  bottom: calc(var(--av, 32px) * -0.04);
+  box-sizing: content-box;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: max(2px, calc(var(--av, 32px) * 0.06)) solid var(--bg-2);
+  line-height: 0;
+  transition: background 0.2s;
+}
+.av-indicator.sym-dark { color: #0b1f17; }
+.av-indicator.sym-light { color: #fff; }
+.av-badge {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--av, 32px) * -0.04);
+  bottom: calc(var(--av, 32px) * -0.04);
+  box-sizing: content-box;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: max(2px, calc(var(--av, 32px) * 0.05)) solid var(--bg-2);
+  background: #f5b301;
+}
+.av-badge svg { width: 66%; height: 66%; }
+@media (prefers-reduced-motion: reduce) {
+  .av-indicator { transition: none; }
+}
+
+/* ---------- seletor de status (no avatar) ---------- */
+.pp-wrap { position: relative; display: inline-flex; }
+.pp-trigger { background: none; border: 0; padding: 2px; border-radius: 50%; cursor: pointer; display: inline-flex; color: inherit; }
+.pp-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pp-backdrop { display: none; }
+.pp-menu {
+  position: absolute; z-index: 60; left: 0; bottom: calc(100% + 8px);
+  width: 288px; padding: 6px; border-radius: 12px; background: var(--bg-3, #23262e);
+  border: 1px solid var(--line, rgba(255,255,255,.12)); box-shadow: 0 12px 32px rgba(0,0,0,.4);
+}
+.pp-title { margin: 6px 10px 4px; font-size: 12px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+.pp-item {
+  display: grid; grid-template-columns: 22px 1fr 18px; align-items: center; gap: 10px; width: 100%;
+  padding: 9px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); text-align: left; cursor: pointer; min-height: 44px;
+}
+.pp-item:hover, .pp-item:focus-visible { background: var(--bg-hover, rgba(255,255,255,.08)); outline: none; }
+.pp-item[aria-checked='true'] { background: rgba(255,255,255,.05); }
+.pp-dot { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; line-height: 0; }
+.pp-item b { display: block; font-size: 14px; }
+.pp-item small { display: block; font-size: 12px; color: var(--text-2, var(--text-3)); line-height: 1.3; }
+.pp-hint { margin: 4px 10px 6px; font-size: 11.5px; color: var(--text-3); line-height: 1.35; }
+.pp-legend { margin: 4px 10px 8px; padding: 6px 0 0; border-top: 1px solid var(--line, rgba(255,255,255,.1)); font-size: 11.5px; color: var(--text-3); line-height: 1.4; }
+@media (max-width: 900px) {
+  .pp-backdrop { display: block; position: fixed; inset: 0; z-index: 59; background: rgba(0,0,0,.5); }
+  .pp-menu {
+    position: fixed; left: 0; right: 0; bottom: 0; width: auto; max-height: 80dvh; overflow: auto;
+    border-radius: 16px 16px 0 0; padding: 8px 8px calc(12px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---------- Suporte dentro de "Você" (celular) ---------- */
+.novo-support-card {
+  display: flex; align-items: center; gap: 12px; width: calc(100% - 32px); margin: 12px 16px 0; padding: 12px 14px; min-height: 56px;
+  border-radius: 14px; border: 1px solid var(--line, rgba(255,255,255,.12)); background: var(--bg-2); color: var(--text); text-align: left; cursor: pointer; font: inherit;
+}
+.novo-support-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--bg-3); color: var(--text); flex-shrink: 0; }
+.novo-support-tx { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.novo-support-tx small { color: var(--text-3); font-size: 12px; line-height: 1.3; }
+.novo-badge.static { position: static; }
+.novo-voce-head .pp-wrap { margin-top: -42px; }
