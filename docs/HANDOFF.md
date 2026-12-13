@@ -52,3 +52,6 @@ Atualizado no fim da sessão de 27/11/2026. Regras permanentes: `CLAUDE.md`. Est
 
 ## Checklist antes de dar push
 Typecheck verde · `npm run build` · testes dos assuntos tocados (sequencial) · `npm run security:scan` · sem nomes reais/e-mails/segredos nos arquivos · docs de estado atualizados · mensagem de commit com a atribuição do ambiente.
+
+## Avatar & Presence 2.0 (aguardando revisão do dono/Codex)
+Trabalho na branch isolada `claude/avatar-presence-v2` (a partir de `33405a5`), sem merge nem deploy. Ver `docs/KNOWN_ISSUES.md` para limites. Prévia local: `npm run build && npm run preview:presence`.

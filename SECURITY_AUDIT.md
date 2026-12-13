@@ -367,3 +367,8 @@ Todas têm teste que falha sem a correção.
 6. Rodar Mozilla Observatory e SSL Labs em resenhabr.com.br.
 7. Advogado: idade mínima/ECA Digital, retenção, DPO, registros de acesso, atualizar Termos/Privacidade para bots de terceiros.
 8. Decidir: **bloqueio de usuários**, convites com expiração/limite, domínio separado para mídia.
+
+## Presença 2.0: invisibilidade (Indisponível)
+- Invisível = desconectado para terceiros: `shownPresence` devolve null; eventos `presence:*`, `ready`, `activity:*`, toque de chamada e listas nunca revelam a diferença. Status manual (`PUT /me/presence`) validado com zod e limitado por taxa; avisos de presença são montados na hora do envio (sem payload velho) e a leitura do status ao conectar falha fechado.
+- Selo de tela no avatar exige confirmação positiva de audiência (`screen:access`).
+- Ocupado só silencia avisos não essenciais; mensagens diretas, menções, chamadas e segurança continuam.

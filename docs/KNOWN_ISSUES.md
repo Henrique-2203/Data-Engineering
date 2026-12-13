@@ -43,3 +43,9 @@ Formato: **sintoma → o que se sabe → o que foi tentado → o que falta**. At
 
 ## Pendências abertas
 Ver `docs/ROADMAP.md` (P0 e P1) e `docs/HANDOFF.md` ("Aguardando o dono").
+
+## Avatar & Presence 2.0 (branch `claude/avatar-presence-v2`, em revisão)
+- Testado só no Chromium (Playwright). **Não validado** em Electron nem em aparelho Android real.
+- `e2e/smoke.mjs`, `e2e/layout-novo.mjs`, `e2e/profile.mjs` e `e2e/mobile-audit.mjs` já falham na base `33405a5` (iguais com e sem esta branch).
+- Selo de tela no avatar só aparece para quem está na mesma call e recebeu `screen:access` positivo; quem vê de fora (sidebar, lista) vê câmera/voz.
+- Falha ao ler o status no banco ao conectar deixa a pessoa invisível (fail-closed) até ela escolher o status de novo.

@@ -35,3 +35,6 @@ Veja `docs/ROADMAP.md`. Em resumo: ações do dono (MFA, chaves, GitHub, DNS de 
 
 ## Pendências que dependem do dono
 Ver `docs/HANDOFF.md` ("Aguardando o dono") e `SECURITY_AUDIT.md` seção 6.
+
+## Avatar & Presence 2.0 (branch isolada `claude/avatar-presence-v2`, não mesclada)
+Status manual (Online, Ocupado, Ausente, Indisponível) por conta, sincronizado entre sessões; indicador híbrido, insígnia separada do anel, barra mobile com 5 itens e Suporte dentro de Você. Testes: `e2e/presence-unit.ts`, `e2e/presence-v2.mjs`, `e2e/presence-ui.mjs`. Prévia: `npm run preview:presence`.
