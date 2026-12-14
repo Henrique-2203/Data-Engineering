@@ -3,7 +3,7 @@ name: Assinar candidato Android 1.0.3
 on:
   push:
     branches: [codex/android-1.0.3-signing-20261214]
-    paths: [.github/android-sign-candidate-1.0.3.ready]
+    paths: [.github/workflows/android-sign-candidate.yml, .github/android-sign-candidate-1.0.3.ready]
 
 permissions:
   contents: write
@@ -39,8 +39,8 @@ jobs:
           gh release download "$DRAFT_TAG" --pattern "$INPUT_NAME" --dir "$dir"
           cd "$dir"
           printf '%s  %s\n' "$INPUT_SHA256" "$INPUT_NAME" | sha256sum --check
-          gh api -H 'Accept: application/vnd.github.raw+json' \
-            'repos/Henrique-2203/Data-Engineering/contents/android/keystore.p12.enc?ref=685d166b3acbe8f5fc1fe6f04c0df9db23939a10' > keystore.p12.enc
+          gh api 'repos/Henrique-2203/Data-Engineering/contents/android/keystore.p12.enc?ref=685d166b3acbe8f5fc1fe6f04c0df9db23939a10' \
+            --jq '.content' | base64 --decode > keystore.p12.enc
           printf '%s  %s\n' "$KEYSTORE_SHA256" keystore.p12.enc | sha256sum --check
 
       - name: Assinar e conferir o certificado oficial
