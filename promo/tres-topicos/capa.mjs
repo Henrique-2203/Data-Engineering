@@ -1,0 +1,13 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = '/home/user/Data-Engineering';
+const types = { '.html': 'text/html', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const s = createServer(async (q, r) => { try { const f = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); r.setHeader('Content-Type', types[path.extname(f)] ?? 'application/octet-stream'); r.end(await readFile(f)); } catch { r.statusCode = 404; r.end(); } }).listen(0);
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+await p.goto(`http://localhost:${s.address().port}/promo/tres-topicos/capa.html`);
+await p.waitForFunction(() => window.ready);
+await p.screenshot({ path: '/home/user/Data-Engineering/promo/out/tres-topicos/capa-tres-coisas.png' });
+await b.close(); s.close();
