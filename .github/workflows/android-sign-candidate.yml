@@ -1,0 +1,75 @@
+name: Assinar candidato Android 1.0.3
+
+on:
+  push:
+    branches: [codex/android-1.0.3-signing-20261214]
+    paths: [.github/android-sign-candidate-1.0.3.ready]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-sign-candidate-1.0.3
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    if: github.repository == 'Henrique-2203/Data-Engineering'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    env:
+      DRAFT_TAG: android-v1.0.3-candidato-assinado
+      INPUT_NAME: Resenha-1.0.3-candidato-FCM-sem-assinatura.apk
+      OUTPUT_NAME: Resenha-1.0.3-candidato-FCM-assinado.apk
+      INPUT_SHA256: 6be9f892c1625240e211fc0fcd12588524ed2b80eeb3cedd8074669e14e4f143
+      KEYSTORE_SHA256: f2da8c2b3e13d59268c2629eeaf5676251e50ab5c2c2b6ceeda9c2dbd401b20d
+      CERT_SHA256: 414217d6647d97d7d88092b2a566bde70593cf4e58dd7c83fd116c17314fefa3
+      GH_REPO: Henrique-2203/Data-Engineering
+    steps:
+      - name: Obter o candidato do rascunho
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir="$RUNNER_TEMP/resenha"
+          mkdir -m 700 "$dir"
+          test "$(gh release view "$DRAFT_TAG" --json isDraft --jq '.isDraft')" = true
+          gh release download "$DRAFT_TAG" --pattern "$INPUT_NAME" --dir "$dir"
+          cd "$dir"
+          printf '%s  %s\n' "$INPUT_SHA256" "$INPUT_NAME" | sha256sum --check
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            'repos/Henrique-2203/Data-Engineering/contents/android/keystore.p12.enc?ref=685d166b3acbe8f5fc1fe6f04c0df9db23939a10' > keystore.p12.enc
+          printf '%s  %s\n' "$KEYSTORE_SHA256" keystore.p12.enc | sha256sum --check
+
+      - name: Assinar e conferir o certificado oficial
+        env:
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+        run: |
+          : "${ANDROID_KEY_PASS:?Segredo ANDROID_KEY_PASS ausente}"
+          cd "$RUNNER_TEMP/resenha"
+          build_tools="$ANDROID_HOME/build-tools/35.0.0"
+          umask 077
+          trap 'rm -f keystore.p12' EXIT
+          "$build_tools/zipalign" -c -P 16 4 "$INPUT_NAME"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:ANDROID_KEY_PASS \
+            -in keystore.p12.enc -out keystore.p12
+          "$build_tools/apksigner" sign --ks keystore.p12 --ks-key-alias resenha \
+            --ks-pass env:ANDROID_KEY_PASS --v4-signing-enabled false --out "$OUTPUT_NAME" "$INPUT_NAME"
+          cert="$("$build_tools/apksigner" verify --print-certs "$OUTPUT_NAME" |
+            awk '/^Signer #[0-9]+ certificate SHA-256 digest: / { print $NF }')"
+          test "$cert" = "$CERT_SHA256"
+          "$build_tools/aapt" dump badging "$OUTPUT_NAME" > badging.txt
+          grep -F "package: name='br.com.resenhabr.app' versionCode='4' versionName='1.0.3'" badging.txt
+          sha256sum "$OUTPUT_NAME"
+
+      - name: Anexar somente ao rascunho
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh release view "$DRAFT_TAG" --json isDraft --jq '.isDraft')" = true
+          gh release upload "$DRAFT_TAG" "$RUNNER_TEMP/resenha/$OUTPUT_NAME"
+          test "$(gh release view "$DRAFT_TAG" --json isDraft --jq '.isDraft')" = true
+          gh release delete-asset "$DRAFT_TAG" "$INPUT_NAME" --yes
+          gh release view "$DRAFT_TAG" --json isDraft,assets --jq '{draft: .isDraft, files: [.assets[].name]}'
