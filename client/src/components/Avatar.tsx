@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { EyeOff, Gamepad2, Mic, Minus, Monitor, Moon, Video } from 'lucide-react';
+import { EyeOff, Gamepad2, Minus, Monitor, Moon, Video, Volume2 } from 'lucide-react';
 import type { FounderRing, PublicUser } from '../../../shared/types';
 import { AVATAR_BADGES, avatarLayers, indicatorFor, type ActivityFlags, type AvatarBadgeId, type IndicatorSpec, type ViewedPresence } from '../../../shared/presence';
 
@@ -34,11 +34,11 @@ export function FounderRingMark({ ring }: { ring: FounderRing; size?: number }) 
   return <span className={`founder-ring fr-${ring}`} aria-hidden />;
 }
 
-const ACTIVITY_ICON = { screen: Monitor, camera: Video, voice: Mic, game: Gamepad2 } as const;
+const ACTIVITY_ICON = { screen: Monitor, camera: Video, voice: Volume2, game: Gamepad2 } as const;
 const GLYPH_ICON = { minus: Minus, moon: Moon, 'eye-off': EyeOff } as const;
 
 function Symbol({ spec, px }: { spec: IndicatorSpec; px: number }) {
-  if (px < 13 || spec.symbol === 'dot') return null;
+  if (spec.symbol === 'dot' || (px < 13 && spec.symbol !== 'voice')) return null;
   const Icon = spec.symbol in ACTIVITY_ICON ? ACTIVITY_ICON[spec.symbol as keyof typeof ACTIVITY_ICON] : GLYPH_ICON[spec.symbol as keyof typeof GLYPH_ICON];
   return <Icon size={Math.round(px * 0.64)} strokeWidth={3} aria-hidden />;
 }

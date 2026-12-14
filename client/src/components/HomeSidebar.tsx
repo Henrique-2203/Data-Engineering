@@ -7,6 +7,7 @@ import { goHome, useApp } from '../store/app';
 import { Avatar } from './Avatar';
 import { UserAvatar } from './UserAvatar';
 import { useNovoLayout } from '../lib/layoutMode';
+import { isSharedGuildCall } from '../lib/presenceView';
 import { tabDrag } from './NovoLayout';
 
 /** Barra lateral do Início: atalho para Amigos e a lista de conversas diretas. */
@@ -69,7 +70,8 @@ export function OnlineFriends() {
   const online = useApp((s) => s.online);
   const activities = useApp((s) => s.activities);
   const voiceStates = useApp((s) => s.voiceStates);
-  const inVoice = new Set(Object.values(voiceStates).map((v) => v.userId));
+  const guilds = useApp((s) => s.guilds);
+  const inVoice = new Set(Object.values(voiceStates).filter((v) => isSharedGuildCall(v, guilds)).map((v) => v.userId));
   const list = friends
     .filter((f) => f.status === 'friend' && online[f.user.id])
     .map((f) => f.user)
@@ -85,11 +87,6 @@ export function OnlineFriends() {
           <button key={u.id} className="home-online-item" title={u.displayName} aria-label={`Conversar com ${u.displayName}`} onClick={() => void openDm(u.id)}>
             <span className="home-online-av">
               <UserAvatar userId={u.id} user={u} size={48} />
-              {inVoice.has(u.id) ? (
-                <span className="home-online-tag voice" aria-label="em call"><Volume2 size={11} strokeWidth={2.8} /></span>
-              ) : activities[u.id] ? (
-                <span className="home-online-tag" aria-label="jogando ou ouvindo">{activities[u.id].kind === 'music' ? <Music size={11} /> : <Gamepad2 size={11} />}</span>
-              ) : null}
             </span>
             <span className="ellipsis">{u.displayName.split(' ')[0]}</span>
           </button>
@@ -125,7 +122,7 @@ export function Happening({ empty }: { empty?: ReactNode } = {}) {
   // calls com gente nos meus servidores
   const byChannel = new Map<string, PublicUser[]>();
   for (const v of Object.values(voiceStates)) {
-    if (!v.guildId || !guilds[v.guildId]) continue;
+    if (!isSharedGuildCall(v, guilds)) continue;
     const u = guilds[v.guildId].members.find((m) => m.id === v.userId);
     if (!u) continue;
     const arr = byChannel.get(v.channelId) ?? [];
@@ -189,7 +186,7 @@ export function Happening({ empty }: { empty?: ReactNode } = {}) {
     });
   }
   // amigos jogando ou ouvindo (fora de call)
-  const inVoice = new Set(Object.values(voiceStates).map((v) => v.userId));
+  const inVoice = new Set([...byChannel.values()].flat().map((user) => user.id));
   for (const f of friends) {
     const a = activities[f.user.id];
     if (f.status !== 'friend' || !online[f.user.id] || !a || inVoice.has(f.user.id)) continue;

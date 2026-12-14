@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { io } from 'socket.io-client';
 import { tempDir } from './_tmp.mjs';
 
 const require = createRequire(import.meta.url);
@@ -30,6 +31,7 @@ const api = async (p, body, token, method) => {
 };
 
 let browser;
+let callSocket;
 try {
   for (let i = 0; i < 60; i++) {
     try {
@@ -60,6 +62,53 @@ try {
     await page.getByRole('dialog', { name: 'Novidades do Resenha' }).getByRole('button', { name: 'Entendi' }).click({ timeout: 2500 }).catch(() => {});
     return page;
   };
+
+  // ---------- Início no celular: um indicador e somente calls visíveis em servidores em comum ----------
+  await api('/friends', { username: 'bia' }, ana.token);
+  await api(`/friends/${ana.user.id}/accept`, {}, bia.token);
+  const { dm } = await api('/dms', { userId: bia.user.id }, ana.token);
+  const { guild: otherGuild } = await api('/guilds', { name: 'Outro servidor' }, ana.token);
+  const { channel: privateVoice } = await api(`/guilds/${guild.id}/channels`, {
+    name: 'Voz reservada', type: 'voice', allowedRoleIds: [],
+  }, ana.token);
+  callSocket = io(BASE, { auth: { token: ana.token }, transports: ['websocket'] });
+  await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('A sessão de voz não conectou')), 5000);
+    callSocket.once('ready', () => { clearTimeout(timeout); resolve(); });
+  });
+  const mobileHome = await open(bia.token, 390, 844, { hasTouch: true, isMobile: true });
+  const homeNav = mobileHome.getByRole('navigation', { name: 'Seções do Resenha' });
+  const anaOnline = mobileHome.locator('.home-online').getByRole('button', { name: 'Conversar com Ana', exact: true });
+  const indicator = anaOnline.locator('.av-indicator');
+  const goToMobileHome = () => homeNav.getByRole('button', { name: 'Início', exact: true }).click({ timeout: 8000 });
+  const join = async (channelId) => {
+    const result = await callSocket.timeout(5000).emitWithAck('voice:join', { channelId });
+    assert(result.ok, 'Ana entrou na chamada do teste');
+  };
+  await goToMobileHome();
+  await indicator.and(mobileHome.locator('[data-presence="online"][data-symbol="dot"]')).waitFor({ timeout: 8000 });
+  await join(guild.channels.find((c) => c.type === 'voice').id);
+  await indicator.and(mobileHome.locator('[data-presence="online"][data-symbol="voice"]')).waitFor({ timeout: 8000 });
+  assert(await indicator.count() === 1, 'uma única presença no avatar em call');
+  assert(await anaOnline.locator('.home-online-tag, .presence').count() === 0, 'sem selo ou bolinha adicional no avatar');
+  assert(await indicator.locator('svg').count() === 1, 'o ícone da call é desenhado');
+  assert(await indicator.evaluate((el) => el.style.backgroundColor) === COLORS.online, 'a call de quem está online fica verde');
+  await mobileHome.screenshot({ path: path.join(shots, 'presence-home-mobile.png') });
+  for (const [channelId, scenario] of [
+    [privateVoice.id, 'sala sem acesso'],
+    [otherGuild.channels.find((c) => c.type === 'voice').id, 'servidor sem vínculo'],
+    [dm.id, 'ligação em mensagem direta'],
+  ]) {
+    await join(channelId);
+    await mobileHome.reload();
+    await goToMobileHome();
+    await indicator.and(mobileHome.locator('[data-presence="online"][data-symbol="dot"]')).waitFor({ timeout: 8000 });
+    assert(await anaOnline.locator('.home-online-tag, [data-symbol="voice"]').count() === 0, `nenhuma indicação de call: ${scenario}`);
+  }
+  callSocket.disconnect();
+  await mobileHome.context().close();
+  step('Início mobile: um indicador verde para call em sala acessível de servidor em comum; presença simples nos outros casos');
+
   const pa = await open(ana.token);
   const pb = await open(bia.token);
   for (const p of [pa, pb]) await p.getByRole('button', { name: 'Galera' }).first().click();
@@ -127,7 +176,7 @@ try {
   await setStatus(pa, 'Online');
   await bobSees('online');
 
-  // ---------- prioridade: voz > jogo; tela > câmera > voz ----------
+  // ---------- a atividade de voz aparece no avatar de outro membro ----------
   for (const p of [pa, pb]) {
     await p.getByRole('button', { name: 'Sala de voz' }).first().click();
     await p.getByText('Voz conectada').waitFor({ timeout: 15000 });
@@ -138,7 +187,7 @@ try {
     await pb.screenshot({ path: path.join(shots, 'presence-debug.png') });
     throw e;
   });
-  step('em chamada de voz: o indicador troca para o microfone');
+  step('em chamada de voz: o indicador troca para o ícone de call');
 
   // ---------- anel + insígnia + indicador nos tamanhos ----------
   const big = pb.locator('.tile.user', { hasText: 'Ana' }).locator('.avatar').first();
@@ -228,6 +277,7 @@ try {
   console.error(err);
   process.exitCode = 1;
 } finally {
+  callSocket?.disconnect();
   await browser?.close();
   server.kill();
 }
