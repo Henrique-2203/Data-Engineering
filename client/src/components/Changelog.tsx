@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Sparkles } from 'lucide-react';
 import { api } from '../lib/api';
-import { closeModal, useApp } from '../store/app';
+import { closeModal, useApp, type ChangelogEntry } from '../store/app';
 import { useVoice } from '../store/voice';
 
 /**
@@ -9,7 +9,16 @@ import { useVoice } from '../store/voice';
  * Melhorias de segurança aparecem só como "ficou mais seguro", sem detalhes técnicos (não ensinamos
  * a ninguém onde estavam os pontos fracos). A mais nova fica em cima; o id é a data (AAAA-MM-DD, com uma letra no fim se sair mais de uma no mesmo dia).
  */
-export const CHANGELOG: { id: string; title: string; items: [string, string][] }[] = [
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-14',
+    title: 'Presença e chamadas no Resenha',
+    items: [
+      ['🔊', 'Em Online agora, quem está online e em chamada de voz aparece com um único ícone verde. Você só vê a call se tiver acesso à sala em um servidor que vocês têm em comum.', 'Um só ícone de call.'],
+      ['👤', 'Toque ou clique no seu avatar para escolher Online, Ocupado, Ausente ou Indisponível. O status é sincronizado entre seus dispositivos.', 'Seu status no avatar.'],
+      ['📱', 'No layout Novo, a barra inferior tem cinco itens em uma linha. Para falar com a equipe, abra Você → Suporte.', 'Menu do celular.'],
+    ],
+  },
   {
     id: '2026-12-07',
     title: 'Novo layout da call',
@@ -240,9 +249,13 @@ export function ChangelogModal() {
             <section key={e.id}>
               <h3>{e.title}</h3>
               <ul className="changelog-list">
-                {e.items.map(([icon, text]) => (
+                {e.items.map(([icon, text, label]) => (
                   <li key={text}>
-                    <span aria-hidden>{icon}</span> {text}
+                    <span aria-hidden>{icon}</span>
+                    <span>
+                      {label && <><strong>{label}</strong>{' '}</>}
+                      {text}
+                    </span>
                   </li>
                 ))}
               </ul>

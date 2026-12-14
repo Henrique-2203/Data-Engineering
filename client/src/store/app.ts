@@ -3,6 +3,8 @@ import { mentionsUser } from '../lib/mentions';
 import type { Activity, Channel, DmChannel, Friend, Guild, Member, Message, PublicUser, VoiceState } from '../../../shared/types';
 import type { PresenceStatus } from '../../../shared/presence';
 
+export type ChangelogEntry = { id: string; title: string; items: [icon: string, text: string, label?: string][] };
+
 interface ChannelMessages {
   items: Message[];
   hasMore: boolean;
@@ -73,7 +75,7 @@ export interface AppState {
   /** apoios esperando a equipe conferir o Pix (só a equipe) */
   pendingApoio: number;
   /** novidades do Resenha que esta conta ainda não confirmou ("Entendi") */
-  pendingChangelog: { id: string; title: string; items: [string, string][] }[];
+  pendingChangelog: ChangelogEntry[];
   /** denúncias abertas (só para a equipe) */
   openReports: number;
   /** recursos em teste liberados para esta conta (ex.: 'layout2') */
