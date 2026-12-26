@@ -17,6 +17,7 @@ import { startBackups } from './backup.ts';
 import { trustProxy } from './proxy.ts';
 import { flushBandwidth, startBandwidthMeter } from './bandwidth.ts';
 import { flushTelemetry, startTelemetry } from './telemetry.ts';
+import { releaseQuota, startQuotaGuard } from './cloudflareQuota.ts';
 import { maintenance } from './maintenance.ts';
 import { isDbUnavailable } from './dbGuard.ts';
 
@@ -38,6 +39,7 @@ startStorageJobs(db);
 startBackups();
 startBandwidthMeter(http);
 startTelemetry();
+startQuotaGuard();
 
 app.set('trust proxy', trustProxy);
 app.disable('x-powered-by');
@@ -160,7 +162,7 @@ const shutdown = async () => {
   http.close();
   // grava antes de sair o que estava só na memória (números de uso e internet gasta)
   maintenance.stop();
-  await Promise.allSettled([flushTelemetry(db), flushBandwidth(db)]);
+  await Promise.allSettled([flushTelemetry(db).then(() => releaseQuota(db)), flushBandwidth(db)]);
   await db.close().catch(() => {});
   process.exit(0);
 };

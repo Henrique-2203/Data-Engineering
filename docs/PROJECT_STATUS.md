@@ -15,13 +15,13 @@ Versões: app de Windows **0.3.10** · app Android **1.0.2** publicado (o códig
 **Segurança:** auditoria completa (`SECURITY_AUDIT.md`), matriz de autorização das ~200 rotas, testes de abuso (WebSocket, uploads, XSS, SSRF, força bruta), filtro de nomes com homóglifos, cofre de segredos, varredura de segredos no CI.
 **Desktop (Windows):** captura de tela/áudio, overlay no jogo, Spotify local, atualização automática.
 
-**Estabilidade e economia do banco (E1, ainda só local, aguardando aprovação para publicar):** o banco dorme quando ninguém usa; o servidor não cai mais quando o banco some e volta sozinho; `/api/ready`; `npm run test:economia` (números em `docs/CAPACIDADE.md`, seção 8).
+**Estabilidade e economia do banco (E1, na branch de revisão, não publicado):** o banco dorme quando ninguém usa; o servidor não cai mais quando o banco some e volta sozinho; `/api/ready`; cota da Cloudflare protegida contra queda do processo; `npm run test:economia` (números em `docs/CAPACIDADE.md`, seção 8).
 
 ## 🧪 Experimental (fechado por flag ou laboratório)
 - **Resenha Bot** (comandos `/`, DJ, jogos, tickets): ligado só às contas da lista `bots`; "Para todos" é decisão do dono.
 - **Bots de terceiros** (Configurações → Desenvolvedor): lista `botdev`. API/webhook assinados, SSRF-safe, registro de erros. Faltam Termos/Privacidade, denúncia de bot e desligamento automático (veja roadmap).
 - **IA nos bots** (`/ia`, `/traduzir`, `/resumo`): **desligada** (`BOTS_AI=1` liga). Tem teto de custo e limites por conta/servidor.
-- **Chamadas abandonadas (E2, ainda só local):** quem fica sozinho 30 min e parado 20 min vê "Ainda está por aí?" (2 min) e sai só da call. **Desligada por padrão**; Painel da equipe → Saúde → "Chamadas abandonadas" (desligada / só observar / ligada, vale na hora). `IDLE_CALL=off` no Render trava desligada. Testes: `e2e/idle-call-unit.ts`, `e2e/idle-call.mjs`.
+- **Chamadas abandonadas (E2, não publicado):** quem fica sozinho 30 min e parado 20 min vê "Ainda está por aí?" (2 min) e sai só da call. **Desligada por padrão**; Painel da equipe → Saúde → "Chamadas abandonadas" (desligada / só observar / ligada, vale na hora). `IDLE_CALL=off` no Render trava desligada (vence o painel). "Continuar" só fecha o aviso com a confirmação do servidor. Testes: `e2e/idle-call-unit.ts`, `e2e/idle-call.mjs`.
 - **SFU Cloudflare** e **FPS fixo** (camadas temporais/CBR): laboratório, atrás de chave da equipe, não lançados.
 - **Servidor de testes** ("Laboratório Resenha") criado pelo painel para contas liberadas.
 

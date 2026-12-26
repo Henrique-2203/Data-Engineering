@@ -48,13 +48,15 @@ interface Entry {
   activeAt: number;
   warning: { id: number; offeredAt: number; deadline: number | null; hidden: boolean } | null;
   retryAt: number;
+  /** último aviso respondido: repetir a resposta (confirmação perdida no caminho) dá o mesmo "sim", sem reiniciar o prazo de novo */
+  keptId: number;
   /** modo observação: quando o aviso teria aparecido, e se a pessoa já teria sido tirada */
   wouldWarnAt: number | null;
   wouldBeOut: boolean;
 }
 
-/** folga para um "continuar" clicado no último segundo que ainda está a caminho */
-const GRACE_MS = 1500;
+/** folga para um "continuar" clicado no último segundo que ainda está a caminho (a mesma espera do app: client/src/voice/idleCall.ts) */
+const GRACE_MS = 5000;
 
 export class IdleCallGuard {
   private entries = new Map<string, Entry>();
@@ -99,7 +101,7 @@ export class IdleCallGuard {
     for (const s of states) {
       let e = this.entries.get(s.socketId);
       // entrou agora (ou trocou de call): tudo começa do zero
-      if (!e || e.state !== s) this.entries.set(s.socketId, (e = { state: s, aloneSince: null, activeAt: now, warning: null, retryAt: 0, wouldWarnAt: null, wouldBeOut: false }));
+      if (!e || e.state !== s) this.entries.set(s.socketId, (e = { state: s, aloneSince: null, activeAt: now, warning: null, retryAt: 0, keptId: 0, wouldWarnAt: null, wouldBeOut: false }));
       if (people.get(s.channelId)!.size > 1) {
         if (e.warning) this.host.count('joined');
         this.reset(e, now);
@@ -155,7 +157,9 @@ export class IdleCallGuard {
   /** "Continuar na chamada": recomeça o período inteiro. */
   keep(socketId: string, id: number) {
     const e = this.entries.get(socketId);
+    if (e && e.keptId === id) return true;
     if (!e?.warning || e.warning.id !== id) return false;
+    e.keptId = id;
     this.host.count('continued');
     this.reset(e, this.now());
     e.aloneSince = this.now();

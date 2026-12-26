@@ -1263,6 +1263,14 @@ input[type='radio'] {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.idle-failed {
+  margin: 0 0 10px;
+  text-align: center;
+}
+.idle-call .btn[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
 .idle-call .modal-actions {
   flex-wrap: wrap;
 }

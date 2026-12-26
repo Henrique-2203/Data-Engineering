@@ -23,6 +23,7 @@ const SCENARIOS = {
   'call-sozinho': { hours: 8, limit: 0.4, text: '8 h, uma pessoa sozinha e muda na call' },
   'call-protegida': { hours: 8, limit: 0.4, text: '8 h, a mesma pessoa, com a proteção contra chamadas abandonadas ligada' },
   'call-dois': { hours: 8, limit: 1.2, text: '8 h, duas pessoas mudas na call' },
+  'call-turn': { hours: 8, limit: 1.2, text: '8 h, duas pessoas na call, voz pelo TURN (a cota é protegida contra queda)' },
   musica: { hours: 8, limit: 0.4, text: '8 h, uma pessoa conectada ouvindo música no app (troca a cada 3,5 min)' },
   visitas: { hours: 24, limit: 1.2, text: '24 h, uma visita à página inicial a cada 20 min, ninguém no app' },
   dia: { hours: 24, limit: 9, text: '24 h: 4 h de conversa, 8 h de call esquecida a dois, 12 h com uma aba aberta' },
@@ -132,6 +133,7 @@ async function advanceTo(target) {
 const PORT = 3400 + Object.keys(SCENARIOS).indexOf(scenario) + (process.argv[3] ? 20 : 0);
 const dir = tempDir('resenha-neon-');
 Object.assign(process.env, { PORT: String(PORT), DATA_DIR: path.join(dir, 'db'), BACKUP_DIR: path.join(dir, 'bk'), BACKUP_KEY: 'chave-de-teste-so-local', PWNED_CHECK: 'off', PLATFORM_ADMINS: 'equipe', REGISTRATION_CODE: '' });
+if (scenario === 'call-turn') Object.assign(process.env, { CLOUDFLARE_TURN_KEY_ID: 'x', CLOUDFLARE_TURN_API_TOKEN: 'x' });
 delete process.env.DATABASE_URL;
 const quiet = console.log;
 console.log = () => {};
@@ -167,7 +169,7 @@ const texto = guild.channels.find((c) => c.type === 'text').id;
 
 // o que o app DESTA versão faz a cada minuto de call com mais alguém (sozinho não junta número nenhum e não manda nada)
 const bySocket = readFileSync(path.join(root, 'client/src/lib/health.ts'), 'utf8').includes("'telemetry:call-health'");
-const sample = { metrics: { voice_samples: { sum: 1, count: 1 }, voice_rtt: { sum: 35, count: 1 }, voice_loss: { sum: 0.2, count: 1 } }, errors: [] };
+const sample = { metrics: { voice_samples: { sum: 1, count: 1 }, voice_rtt: { sum: 35, count: 1 }, voice_loss: { sum: 0.2, count: 1 }, ...(scenario === 'call-turn' ? { turn_mb: { sum: 1, count: 0 } } : {}) }, errors: [] };
 const telemetry = async (u) => {
   if (bySocket) {
     u.socket.emit('telemetry:call-health', sample);
@@ -183,7 +185,7 @@ const every = (from, to, step, fn) => {
 };
 // a subida do servidor (faxinas iniciais, primeiro backup) não entra na conta
 ana.socket = await connect(ana.token);
-if (['call-dois', 'dia'].includes(scenario)) bia.socket = await connect(bia.token);
+if (['call-dois', 'call-turn', 'dia'].includes(scenario)) bia.socket = await connect(bia.token);
 let saiu = null; // a pessoa da 'call-protegida' tem de sair da call, e isso não pode custar nenhuma consulta
 if (scenario === 'call-protegida') {
   await call('/admin/idle-call', { mode: 'on' }, (await reg('equipe')).token, 'PUT');
@@ -196,7 +198,7 @@ const { hours, limit, text } = SCENARIOS[scenario];
 if (['call-sozinho', 'call-protegida'].includes(scenario)) at(0, () => join(ana));
 // (dá tempo de o aviso ir e voltar pela conexão, que não obedece ao relógio simulado)
 if (scenario === 'call-protegida') every(25 * MIN, 40 * MIN, 10_000, () => new Promise((r) => real.setTimeout(r, 20)));
-if (scenario === 'call-dois') {
+if (['call-dois', 'call-turn'].includes(scenario)) {
   at(0, () => join(ana));
   at(0, () => join(bia));
   every(MIN, hours * H, MIN, async () => (await telemetry(ana), await telemetry(bia)));

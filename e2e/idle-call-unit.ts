@@ -66,7 +66,7 @@ function room(mode: 'off' | 'observe' | 'on', answer: 'visible' | 'alerted' | 'n
   assert.equal(r.log.length, 0, 'antes de 30 min nada acontece');
   r.run(8 * 60 * MIN);
   assert.deepEqual(r.minutes('aviso'), [30]);
-  assert.deepEqual(r.minutes('saiu'), [32]);
+  assert.deepEqual(r.minutes('saiu'), [32.1]);
   assert.equal(r.states.size, 0);
   assert.deepEqual(r.counts, { warned: 1, removed: 1 });
   step('8 h sozinha, muda e parada: aviso aos 30 min e saída aos 32 min (antes ficaria as 8 h)');
@@ -158,8 +158,10 @@ function room(mode: 'off' | 'observe' | 'on', answer: 'visible' | 'alerted' | 'n
   assert.equal(r.guard.keep('ana', id + 5), false, 'aviso inventado não vale');
   assert.equal(r.guard.keep('bia', id), false, 'outra pessoa não responde pela ana');
   assert.equal(r.guard.keep('ana', id), true);
-  assert.equal(r.guard.keep('ana', id), false, 'o mesmo aviso não vale duas vezes');
-  r.run(29 * MIN);
+  r.run(10 * MIN);
+  assert.equal(r.guard.keep('ana', id), true, 'confirmação perdida: repetir recebe o mesmo sim');
+  assert.equal(r.counts.continued, 1, 'mas não conta de novo');
+  r.run(19 * MIN);
   assert.equal(r.minutes('aviso').length, 1);
   r.run(2 * MIN);
   assert.equal(r.minutes('aviso').length, 2, 'depois do período inteiro, pergunta de novo');
@@ -167,6 +169,20 @@ function room(mode: 'off' | 'observe' | 'on', answer: 'visible' | 'alerted' | 'n
   assert.equal(r.last().what, 'cancelado');
   assert.equal(r.counts.continued, 1);
   assert.equal(r.counts.active, 1);
+  assert.equal(r.guard.keep('ana', r.log.findLast((l) => l.what === 'aviso')!.id!), false, 'aviso já cancelado');
+  // no fim do prazo: o clique que ainda está a caminho tem 5 s de folga; confirmado, a pessoa fica
+  const f = room('on');
+  f.join('ana');
+  f.run(32 * MIN + 4000);
+  assert.equal(f.guard.keep('ana', f.log[0].id!), true);
+  f.run(29 * MIN);
+  assert.equal(f.states.size, 1, 'quem foi confirmado não sai');
+  // chegou depois da retirada: o servidor não diz que sim
+  const l = room('on');
+  l.join('ana');
+  l.run(33 * MIN);
+  assert.equal(l.guard.keep('ana', l.log[0].id!), false);
+  step('confirmação repetida não reinicia nem conta duas vezes; clique no fim do prazo vale; atrasado demais não recebe "sim"');
   step('"Continuar" reinicia o período; falar ou mexer durante o aviso cancela');
 }
 {

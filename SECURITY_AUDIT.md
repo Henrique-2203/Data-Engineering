@@ -378,3 +378,5 @@ Todas têm teste que falha sem a correção.
 - `/api/ready` é pública e só devolve se as últimas consultas deram certo (sem texto de erro). O texto cru de erro do banco não vai mais para o cliente ao conectar.
 - `voice:activity`, `voice:idle-seen` e `voice:idle-keep`: validados com zod, limitados por conexão e só valem para a **própria** conexão em call e para o número do aviso atual. Um cliente adulterado consegue no máximo continuar na call. Nenhum áudio, tecla ou conteúdo é enviado: só "há alguém aqui".
 - `GET/PUT /admin/idle-call`: só a equipe (404 para os demais). Contadores somados por dia, sem nome, conta ou canal.
+- **Cota da Cloudflare:** a reserva (`quota_hold_mb`) só é escrita pelo servidor; o app não consegue enviar esse número. Os limites que já existiam não mudaram: a reserva só faz pausar um pouco antes. Sem conseguir gravar a reserva, o servidor de mídia não abre sessão.
+- **`IDLE_CALL=off`** é conferida no único ponto que muda o modo, então vence o painel, o valor gravado e reinícios.

@@ -46,6 +46,7 @@ jobs:
           node --import tsx e2e/safe-fetch.mjs
           node --import tsx e2e/db-guard-unit.ts
           node --import tsx e2e/idle-call-unit.ts
+          node --import tsx e2e/quota-unit.ts
           node e2e/authz-matrix.mjs
           node e2e/abuse.mjs
           node e2e/ws-abuse.mjs

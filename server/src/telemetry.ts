@@ -14,7 +14,8 @@ import { HOUR, maintenance } from './maintenance.ts';
  *
  * Quando grava: de carona, assim que alguém usa o banco; senão em até 1 h (qualidade das calls e erros) ou 6 h (visitas e
  * contadores); antes de qualquer tela ou limite que leia esses números; e ao desligar o servidor. Se o processo morrer sem
- * aviso, perde-se no máximo esse intervalo de estatística (nunca mensagem, conta ou arquivo).
+ * aviso, perde-se no máximo esse intervalo de estatística (nunca mensagem, conta ou arquivo). Os MB que passam pela Cloudflare não são
+ * estatística, protegem dinheiro: têm reserva própria (server/src/cloudflareQuota.ts).
  */
 export const HEALTH_METRICS = [
   // conexões com cada pessoa da call
@@ -103,6 +104,14 @@ const addStat = (r: StatRow) => {
   if (cur) cur.count += r.count;
   else stats.set(k, { ...r });
 };
+
+/** MB da Cloudflare deste mês que ainda não estão no banco */
+export function unsavedCloudflareMb() {
+  const month = today().slice(0, 7);
+  let mb = 0;
+  for (const r of health.values()) if ((r.metric === 'turn_mb' || r.metric === 'sfu_mb') && r.day.startsWith(month)) mb += r.sum;
+  return mb;
+}
 
 /** +1 num contador de hoje. `quiet`: só grava de carona, nunca acorda o banco por ele. */
 export function countStat(metric: string, key = '', quiet = false) {

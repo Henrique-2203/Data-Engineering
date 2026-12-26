@@ -137,6 +137,9 @@ saúde das calls juntam na memória e são gravados em lote; a página inicial e
 Ainda acorda o banco (de propósito): mensagens, login, abrir o app e mudança de música/jogo com mais de uma pessoa online (as permissões são
 conferidas na hora, sem cache).
 
+A conta da Cloudflare (TURN + SFU) fica numa reserva adiantada no banco: 8 h de voz pelo TURN não acordam o banco nenhuma vez a mais, e gastar
+o limite **inteiro** do mês custa no máximo ~500 gravações (pior caso ~10 CU-h, se cada uma acordasse o banco). O número do painel inclui a reserva.
+
 **Vigiar de fora, sem gastar Neon** (plano, nada contratado): `/api/health` diz se o servidor está de pé e `/api/ready` diz se as últimas
 consultas estão funcionando (503 se não). Nenhum dos dois consulta o banco. Cuidado: um vigia que chama a cada poucos minutos impede o Render
 de dormir (~744 h por mês, das 750 h grátis da conta inteira). Um intervalo de 30 min ou mais, ou só em horário de uso, é mais seguro.

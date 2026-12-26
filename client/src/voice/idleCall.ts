@@ -14,12 +14,15 @@ import { SpeechActivity } from './speechActivity';
  * 2) mostra "Ainda está por aí?" e diz ao servidor se deu para perceber: na tela, por som/notificação, ou não deu.
  */
 export const useIdleCall = create<{
-  warning: { id: number; endsAt: number } | null;
+  /** sending: "Continuar" clicado, esperando o servidor confirmar · failed: a confirmação não chegou */
+  warning: { id: number; endsAt: number; sending?: boolean; failed?: boolean } | null;
   /** canal de onde a pessoa saiu por falta de atividade (para voltar com um clique) */
   left: string | null;
 }>(() => ({ warning: null, left: null }));
 
 const REPORT_MS = 60_000;
+/** espera pela confirmação do servidor (ele dá a mesma folga no fim do prazo) */
+const KEEP_MS = 5000;
 let on = false;
 let lastReport = -Infinity;
 let trailing: ReturnType<typeof setTimeout> | null = null;
@@ -76,11 +79,11 @@ export function closeWarning(id?: number) {
 function tellSeen(id: number, how: IdleSeen) {
   getSocket()
     ?.timeout(10_000)
-    .emit('voice:idle-seen', { id, how }, (err: unknown, r?: { ms: number | null }) => {
+    .emit('voice:idle-seen', { id, how }, (err: unknown, r?: { ms: number | null; retry?: boolean }) => {
       const { warning } = useIdleCall.getState();
-      if (err || warning?.id !== id) return;
+      if (err || r?.retry || warning?.id !== id) return;
       if (typeof r?.ms !== 'number') return closeWarning(id);
-      useIdleCall.setState({ warning: { id, endsAt: performance.now() + r.ms } });
+      useIdleCall.setState({ warning: { ...warning, endsAt: performance.now() + r.ms } });
     });
 }
 
@@ -125,11 +128,28 @@ async function onWarning(w: IdleWarning) {
   if (heard) nudge = setInterval(() => !inFront() && void alertSound(), 60_000);
 }
 
+/**
+ * "Continuar na chamada". O aviso só fecha quando o SERVIDOR confirma (ou cancela o aviso): fechar antes diria "tudo certo" para alguém
+ * que ainda pode sair da call. Sem confirmação em 5 s, o aviso continua e dá para tentar de novo; repetir não conta duas vezes.
+ * Caiu a conexão: o servidor já esqueceu a pessoa e, ao voltar, a contagem começa do zero (o aviso fecha no 'disconnect').
+ */
 export function keepCall() {
   const { warning } = useIdleCall.getState();
-  if (!warning) return;
-  getSocket()?.emit('voice:idle-keep', { id: warning.id });
-  closeWarning();
+  if (!warning || warning.sending) return;
+  const { id } = warning;
+  const update = (patch: { sending: boolean; failed: boolean }) => {
+    const cur = useIdleCall.getState().warning;
+    if (cur?.id === id) useIdleCall.setState({ warning: { ...cur, ...patch } });
+  };
+  const socket = getSocket();
+  // sem conexão, o pedido ficaria guardado e sairia atrasado, valendo para nada
+  if (!socket?.connected) return update({ sending: false, failed: true });
+  update({ sending: true, failed: false });
+  socket.timeout(KEEP_MS).emit('voice:idle-keep', { id }, (err: unknown, r?: { ok: boolean; retry?: boolean }) => {
+    if (err || !r || r.retry) return update({ sending: false, failed: true });
+    // ok: confirmado. Não ok: este aviso já não existe no servidor (foi cancelado, ou a saída já está chegando por 'voice:kicked')
+    closeWarning(id);
+  });
 }
 
 export function bindIdleCall(socket: Socket) {

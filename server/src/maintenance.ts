@@ -20,6 +20,8 @@ export interface Job {
   /** não rodar logo que o servidor sobe: o prazo começa a contar na subida */
   skipBoot?: boolean;
   pending?: () => boolean;
+  /** maior espera depois de falhar (padrão 1 h) */
+  retryMaxMs?: number;
   /** recebe o banco "de fundo": o uso dele não conta como alguém usando o Resenha */
   run(db: Db): Promise<unknown>;
 }
@@ -76,7 +78,7 @@ export class Maintenance {
         } catch (err) {
           // falhou: a tarefa continua devendo, com espera crescente (5 min até 1 h)
           j.failures++;
-          j.dueAt = Date.now() + Math.min(HOUR, RETRY_MS * 2 ** Math.min(6, j.failures - 1));
+          j.dueAt = Date.now() + Math.min(j.retryMaxMs ?? HOUR, RETRY_MS * 2 ** Math.min(6, j.failures - 1));
           console.warn(`[manutenção] ${j.name} falhou (${j.failures}x)`, isDbUnavailable(err) ? (err as Error).message : err);
         }
       }

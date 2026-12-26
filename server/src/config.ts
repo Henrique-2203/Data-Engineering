@@ -27,7 +27,7 @@ export const config = {
   autoAwayMs: Number(process.env.PRESENCE_AUTO_AWAY_MS ?? 10 * 60_000),
   /** proteção contra chamadas abandonadas (server/src/idleCall.ts). Liga e desliga no Painel da equipe; IDLE_CALL=off trava desligada */
   idleCall: {
-    locked: process.env.IDLE_CALL === 'off',
+    locked: ['off', '0', 'false'].includes((process.env.IDLE_CALL ?? '').trim().toLowerCase()),
     aloneMs: Number(process.env.IDLE_CALL_ALONE_MS ?? 30 * 60_000),
     inactiveMs: Number(process.env.IDLE_CALL_INACTIVE_MS ?? 20 * 60_000),
     warnMs: Number(process.env.IDLE_CALL_WARN_MS ?? 2 * 60_000),

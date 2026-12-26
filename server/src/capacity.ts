@@ -1,6 +1,6 @@
 import type { Db } from './db.ts';
 import { HOUR, maintenance } from './maintenance.ts';
-import { flushTelemetry } from './telemetry.ts';
+import { cloudflareMonthMb } from './cloudflareQuota.ts';
 import type { Realtime } from './realtime.ts';
 import { config } from './config.ts';
 import { storageUsage } from './access.ts';
@@ -45,12 +45,8 @@ export interface Capacity {
 }
 
 export async function capacity(db: Db, rt: Realtime): Promise<Capacity> {
-  await flushTelemetry(db); // o TURN do mês inclui o que ainda estava na memória
   const s = await storageUsage(db);
-  const [{ month }] = await db.query<{ month: number }>(
-    `select coalesce(sum(sum), 0)::float as month from call_health
-     where metric in ('turn_mb', 'sfu_mb') and date_trunc('month', day) = date_trunc('month', (now() at time zone 'America/Sao_Paulo')::date)`,
-  );
+  const month = await cloudflareMonthMb(db); // inclui a reserva (veja cloudflareQuota.ts)
   const avg = window.length ? window.reduce((a, b) => a + b, 0) / window.length : 0;
   return {
     cpu: { avgPct: Math.round(avg), peakPct: Math.round(Math.max(0, ...window)), limitPct: Math.round(cpuLimit * 100) },

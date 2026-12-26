@@ -9,7 +9,7 @@ Atualizado no fim da sessão de 27/11/2026. Regras permanentes: `CLAUDE.md`. Est
 4. Leia a seção "Aguardando o dono" abaixo e pergunte o que mudou antes de começar algo novo.
 
 ## Onde estamos
-- **26/12/2026, E1 e E2 (só local, NÃO publicado):** economia do banco + recuperação de quedas e proteção contra chamadas abandonadas, em commits na branch `claude/dreamy-hypatia-stmdt4`, em cima de `b749915`. Aguardando revisão independente e aprovação do dono; não começar E3–E7. Depois de publicar: olhar as CU-horas do Neon por alguns dias; deixar "Chamadas abandonadas" em **só observar** por 1 a 2 semanas antes de ligar.
+- **26/12/2026, E1 e E2 (NÃO publicado):** economia do banco + recuperação de quedas e proteção contra chamadas abandonadas, em commits na branch `claude/dreamy-hypatia-stmdt4`, em cima de `b749915`. Enviado só para a branch de revisão; correções da 1ª revisão feitas (confirmação do "Continuar", trava `IDLE_CALL`, cota da Cloudflare). Aguardando nova revisão e aprovação do dono; não começar E3–E7. Passo a passo para publicar e voltar atrás: `docs/PLANO-E1-E2.md`.
 - **Último commit antes desta documentação:** tela "sem conexão" no app Android (hash na história do git, mensagem começa com "App Android: tela própria…").
 - Todo o trabalho está **commitado e enviado** à branch de trabalho; o Render já publica a cada push.
 - Última rodada de testes (segurança, bots, voz, câmera, moderação, avisos): **verde**. Regressão ampla foi rodada na auditoria de segurança; depois disso rodamos só as suítes dos assuntos tocados.

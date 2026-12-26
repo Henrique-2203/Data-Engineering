@@ -11,12 +11,12 @@ const spoken = (s: number) => (s >= 60 ? `${Math.ceil(s / 60)} minuto${s > 60 ? 
 export function IdleCallNotice() {
   const warning = useIdleCall((s) => s.warning);
   const left = useIdleCall((s) => s.left);
-  if (warning) return <Warning key={warning.id} endsAt={warning.endsAt} />;
+  if (warning) return <Warning key={warning.id} {...warning} />;
   if (left) return <Left channelId={left} />;
   return null;
 }
 
-function Warning({ endsAt }: { endsAt: number }) {
+function Warning({ endsAt, sending, failed }: { endsAt: number; sending?: boolean; failed?: boolean }) {
   const secs = () => Math.max(0, Math.ceil((endsAt - performance.now()) / 1000));
   const [now, setNow] = useState(secs);
   const box = useDialogFocus<HTMLDivElement>(keepCall);
@@ -40,9 +40,15 @@ function Warning({ endsAt }: { endsAt: number }) {
         <span className="sr-only" role="status">
           Faltam {spoken(mark)}.
         </span>
+        {failed && (
+          <p className="idle-failed" role="alert">
+            O servidor não confirmou. Tente de novo.
+          </p>
+        )}
         <div className="modal-actions">
-          <button type="button" className="btn primary" onClick={keepCall}>
-            Continuar na chamada
+          {/* (aria-disabled em vez de disabled: o foco não some do botão) */}
+          <button type="button" className="btn primary" aria-disabled={!!sending} onClick={keepCall}>
+            {sending ? 'Confirmando…' : failed ? 'Tentar de novo' : 'Continuar na chamada'}
           </button>
           <button type="button" className="btn ghost" onClick={() => voice.leave()}>
             Sair da chamada

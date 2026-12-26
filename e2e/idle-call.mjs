@@ -1,5 +1,5 @@
 // Proteção contra chamadas abandonadas, no servidor e no navegador de verdade (prazos encurtados por variáveis; a regra com os prazos
-// reais está em idle-call-unit.ts). Uso: npm run build && node e2e/idle-call.mjs   (em partes: --regras, --tela, --fundo; e: xvfb-run -a node e2e/idle-call.mjs --electron)
+// reais está em idle-call-unit.ts). Uso: npm run build && node e2e/idle-call.mjs   (em partes: --regras, --tela, --fundo, --rede; e: xvfb-run -a node e2e/idle-call.mjs --electron)
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -10,13 +10,14 @@ import { tempDir } from './_tmp.mjs';
 const require = createRequire(import.meta.url);
 const { chromium, devices, _electron } = require('playwright');
 // partes independentes, para rodar ao mesmo tempo (cada uma com seu servidor): regras (só conexão), tela, fundo (segundo plano, reinício e
-// celular), electron. Sem nada: tudo menos o electron, em sequência
+// celular), rede (confirmação perdida ou atrasada), electron. Sem nada: tudo menos o electron, em sequência
 const ELECTRON = process.argv.includes('--electron');
-const part = ['--regras', '--tela', '--fundo'].findIndex((x) => process.argv.includes(x));
+const part = ['--regras', '--tela', '--fundo', '--rede'].findIndex((x) => process.argv.includes(x));
 const REGRAS = !ELECTRON && (part < 0 || part === 0);
 const TELA = !ELECTRON && (part < 0 || part === 1);
 const FUNDO = !ELECTRON && (part < 0 || part === 2);
-const PORT = ELECTRON ? 3322 : 3323 + part;
+const REDE = !ELECTRON && (part < 0 || part === 3);
+const PORT = ELECTRON ? 3322 : 3340 + part;
 const BASE = `http://localhost:${PORT}`;
 const shots = path.resolve('e2e/screenshots');
 mkdirSync(shots, { recursive: true });
@@ -125,7 +126,7 @@ try {
       for (const junk of [null, 'x', { id: 'a' }, { id: 1e99, how: 'visible' }, { id: 1, how: 'zzz' }]) U.fabi.s.emit('voice:idle-seen', junk);
       for (let i = 0; i < 50; i++) U.fabi.s.emit('voice:activity');
     }, 1000);
-    await sleep(19_500);
+    await sleep(24_000); // 8 s sozinho + 6 s de aviso + 5 s de folga + o relógio de 2 em 2 s
     clearInterval(attack);
     assert(caio.kicked?.code === 'idle' && caio.warns.length === 1, `sozinho, mudo e parado deveria sair: ${JSON.stringify(caio.kicked)}`);
     assert(U.duda.warns.length >= 1 && !U.duda.kicked, 'aparelho que não confirma o aviso não pode sair');
@@ -146,7 +147,7 @@ try {
     assert((await api('/health')).status === 200, 'servidor de pé depois das entradas inválidas');
     step('sessão revogada sai da call; entradas inválidas, repetidas ou de outra pessoa não têm efeito');
   }
-  if (TELA || FUNDO)
+  if (TELA || FUNDO || REDE)
     browser = await chromium.launch({
       args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
     });
@@ -221,7 +222,7 @@ try {
     step('navegador: alguém entrar, ou mexer no Resenha, fecha o aviso');
 
     await warn(page).waitFor({ timeout: 14_000 });
-    await gone(page).waitFor({ timeout: 12_000 });
+    await gone(page).waitFor({ timeout: 18_000 }); // 6 s de aviso + 5 s de folga + confirmação e relógio
     assert(!(await inCall(page)), 'saiu da call');
     await page.screenshot({ path: path.join(shots, 'call-abandonada-saiu.png') });
     // a internet oscila depois: não entra de novo sozinho
@@ -302,6 +303,99 @@ try {
     assert((await api('/admin/idle-call', null, P.equipe.token)).mode === 'observe', 'o servidor guardou a escolha');
     step('painel da equipe: troca o modo na hora; ligar para todos pede confirmação');
   }
+  if (REDE) {
+    // rede ruim entre o app e o servidor: segura, atrasa ou some com mensagens escolhidas
+    const net = { up: () => 0, down: () => 0, keeps: 0, cut: null }; // devolve ms de atraso, ou null para sumir com a mensagem
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['microphone'], deviceScaleFactor: 2 });
+    await ctx.addInitScript((t) => localStorage.setItem('resenha.token', t), P.ana.token);
+    const page = wire(await ctx.newPage());
+    await page.routeWebSocket(/socket\.io/, (ws) => {
+      const srv = ws.connectToServer();
+      const via = (rule, send) => (m) => {
+        const late = rule(String(m));
+        if (late === null) return;
+        late ? setTimeout(() => send(m), late) : send(m);
+      };
+      ws.onMessage(via((m) => (m.includes('voice:idle-keep') && net.keeps++, net.up(m)), (m) => srv.send(m)));
+      srv.onMessage(via((m) => net.down(m), (m) => ws.send(m)));
+      net.cut = () => ws.close();
+    });
+    await page.goto(`${BASE}/app`);
+    await page.waitForFunction(() => globalThis.__resenhaVoice);
+    await sleep(1500);
+    await enter(page, rooms[0]);
+    const isKeep = (m) => m.includes('voice:idle-keep');
+    const button = () => warn(page).getByRole('button').first();
+    const total = async (c) => (await api('/admin/idle-call', null, P.equipe.token)).totals[c];
+
+    // pedido perdido: não fecha fingindo que deu certo; clique repetido não manda de novo; dá para tentar outra vez
+    await warn(page).waitFor({ timeout: 14_000 });
+    net.up = (m) => (isKeep(m) ? null : 0);
+    await button().click();
+    await warn(page).getByText('Confirmando…').waitFor({ timeout: 1000 });
+    for (let i = 0; i < 5; i++) await button().click({ force: true });
+    assert(net.keeps === 1, `clique repetido mandou ${net.keeps} pedidos`);
+    await warn(page).getByRole('alert').waitFor({ timeout: 7000 });
+    assert((await button().innerText()) === 'Tentar de novo', 'oferece tentar de novo');
+    await page.screenshot({ path: path.join(shots, 'call-abandonada-sem-confirmacao.png') });
+    net.up = () => 0;
+    await button().click();
+    await warn(page).waitFor({ state: 'detached', timeout: 2000 });
+    await sleep(6000);
+    assert((await inCall(page)) && !(await gone(page).count()), 'confirmado na segunda tentativa: fica na call');
+    step('rede: pedido perdido não fecha o aviso, clique repetido não duplica, e "Tentar de novo" funciona até no fim do prazo');
+
+    // o servidor confirmou, mas a resposta sumiu (o cancelamento também): repetir recebe o mesmo sim
+    await warn(page).waitFor({ timeout: 14_000 });
+    const before = await total('continued');
+    net.down = (m) => (/^43\d/.test(m) || m.includes('voice:idle-cancel') ? null : 0);
+    await button().click();
+    await warn(page).getByRole('alert').waitFor({ timeout: 7000 });
+    net.down = () => 0;
+    await button().click();
+    await warn(page).waitFor({ state: 'detached', timeout: 2000 });
+    assert((await total('continued')) === before + 1, 'conta uma confirmação só');
+    assert((await inCall(page)) && !(await gone(page).count()), 'quem o servidor confirmou não sai');
+    step('rede: resposta perdida depois de o servidor confirmar; repetir é aceito, sem contar duas vezes, e ninguém sai');
+
+    // clique no último segundo, com o pedido demorando 3 s no caminho
+    await warn(page).waitFor({ timeout: 14_000 });
+    await page.waitForFunction(() => document.querySelector('.idle-count')?.textContent === '0:01');
+    net.up = (m) => (isKeep(m) ? 3000 : 0);
+    await button().click();
+    await sleep(2000);
+    assert(await warn(page).count(), 'enquanto não confirma, o aviso fica');
+    await warn(page).waitFor({ state: 'detached', timeout: 4000 });
+    await sleep(3500);
+    assert((await inCall(page)) && !(await gone(page).count()), 'clicou no fim do prazo: fica na call');
+    step('rede: clique no último segundo com 3 s de atraso vale');
+
+    // atrasado demais: a pessoa vê a verdade (saiu), nunca uma confirmação falsa
+    await warn(page).waitFor({ timeout: 14_000 });
+    await page.waitForFunction(() => document.querySelector('.idle-count')?.textContent === '0:01');
+    net.up = (m) => (isKeep(m) ? 9000 : 0);
+    await button().click();
+    await gone(page).waitFor({ timeout: 9000 });
+    net.up = () => 0;
+    await sleep(4000); // o pedido atrasado chega agora: não pode mudar nada
+    assert((await gone(page).count()) && !(await inCall(page)), 'pedido atrasado não reabre nem confirma nada');
+    await gone(page).getByRole('button', { name: 'Voltar para a call' }).click();
+    await page.locator('.voice-panel').first().waitFor({ timeout: 8000 });
+    step('rede: atraso maior que a folga mostra a saída de verdade, com "Voltar para a call"');
+
+    // a conexão cai no meio da confirmação: volta para a call, com a contagem do zero e sem aviso velho
+    await warn(page).waitFor({ timeout: 14_000 });
+    net.up = (m) => (isKeep(m) ? null : 0);
+    await button().click();
+    await sleep(500);
+    net.up = () => 0;
+    net.cut();
+    await warn(page).waitFor({ state: 'detached', timeout: 5000 });
+    await sleep(5500);
+    assert((await inCall(page)) && !(await warn(page).count()) && !(await gone(page).count()), 'reconectou na call, sem aviso velho');
+    await ctx.close();
+    step('rede: conexão cai durante a confirmação; volta para a call com a contagem do zero');
+  }
   if (ELECTRON) {
     app = await _electron.launch({
       executablePath: path.resolve('desktop/node_modules/electron/dist/electron'),
@@ -328,7 +422,7 @@ try {
     await warn(page).waitFor({ state: 'attached', timeout: 14_000 });
     await sleep(8500);
     assert(await page.evaluate(() => !!document.querySelector('.voice-panel')), 'minimizado: o prazo é o maior, não o curto');
-    await gone(page).waitFor({ state: 'attached', timeout: 14_000 });
+    await gone(page).waitFor({ state: 'attached', timeout: 20_000 });
     assert(await page.evaluate(() => !!document.querySelector('.channel-list, .sidebar, nav')), 'continua logado');
     step('app de computador (Electron, minimizado): avisa com som, espera o prazo maior e sai só da call');
   }

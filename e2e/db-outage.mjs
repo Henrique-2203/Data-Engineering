@@ -136,10 +136,11 @@ try {
   const psql = (sql) => execFileSync(path.join(bin, 'psql'), ['-h', '127.0.0.1', '-p', String(PGPORT), '-U', 'teste', '-d', 'postgres', '-c', sql], { stdio: 'ignore' });
   psql(`alter table backups rename column verified to v2`);
   assert((await api('/admin/backups/run', {}, equipe.token)).status === 500, 'backup falhou');
-  await sleep(500);
+  await sleep(1100); // o nome do backup tem a hora em segundos: dois no mesmo segundo teriam o mesmo nome
   assert(exited === null, `um backup que falhou derrubou o servidor (saída ${exited})`);
   psql(`alter table backups rename column v2 to verified`);
-  assert((await api('/admin/backups/run', {}, equipe.token)).ok, 'o backup seguinte funciona');
+  const next = await api('/admin/backups/run', {}, equipe.token);
+  assert(next.ok, `o backup seguinte funciona (${next.error})`);
   step('backup que falha não derruba o servidor, e o seguinte funciona');
 
   // ---------- revogação continua valendo na hora ----------

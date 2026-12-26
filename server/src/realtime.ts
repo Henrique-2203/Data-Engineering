@@ -101,7 +101,7 @@ export class Realtime {
   get idleMode() {
     return this.idle.mode;
   }
-  /** Vale na hora para todo mundo; desligar cancela os avisos que estiverem na tela. */
+  /** Único lugar que muda o modo: a trava IDLE_CALL=off do Render vence tudo (painel e o que estiver gravado). Vale na hora para todo mundo; desligar cancela os avisos que estiverem na tela. */
   setIdleMode(mode: IdleMode) {
     this.idle.setMode(config.idleCall.locked ? 'off' : mode);
     this.idleClock();
@@ -632,13 +632,14 @@ export class Realtime {
     });
     socket.on('voice:idle-seen', (payload: unknown, ack?: Ack) => {
       const p = z.object({ id: z.number().int(), how: z.enum(['visible', 'alerted', 'none']) }).safeParse(payload);
-      const ms = p.success && allowed('voice:idle-seen', 20, 60_000) ? this.idle.seen(socket.id, p.data.id, p.data.how) : null;
-      if (typeof ack === 'function') ack({ ms });
+      // retry: o aviso continua valendo, o app não pode fechá-lo por causa desta resposta
+      const out = !allowed('voice:idle-seen', 20, 60_000) ? { ms: null, retry: true } : { ms: p.success ? this.idle.seen(socket.id, p.data.id, p.data.how) : null };
+      if (typeof ack === 'function') ack(out);
     });
     socket.on('voice:idle-keep', (payload: unknown, ack?: Ack) => {
       const p = z.object({ id: z.number().int() }).safeParse(payload);
-      const ok = p.success && allowed('voice:idle-keep', 10, 60_000) && this.idle.keep(socket.id, p.data.id);
-      if (typeof ack === 'function') ack({ ok });
+      const out = !allowed('voice:idle-keep', 20, 60_000) ? { ok: false, retry: true } : { ok: p.success && this.idle.keep(socket.id, p.data.id) };
+      if (typeof ack === 'function') ack(out);
     });
 
     // moderação de voz: mover, desconectar, silenciar e ensurdecer (com permissão e hierarquia)

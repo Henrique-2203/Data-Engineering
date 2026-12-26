@@ -1,6 +1,6 @@
 import { config } from './config.ts';
 import type { Db } from './db.ts';
-import { flushTelemetry } from './telemetry.ts';
+import { cloudflareMonthMb } from './cloudflareQuota.ts';
 
 export interface IceServer {
   urls: string | string[];
@@ -87,11 +87,7 @@ if (!hasTurn()) {
 let monthCache: { mb: number; at: number } | null = null;
 export async function turnMonthMb(db: Db, fresh = false): Promise<number> {
   if (!fresh && monthCache && Date.now() - monthCache.at < 5 * 60_000) return monthCache.mb;
-  await flushTelemetry(db); // o limite conta também o que ainda estava na memória
-  const [{ month }] = await db.query<{ month: number }>(
-    `select coalesce(sum(sum), 0)::float as month from call_health
-     where metric in ('turn_mb', 'sfu_mb') and date_trunc('month', day) = date_trunc('month', (now() at time zone 'America/Sao_Paulo')::date)`,
-  );
+  const month = await cloudflareMonthMb(db);
   monthCache = { mb: month, at: Date.now() };
   return month;
 }
