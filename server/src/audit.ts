@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Router } from 'express';
 import type { Db } from './db.ts';
+import { HOUR, maintenance } from './maintenance.ts';
 import { wrap } from './http.ts';
 import { requirePerm } from './access.ts';
 import { userJson, type requireAuth } from './auth.ts';
@@ -74,7 +75,10 @@ export function registerAuditRoutes(r: Router, db: Db, auth: ReturnType<typeof r
     }),
   );
 
-  const cleanup = () => db.query(`delete from audit_log where created_at < now() - interval '90 days'`).catch(() => {});
-  setTimeout(cleanup, 120_000).unref();
-  setInterval(cleanup, 12 * 3600_000).unref();
+  maintenance.add({
+    name: 'auditoria antiga',
+    everyMs: 11 * HOUR,
+    maxMs: 12 * HOUR,
+    run: (bg) => bg.query(`delete from audit_log where created_at < now() - interval '90 days'`),
+  });
 }

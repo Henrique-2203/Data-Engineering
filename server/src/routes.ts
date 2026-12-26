@@ -53,7 +53,7 @@ import { registerPresenceRoutes } from './presence.ts';
 import { registerExpressionRoutes, usableExpression } from './expressions.ts';
 import { isPlatformAdmin, registerReportRoutes } from './reports.ts';
 import { registerWaitlistRoutes } from './waitlist.ts';
-import { checkSignupCode, claimSignupCode, consumeSignupCode, registerSignupCodeRoutes, registrationNeedsCode, releaseSignupCode } from './signupCodes.ts';
+import { checkSignupCode, claimSignupCode, consumeSignupCode, registerSignupCodeRoutes, releaseSignupCode, showsNeedsCode } from './signupCodes.ts';
 import { bump, registerStatsRoutes } from './stats.ts';
 import { checkSecondFactor, clearLimit, hits, limit, limited, registerSecurityRoutes } from './security.ts';
 import { POLL_SELECT, checkAutomod, checkSlowmode, pollSchema, registerCommunityRoutes } from './community.ts';
@@ -222,8 +222,17 @@ export function createRoutes(db: Db, rt: Realtime) {
 
   // ---------- públicas ----------
 
+  // O processo está no ar (é o que a hospedagem confere). NÃO fala do banco: se falasse, uma queda do banco faria a hospedagem
+  // reiniciar o servidor sem parar, derrubando também as calls, que não dependem dele.
   r.get('/health', (_req, res) => {
     res.json({ ok: true });
+  });
+
+  // Para um monitor externo: 503 enquanto as últimas consultas ao banco estiverem falhando. Só conta o que já se sabe, sem
+  // consultar nada (vigiar por aqui não mantém o Neon acordado). "unknown" = ninguém usou o banco ainda.
+  r.get('/ready', (_req, res) => {
+    const { up, lastOkAt } = db.meter;
+    res.status(up === false ? 503 : 200).json({ ok: up !== false, database: up === null ? 'unknown' : up ? 'ok' : 'down', lastOkSecondsAgo: lastOkAt ? Math.round((Date.now() - lastOkAt) / 1000) : null });
   });
 
   // "Impressão digital" do site publicado: muda a cada nova versão, e o site/app avisam para atualizar.
@@ -236,7 +245,7 @@ export function createRoutes(db: Db, rt: Realtime) {
     res.json({
       turnstileSiteKey: turnstileEnabled() ? config.turnstile.siteKey : null,
       emailEnabled: emailEnabled(),
-      registrationRequiresCode: await registrationNeedsCode(db),
+      registrationRequiresCode: await showsNeedsCode(db),
       env: config.appEnv,
       officialUrl: config.appEnv === 'staging' ? config.officialUrl : null,
       privacyContact: config.privacyContact,
@@ -806,7 +815,7 @@ export function createRoutes(db: Db, rt: Realtime) {
   registerUnreadRoutes(r, db, auth, channelForMember);
   registerKillRoutes(r, db, rt, auth);
   registerBlockRoutes(r, db, rt, auth);
-  startSuspensionCleanup(db);
+  startSuspensionCleanup();
   // quem estava com o app aberto (sem recarregar) quando o servidor oficial foi criado também entra:
   // a cada conexão (inclusive a reconexão depois de uma atualização do site) confere de novo
   rt.onUserConnect(async (userId) => {

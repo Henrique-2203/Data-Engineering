@@ -29,6 +29,22 @@ import { isBusyNow } from './presenceView';
 
 let socket: Socket | null = null;
 let onVisibility: (() => void) | null = null;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let retries = 0;
+
+/**
+ * Quando é o SERVIDOR que recusa ou encerra a conexão, o socket.io não tenta de novo sozinho: uma falha passageira do banco
+ * deixava o app parado em "Reconectando…" até a pessoa recarregar a página. Tentamos nós, com espera crescente (2 s até 1 min) e
+ * um pouco de sorteio, para todo mundo não voltar no mesmo segundo e derrubar de novo o que acabou de voltar.
+ */
+function retryLater(s: Socket) {
+  if (retryTimer) return;
+  const base = Math.min(60_000, 2000 * 2 ** Math.min(5, retries++));
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    if (socket === s && !s.active) s.connect();
+  }, base * (0.7 + Math.random() * 0.6));
+}
 const listeners = new Set<(s: Socket) => void>();
 
 export const getSocket = () => socket;
@@ -66,7 +82,11 @@ export function connectSocket() {
 
   s.on('connect', () => set({ connected: true, updating: false }));
   s.on('server:restarting', () => set({ updating: true }));
-  s.on('disconnect', () => set({ connected: false, socketId: null }));
+  s.on('disconnect', (reason) => {
+    set({ connected: false, socketId: null });
+    // (sessão encerrada também chega assim, mas antes dela vem 'session:ended', que desmonta esta conexão)
+    if (reason === 'io server disconnect') retryLater(s);
+  });
 
   s.on(
     'ready',
@@ -91,6 +111,7 @@ export function connectSocket() {
         voiceStates: Object.fromEntries(p.voiceStates.map((v) => [v.socketId, v])),
         maxVoicePeers: p.maxVoicePeers,
       });
+      retries = 0; // só aqui a entrada terminou de verdade ('connect' vem antes de o servidor consultar o banco)
       for (const fn of listeners) fn(s);
     },
   );
@@ -275,6 +296,8 @@ export function connectSocket() {
 
   s.on('connect_error', (err) => {
     if (err.message === 'unauthorized') window.dispatchEvent(new Event('resenha:unauthorized'));
+    // conta com conexões demais: insistir não resolve (e cada tentativa custa uma consulta)
+    else if (err.message !== 'too_many_connections' && !s.active) retryLater(s);
   });
 
   return s;
@@ -339,6 +362,9 @@ export async function refreshFriends() {
 }
 
 export function disconnectSocket() {
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
+  retries = 0;
   if (onVisibility) document.removeEventListener('visibilitychange', onVisibility);
   onVisibility = null;
   socket?.removeAllListeners();

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Router } from 'express';
 import { z } from 'zod';
 import type { Db } from './db.ts';
+import { HOUR, dueClock, maintenance } from './maintenance.ts';
 import type { Realtime } from './realtime.ts';
 import type { requireAuth } from './auth.ts';
 import { userJson } from './auth.ts';
@@ -542,45 +543,40 @@ export function registerCommunityRoutes(r: Router, db: Db, rt: Realtime, auth: R
   );
 }
 
-/** A cada minuto: avisa quem tem interesse quando um evento começa (no site e no celular). */
-let eventsDirty = true;
+let clock: ReturnType<typeof dueClock> | null = null;
 /** criou, mudou ou apagou um evento: o relógio precisa reler quando é o próximo */
-export const eventsChanged = () => {
-  eventsDirty = true;
-};
+export const eventsChanged = () => clock?.changed();
 
+/** Avisa quem tem interesse quando um evento começa (no site e no celular). */
 export function startEventReminders(db: Db, rt: Realtime) {
-  // O banco (Neon grátis) só dorme se ninguém o consultar: antes isto consultava a cada minuto, a noite toda.
-  // Agora guarda na memória quando é o próximo evento e só consulta o banco quando ele chega (ou quando algo muda).
-  let nextAt = Number.POSITIVE_INFINITY;
-  let loaded = 0;
-  const refresh = async () => {
-    const [r] = await db.query<{ t: string | null }>(`select min(starts_at) as t from guild_events where not notified and starts_at > now() - interval '30 minutes'`);
-    nextAt = r?.t ? new Date(r.t).getTime() : Number.POSITIVE_INFINITY;
-    loaded = Date.now();
-    eventsDirty = false;
-  };
-  const tick = async () => {
-    if (eventsDirty || Date.now() - loaded > 6 * 3600_000) await refresh();
-    if (nextAt > Date.now()) return;
-    const due = await db.query<{ id: string; guildId: string; title: string; channelId: string | null; guildName: string }>(
-      `update guild_events e set notified = true from guilds g
-       where g.id = e.guild_id and not e.notified and e.starts_at <= now() and e.starts_at > now() - interval '30 minutes'
-       returning e.id, e.guild_id as "guildId", e.title, e.channel_id as "channelId", g.name as "guildName"`,
-    );
-    for (const e of due) {
-      rt.emitGuild(e.guildId, 'event:start', { guildId: e.guildId, id: e.id, title: e.title, channelId: e.channelId });
-      const interested = await db.query<{ user_id: string }>('select user_id from guild_event_interest where event_id = $1', [e.id]);
-      await sendPush(
-        db,
-        interested.map((i) => i.user_id),
-        { title: `Começou: ${e.title}`, body: `Evento em ${e.guildName}${e.channelId ? '. Entre na call!' : ''}`, channelId: e.channelId, guildId: e.guildId, tag: `event:${e.id}` },
-        { onlyAway: rt },
+  // O banco (Neon grátis) só dorme se ninguém o consultar: guarda na memória quando é o próximo evento e só consulta quando ele
+  // chega (ou quando algo muda).
+  const c = dueClock({
+    name: 'eventos',
+    tickMs: 30_000,
+    next: async () => {
+      const [r] = await db.query<{ t: string | null }>(`select min(starts_at) as t from guild_events where not notified and starts_at > now() - interval '30 minutes'`);
+      return r?.t;
+    },
+    fire: async () => {
+      const due = await db.query<{ id: string; guildId: string; title: string; channelId: string | null; guildName: string }>(
+        `update guild_events e set notified = true from guilds g
+         where g.id = e.guild_id and not e.notified and e.starts_at <= now() and e.starts_at > now() - interval '30 minutes'
+         returning e.id, e.guild_id as "guildId", e.title, e.channel_id as "channelId", g.name as "guildName"`,
       );
-    }
-    await refresh();
-  };
-  const timer = setInterval(() => void tick().catch((err) => console.warn('[eventos]', err)), 30_000);
-  timer.unref();
-  return () => clearInterval(timer);
+      for (const e of due) {
+        rt.emitGuild(e.guildId, 'event:start', { guildId: e.guildId, id: e.id, title: e.title, channelId: e.channelId });
+        const interested = await db.query<{ user_id: string }>('select user_id from guild_event_interest where event_id = $1', [e.id]);
+        await sendPush(
+          db,
+          interested.map((i) => i.user_id),
+          { title: `Começou: ${e.title}`, body: `Evento em ${e.guildName}${e.channelId ? '. Entre na call!' : ''}`, channelId: e.channelId, guildId: e.guildId, tag: `event:${e.id}` },
+          { onlyAway: rt },
+        );
+      }
+    },
+  });
+  clock = c;
+  maintenance.add({ name: 'próximo evento', everyMs: 5 * HOUR, maxMs: 6 * HOUR, run: c.refresh });
+  return c.stop;
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
+import { usePolling } from '../lib/poll';
 import { toast } from '../store/app';
 import { Avatar } from './Avatar';
 import { askConfirm } from '../lib/ask';
@@ -44,10 +45,7 @@ export function SignupsAdmin() {
     const t = setTimeout(() => load(q, limit), 250);
     return () => clearTimeout(t);
   }, [q, limit]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const t = setInterval(() => load(), 30_000); // contas novas aparecem sozinhas
-    return () => clearInterval(t);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  usePolling(() => load(), 30_000); // contas novas aparecem sozinhas enquanto alguém olha
 
   async function toggleOpen(open: boolean) {
     if (!open && !(await askConfirm('Fechar o cadastro? Quem não tiver código de convite não vai conseguir criar conta.'))) return;

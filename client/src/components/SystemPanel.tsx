@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
+import { usePolling } from '../lib/poll';
 import { formatBytes } from '../lib/upload';
 import { toast } from '../store/app';
 
@@ -121,12 +122,9 @@ const mbOrGb = (mb: number) => (mb >= 10_000 ? `${(mb / 1000).toLocaleString('pt
 /** Limites do plano (processador, memória, TURN) com aviso antes de estourar. */
 function CapacityCard() {
   const [c, setC] = useState<Capacity | null>(null);
-  useEffect(() => {
-    const load = () => api<Capacity>('/admin/capacity').then(setC, () => {});
-    void load();
-    const t = setInterval(load, 15_000);
-    return () => clearInterval(t);
-  }, []);
+  const load = () => void api<Capacity>('/admin/capacity').then(setC, () => {});
+  useEffect(load, []);
+  usePolling(load, 15_000);
   if (!c) return null;
   return (
     <>

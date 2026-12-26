@@ -3,6 +3,7 @@ import { peerDiag, snapshot, type Snap } from '../voice/diagnostics';
 import { voice } from '../voice/engine';
 import { screenPresetFor } from '../voice/settings';
 import { labOn } from './lab';
+import { getSocket } from './socket';
 
 /**
  * Saúde das calls: números ANÔNIMOS de qualidade (somados por dia no servidor, sem dizer de quem
@@ -78,6 +79,17 @@ export function flushHealth(final = false) {
     return;
   }
   if (!Object.keys(acc).length && !errors.length) return;
+  // Em uso normal vai pela conexão de tempo real, que já está autenticada: um pedido comum faria o servidor consultar o banco a
+  // cada minuto de call. Sem conexão, guarda (são somas, não crescem) e manda quando ela voltar. Fechando a página, vai pelo pedido
+  // comum, que o navegador termina de enviar mesmo depois de fechar.
+  const socket = getSocket();
+  if (!final) {
+    if (!socket?.connected) return;
+    socket.emit('telemetry:call-health', { metrics: acc, errors });
+    acc = {};
+    errors = [];
+    return;
+  }
   const body = JSON.stringify({ metrics: acc, errors });
   acc = {};
   errors = [];
@@ -86,7 +98,7 @@ export function flushHealth(final = false) {
     headers: { 'content-type': 'application/json' },
     body,
     credentials: 'same-origin',
-    keepalive: final,
+    keepalive: true,
   }).catch(() => {});
 }
 
@@ -260,7 +272,7 @@ export function initHealth() {
     if (seenErrors.has(key)) return;
     seenErrors.add(key);
     sentErrors++;
-    errors.push({ message: key, version });
+    if (errors.length < 10) errors.push({ message: key, version }); // (o servidor aceita até 10 por envio)
     if (errors.length >= 10) flushHealth();
   };
   window.addEventListener('error', (e) => onError(`${e.message || 'erro'}${e.filename ? ` @${e.filename.split('/').pop()}:${e.lineno}` : ''}`));

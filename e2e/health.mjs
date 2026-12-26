@@ -86,6 +86,8 @@ try {
     const page = await ctx.newPage();
     const telemetry = [];
     page.on('request', (r) => r.url().includes('/api/telemetry/') && telemetry.push(r.postData()));
+    // no uso normal vai pela conexão de tempo real (o servidor não consulta o banco para receber)
+    page.on('websocket', (ws) => ws.on('framesent', (f) => String(f.payload).includes('telemetry:call-health') && telemetry.push(String(f.payload))));
     page.on('pageerror', (e) => !/Falha de teste/.test(String(e)) && console.error('[pageerror]', e));
     await page.goto(`${BASE}/app`);
     await page.getByRole('dialog', { name: 'Novidades do Resenha' }).getByRole('button', { name: 'Entendi' }).click({ timeout: 2500 }).catch(() => {});

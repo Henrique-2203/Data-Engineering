@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Router } from 'express';
 import { z } from 'zod';
 import type { Db } from './db.ts';
+import { flushTelemetry } from './telemetry.ts';
 import type { Realtime } from './realtime.ts';
 import { config } from './config.ts';
 import { HttpError, parse, wrap } from './http.ts';
@@ -39,6 +40,7 @@ export const sfuConfigured = () => !!(config.cloudflareSfu.appId && config.cloud
 
 /** MB do mês que passaram pela Cloudflare (TURN + SFU), contados pelos aparelhos */
 async function cloudflareMonthMb(db: Db) {
+  await flushTelemetry(db); // o limite conta também o que ainda estava na memória
   const [{ month }] = await db.query<{ month: number }>(
     `select coalesce(sum(sum), 0)::float as month from call_health
      where metric in ('turn_mb', 'sfu_mb') and date_trunc('month', day) = date_trunc('month', (now() at time zone 'America/Sao_Paulo')::date)`,

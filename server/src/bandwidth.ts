@@ -1,6 +1,7 @@
 import type { Server } from 'node:http';
 import type { Socket } from 'node:net';
 import type { Db } from './db.ts';
+import { HOUR, maintenance } from './maintenance.ts';
 
 /**
  * Internet que o servidor gastou no mês (o que o Render cobra depois dos 5 GB grátis do plano Hobby).
@@ -32,6 +33,13 @@ function take(sock: Socket) {
   }
 }
 
+/** bytes que ainda não foram para o banco */
+function unsaved() {
+  let mem = pending;
+  for (const s of live) mem += Math.max(0, (s.bytesWritten ?? 0) - (counted.get(s) ?? 0));
+  return mem;
+}
+
 export async function flushBandwidth(db: Db) {
   for (const s of live) take(s);
   if (!pending) return;
@@ -48,12 +56,12 @@ export async function flushBandwidth(db: Db) {
       [month, add],
     );
   } catch (err) {
-    pending += add; // tenta de novo na próxima
-    console.warn('[internet]', err);
+    pending += add; // não gravou: continua na memória para a próxima
+    throw err;
   }
 }
 
-export function startBandwidthMeter(http: Server, db: Db) {
+export function startBandwidthMeter(http: Server) {
   http.on('connection', (sock: Socket) => {
     live.add(sock);
     sock.once('close', () => {
@@ -61,16 +69,21 @@ export function startBandwidthMeter(http: Server, db: Db) {
       live.delete(sock);
     });
   });
-  const timer = setInterval(() => void flushBandwidth(db), 30 * 60_000); // o banco só dorme se ninguém o consulta: grava a cada 30 min (e ao desligar)
-  timer.unref();
+  // Grava de carona a cada 30 min. Com o banco dormindo, espera até 6 h se for pouca coisa (só o "estou aqui" das conexões);
+  // passou de 50 MB, volta a valer o prazo de 30 min. Ao desligar também grava (index.ts).
+  maintenance.add({
+    name: 'internet do servidor',
+    everyMs: 30 * 60_000,
+    maxMs: () => (unsaved() > 50_000_000 ? 30 * 60_000 : 6 * HOUR),
+    pending: () => unsaved() > 0,
+    run: flushBandwidth,
+  });
 }
 
 /** quanto já saiu este mês, em MB (o que está gravado + o que ainda está na memória) */
 export async function bandwidthMonthMb(db: Db) {
   const [row] = await db.query<{ value: { month?: string; bytes?: number | string } }>(`select value from app_settings where name = 'bandwidth'`);
   let stored = row?.value?.month === monthKey() ? Number(row.value.bytes) || 0 : 0;
-  let mem = pending;
-  for (const s of live) mem += Math.max(0, (s.bytesWritten ?? 0) - (counted.get(s) ?? 0));
-  stored += mem;
+  stored += unsaved();
   return Math.round(stored / 1_000_000);
 }

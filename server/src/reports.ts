@@ -4,6 +4,7 @@ import { isListed } from './listing.ts';
 import type { Router } from 'express';
 import { z } from 'zod';
 import type { Db } from './db.ts';
+import { HOUR, maintenance } from './maintenance.ts';
 import type { Realtime } from './realtime.ts';
 import { config } from './config.ts';
 import { HttpError, parse, wrap } from './http.ts';
@@ -330,7 +331,10 @@ export function registerReportRoutes(r: Router, db: Db, rt: Realtime, auth: Retu
   );
 
   // denúncias encerradas há mais de 6 meses são apagadas (minimização de dados, LGPD)
-  const cleanup = () => db.query("delete from reports where status <> 'open' and handled_at < now() - interval '180 days'").catch(() => {});
-  setTimeout(cleanup, 90_000);
-  setInterval(cleanup, 24 * 3600_000).unref();
+  maintenance.add({
+    name: 'denúncias antigas',
+    everyMs: 23 * HOUR,
+    maxMs: 24 * HOUR,
+    run: (bg) => bg.query("delete from reports where status <> 'open' and handled_at < now() - interval '180 days'"),
+  });
 }

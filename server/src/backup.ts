@@ -10,6 +10,7 @@ import { createGunzip, createGzip } from 'node:zlib';
 import type { Router } from 'express';
 import { config } from './config.ts';
 import type { Db } from './db.ts';
+import { HOUR, maintenance } from './maintenance.ts';
 import { HttpError, wrap } from './http.ts';
 import { storageUsage } from './access.ts';
 import { fileStore, r2Configured } from './storage.ts';
@@ -280,7 +281,9 @@ export async function runBackup(db: Db) {
       rmSync(tmp, { force: true });
     }
   })();
-  running = job.finally(() => (running = null));
+  running = job;
+  // (o .catch é só desta cópia: quem pediu o backup recebe o erro. Sem ele, um backup que falhava derrubava o servidor inteiro)
+  void job.finally(() => (running = null)).catch(() => {});
   return job;
 }
 
@@ -304,18 +307,36 @@ async function pruneBackups(db: Db) {
   }
 }
 
-export function startBackups(db: Db) {
+export function startBackups() {
   if (!config.backupKey) {
     console.warn('[backup] BACKUP_KEY não configurada: backups automáticos DESLIGADOS.');
     return;
   }
-  const tick = async () => {
-    const [last] = await db.query<{ ok: boolean }>(`select 1 as ok from backups where ok and started_at > now() - interval '23 hours' limit 1`);
-    const [recentFail] = await db.query(`select 1 from backups where ok is false and started_at > now() - interval '1 hour' limit 1`);
-    if (!last && !recentFail) await runBackup(db).catch(() => {});
-  };
-  setTimeout(() => void tick().catch(() => {}), 2 * 60_000).unref();
-  setInterval(() => void tick().catch(() => {}), 60 * 60_000).unref();
+  // Mesma regra de sempre (um backup a cada 23 h; se falhar, outro 1 h depois). A diferença é que a hora do próximo fica na
+  // memória, em vez de perguntar ao banco de hora em hora. Na hora certa roda mesmo com o banco dormindo, e confere no banco
+  // antes (um backup manual, ou de outro servidor durante uma atualização, também conta).
+  let nextAt = 0;
+  maintenance.add({
+    name: 'backup',
+    everyMs: 60_000,
+    maxMs: 60_000,
+    firstMs: 2 * 60_000,
+    pending: () => Date.now() >= nextAt,
+    run: async (bg) => {
+      const [r] = await bg.query<{ ok: number | null; fail: number | null }>(
+        `select extract(epoch from now() - max(started_at) filter (where ok))::float8 as ok,
+                extract(epoch from now() - max(started_at) filter (where ok is false))::float8 as fail from backups`,
+      );
+      const wait = Math.max(r?.ok != null ? 23 * HOUR - r.ok * 1000 : 0, r?.fail != null ? HOUR - r.fail * 1000 : 0);
+      if (wait <= 0) {
+        const ok = await runBackup(bg).then(
+          () => true,
+          () => false, // o motivo já ficou no log e no painel
+        );
+        nextAt = Date.now() + (ok ? 23 * HOUR : HOUR);
+      } else nextAt = Date.now() + wait;
+    },
+  });
 }
 
 // ---------- painel da equipe ----------

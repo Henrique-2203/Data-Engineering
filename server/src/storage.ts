@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { AwsClient } from 'aws4fetch';
 import { config } from './config.ts';
 import type { Db } from './db.ts';
+import { HOUR, maintenance } from './maintenance.ts';
 
 /**
  * Onde os arquivos (imagens, vídeos, PDFs...) ficam guardados.
@@ -177,21 +178,30 @@ export async function migrateToR2(db: Db) {
 }
 
 export function startStorageJobs(db: Db) {
-  let busy = false;
-  const tick = async () => {
-    if (busy) return;
-    busy = true;
-    try {
-      await emptyTrash(db);
+  // A lixeira só enche quando algo é apagado, e tudo passa por este servidor: sem nada apagado desde a última faxina, não há
+  // o que consultar. (De 6 em 6 h confere de qualquer jeito.)
+  let seen = -1;
+  let more = false;
+  maintenance.add({
+    name: 'arquivos apagados',
+    everyMs: 60_000,
+    maxMs: 30 * 60_000,
+    pending: () => more || db.meter.mayTrash !== seen,
+    run: async (bg) => {
+      const now = db.meter.mayTrash;
+      more = (await emptyTrash(bg)) >= 500;
+      seen = now;
+    },
+  });
+  maintenance.add({
+    name: 'arquivos do banco para o R2',
+    everyMs: 5 * HOUR,
+    maxMs: 6 * HOUR,
+    run: async (bg) => {
+      seen = -1;
       // migração em rajadas curtas até acabar
-      for (let i = 0; i < 20; i++) if ((await migrateToR2(db)) === 0) break;
-    } catch (err) {
-      console.warn('[storage] tarefa de manutenção falhou', err);
-    } finally {
-      busy = false;
-    }
-  };
-  setTimeout(tick, 20_000).unref();
-  setInterval(tick, 30 * 60_000).unref(); // 30 min (todos os relógios do banco andam juntos para ele poder dormir)
+      for (let i = 0; i < 200; i++) if ((await migrateToR2(bg)) === 0) break;
+    },
+  });
   console.log(`[storage] arquivos em: ${r2Configured() ? `Cloudflare R2 (${config.r2.bucket})` : 'banco de dados (configure o R2 para crescer)'}`);
 }

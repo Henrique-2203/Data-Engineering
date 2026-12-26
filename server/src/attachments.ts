@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import express, { type Request, type Response, type Router } from 'express';
 import { config } from './config.ts';
 import type { Db } from './db.ts';
+import { HOUR, maintenance } from './maintenance.ts';
 import { requireOn } from './killswitch.ts';
 import { HttpError, wrap } from './http.ts';
 import { fmtMb, requireQuota, userUsage } from './access.ts';
@@ -304,10 +305,10 @@ export function registerAttachmentRoutes(
   );
 
   // limpeza de arquivos enviados mas nunca usados em mensagem (a lixeira apaga o conteúdo depois)
-  const cleanup = () =>
-    db
-      .query(`delete from attachments where message_id is null and created_at < now() - interval '1 day'`)
-      .catch((err) => console.warn('[attachments] limpeza falhou', err));
-  setTimeout(cleanup, 30_000).unref();
-  setInterval(cleanup, 3600_000).unref();
+  maintenance.add({
+    name: 'envios abandonados',
+    everyMs: HOUR,
+    maxMs: 6 * HOUR,
+    run: (bg) => bg.query(`delete from attachments where message_id is null and created_at < now() - interval '1 day'`),
+  });
 }

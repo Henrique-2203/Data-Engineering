@@ -39,6 +39,12 @@ export async function signupOpen(db: Db): Promise<boolean> {
   openCache = { at: Date.now(), open };
   return open;
 }
+/** Para a página inicial e a tela de entrada, que qualquer visitante (ou robô) abre: usa o último valor lido, que é descartado
+ * quando a equipe muda a chave. Quem decide se o cadastro passa é sempre `registrationNeedsCode`, abaixo. */
+export async function showsNeedsCode(db: Db) {
+  if (!config.registrationCode) return false;
+  return !(openCache && Date.now() - openCache.at < 6 * 3600_000 ? openCache.open : await signupOpen(db));
+}
 export const registrationNeedsCode = async (db: Db) => !!config.registrationCode && !(await signupOpen(db));
 
 /** o código geral (REGISTRATION_CODE) vira uma linha da lista na primeira vez */

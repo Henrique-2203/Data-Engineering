@@ -1,4 +1,6 @@
 import type { Db } from './db.ts';
+import { HOUR, maintenance } from './maintenance.ts';
+import { flushTelemetry } from './telemetry.ts';
 import type { Realtime } from './realtime.ts';
 import { config } from './config.ts';
 import { storageUsage } from './access.ts';
@@ -43,6 +45,7 @@ export interface Capacity {
 }
 
 export async function capacity(db: Db, rt: Realtime): Promise<Capacity> {
+  await flushTelemetry(db); // o TURN do mês inclui o que ainda estava na memória
   const s = await storageUsage(db);
   const [{ month }] = await db.query<{ month: number }>(
     `select coalesce(sum(sum), 0)::float as month from call_health
@@ -103,20 +106,30 @@ export function overLimits(c: Capacity): { key: string; text: string }[] {
   return out;
 }
 
-/** A cada 10 minutos confere; passou de 80%, manda e-mail para a equipe (uma vez por dia por limite). */
-export function startCapacityAlerts(db: Db, rt: Realtime) {
+/** Processador ou memória acima de 80% agora: dá para saber sem consultar o banco. */
+function localOver(): string[] {
+  if (!config.databaseUrl || !window.length) return [];
+  const avg = window.reduce((a, b) => a + b, 0) / window.length;
+  const out: string[] = [];
+  if (avg / (cpuLimit * 100) >= 0.8) out.push('cpu');
+  if (process.memoryUsage().rss / 1048576 / memoryLimitMb >= 0.8) out.push('memory');
+  return out;
+}
+
+/** A cada 30 minutos confere; passou de 80%, manda e-mail para a equipe (uma vez por dia por limite). */
+export function startCapacityAlerts(rt: Realtime) {
   const sent = new Map<string, string>(); // limite -> dia do último aviso
-  const tick = async () => {
-    const over = overLimits(await capacity(db, rt));
+  const tick = async (bg: Db) => {
+    const over = overLimits(await capacity(bg, rt));
     if (!over.length || !config.platformAdmins.length) return;
     const day = new Date().toISOString().slice(0, 10);
     const fresh = over.filter((o) => sent.get(o.key) !== day);
     if (!fresh.length) return;
     fresh.forEach((o) => sent.set(o.key, day));
-    const admins = await db.query<{ id: string }>('select id from users where username = any($1)', [config.platformAdmins]);
+    const admins = await bg.query<{ id: string }>('select id from users where username = any($1)', [config.platformAdmins]);
     for (const a of admins) {
       await alertUser(
-        db,
+        bg,
         a.id,
         'Resenha perto do limite do plano',
         ['Um ou mais limites do plano passaram de 80%:', ...fresh.map((o) => `• ${o.text}`), 'Veja os detalhes no Painel da equipe → Sistema e o guia docs/CAPACIDADE.md.'],
@@ -124,6 +137,8 @@ export function startCapacityAlerts(db: Db, rt: Realtime) {
       );
     }
   };
-  const timer = setInterval(() => void tick().catch((err) => console.warn('[capacidade]', err)), 30 * 60_000);
-  timer.unref();
+  // Banco, arquivos, TURN e internet só crescem com alguém usando (e aí a conferência pega carona a cada 30 min). Processador e
+  // memória são medidos aqui dentro: se passarem de 80% e o aviso do dia ainda não saiu, vale o prazo de 30 min.
+  const unsent = () => localOver().some((k) => sent.get(k) !== new Date().toISOString().slice(0, 10));
+  maintenance.add({ name: 'limites do plano', everyMs: 30 * 60_000, maxMs: () => (unsent() ? 30 * 60_000 : 6 * HOUR), skipBoot: true, run: tick });
 }

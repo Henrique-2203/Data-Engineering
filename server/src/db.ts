@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { config } from './config.ts';
 import { DEFAULT_EVERYONE_PERMISSIONS, Perm } from '../../shared/permissions.ts';
+import { type DbMeter, guardDb, withBootRetry } from './dbGuard.ts';
 
 export interface Db {
   query<T = Record<string, any>>(sql: string, params?: unknown[]): Promise<T[]>;
@@ -8,6 +9,10 @@ export interface Db {
   close(): Promise<void>;
   /** Lê tudo numa "foto" consistente do banco (usado pelo backup). */
   snapshot<T>(fn: (query: Db['query']) => Promise<T>): Promise<T>;
+  /** o que se sabe do banco sem consultá-lo (último uso, falhas seguidas) */
+  meter: DbMeter;
+  /** o mesmo banco, para a manutenção: não conta como "alguém usando" */
+  background: Db;
 }
 
 const SCHEMA = /* sql */ `
@@ -630,10 +635,13 @@ create table if not exists bot_app_commands (
 `;
 
 export async function createDb(): Promise<Db> {
-  let db: Db;
+  let db: Omit<Db, 'meter' | 'background'>;
   if (config.databaseUrl) {
     const { default: pg } = await import('pg');
-    const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 5 });
+    const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 5, connectionTimeoutMillis: 15_000 });
+    // conexão ociosa derrubada pelo outro lado (o Neon dormindo, reiniciando...): o pool já a descarta. Sem este ouvinte, o
+    // Node trata como erro fatal e derruba o servidor inteiro.
+    pool.on('error', (err) => console.warn('[db] conexão ociosa encerrada:', (err as { code?: string }).code ?? err.message));
     db = {
       query: async (sql, params) => (await pool.query(sql, params as any[])).rows,
       exec: async (sql) => {
@@ -671,6 +679,7 @@ export async function createDb(): Promise<Db> {
     };
     console.log(`[db] usando Postgres embutido (PGlite) em ${config.dataDir}`);
   }
-  await db.exec(SCHEMA);
-  return db;
+  // na subida cada tentativa vai mesmo ao banco (o medidor só entra depois)
+  await withBootRetry(() => db.exec(SCHEMA));
+  return guardDb(db);
 }

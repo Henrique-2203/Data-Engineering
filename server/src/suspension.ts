@@ -1,4 +1,5 @@
 import type { Db } from './db.ts';
+import { HOUR, maintenance } from './maintenance.ts';
 import type { Realtime } from './realtime.ts';
 
 /**
@@ -41,11 +42,9 @@ export function suspensionMessage(reason: string | null, until: string | Date | 
 }
 
 /** limpa as suspensões que já acabaram (a conta volta ao normal sozinha) */
-export function startSuspensionCleanup(db: Db) {
-  const run = () =>
-    db
-      .query('update users set suspended_at = null, suspended_reason = null, suspended_until = null, suspended_by = null where suspended_until is not null and suspended_until <= now()')
-      .catch(() => {});
-  setTimeout(run, 30_000);
-  setInterval(run, 60 * 60_000).unref();
+export function startSuspensionCleanup() {
+  // (só arruma o cadastro: quem entra, usa o app ou conecta já é liberado na hora certa pela própria consulta da sessão)
+  const run = (db: Db) =>
+    db.query('update users set suspended_at = null, suspended_reason = null, suspended_until = null, suspended_by = null where suspended_until is not null and suspended_until <= now()');
+  maintenance.add({ name: 'suspensões vencidas', everyMs: HOUR, maxMs: 6 * HOUR, run });
 }

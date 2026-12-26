@@ -16,6 +16,16 @@ import { startStorageJobs } from './storage.ts';
 import { startBackups } from './backup.ts';
 import { trustProxy } from './proxy.ts';
 import { flushBandwidth, startBandwidthMeter } from './bandwidth.ts';
+import { flushTelemetry, startTelemetry } from './telemetry.ts';
+import { maintenance } from './maintenance.ts';
+import { isDbUnavailable } from './dbGuard.ts';
+
+// Uma consulta "solta" que falha porque o banco está fora não pode derrubar o servidor (e as calls junto). Qualquer outro erro não
+// tratado continua sendo fatal, como sempre: é defeito nosso e precisa aparecer.
+process.on('unhandledRejection', (err) => {
+  if (!isDbUnavailable(err)) throw err;
+  console.error('[db] consulta sem tratamento falhou:', (err as Error).message);
+});
 
 const db = await createDb();
 await ensureBotUser(db);
@@ -23,10 +33,11 @@ const app = express();
 const http = createServer(app);
 const rt = new Realtime(http, db);
 startEventReminders(db, rt);
-startCapacityAlerts(db, rt);
+startCapacityAlerts(rt);
 startStorageJobs(db);
-startBackups(db);
-startBandwidthMeter(http, db);
+startBackups();
+startBandwidthMeter(http);
+startTelemetry();
 
 app.set('trust proxy', trustProxy);
 app.disable('x-powered-by');
@@ -124,9 +135,17 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   // outros erros de leitura do pedido (corpo cortado, codificação inválida...): são do cliente, não do servidor
   const status = (err as { status?: number })?.status;
   if (typeof status === 'number' && status >= 400 && status < 500) return res.status(status).json({ error: 'Pedido inválido.' });
+  // banco fora do ar ou sem cota: é passageiro e não é culpa de quem pediu. 503 diz isso (e o app não confunde com sessão vencida)
+  if (isDbUnavailable(err)) {
+    console.error('[db] pedido recusado:', (err as Error).message);
+    res.setHeader('Retry-After', '15');
+    return res.status(503).json({ error: 'O Resenha está com instabilidade agora. Tente de novo em alguns segundos.' });
+  }
   console.error(err);
   res.status(500).json({ error: 'Erro interno do servidor.' });
 });
+
+maintenance.start(db);
 
 http.listen({ port: config.port, host: process.env.RESENHA_LISTEN_HOST || undefined }, () => {
   console.log(`[resenha] rodando em http://localhost:${config.port}`);
@@ -139,7 +158,9 @@ const shutdown = async () => {
   await new Promise((r) => setTimeout(r, 300));
   rt.io.close();
   http.close();
-  await flushBandwidth(db).catch(() => {}); // grava a internet gasta antes de sair
+  // grava antes de sair o que estava só na memória (números de uso e internet gasta)
+  maintenance.stop();
+  await Promise.allSettled([flushTelemetry(db), flushBandwidth(db)]);
   await db.close().catch(() => {});
   process.exit(0);
 };

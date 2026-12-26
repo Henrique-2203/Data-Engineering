@@ -277,11 +277,11 @@ class VoiceEngine {
       if (!this.micTrack && !getV().noMic) await this.acquireMic();
 
       const { muted, deafened } = getV();
-      type JoinRes = { ok: boolean; error?: string; peers?: { socketId: string; userId: string }[]; needsConfirm?: boolean; blocked?: { id: string; username: string; displayName: string }[] };
+      type JoinRes = { ok: boolean; error?: string; peers?: { socketId: string; userId: string }[]; needsConfirm?: boolean; retry?: boolean; blocked?: { id: string; username: string; displayName: string }[] };
       const tryJoin = (confirmBlocked: boolean) =>
         new Promise<JoinRes>((resolve) =>
           socket.timeout(10000).emit('voice:join', { channelId, muted, deafened, confirmBlocked }, (err: unknown, r: any) =>
-            resolve(err ? { ok: false, error: 'O servidor não respondeu.' } : r),
+            resolve(err ? { ok: false, error: 'O servidor não respondeu.', retry: true } : r),
           ),
         );
       // reconectando (ex.: o servidor reiniciou) não pergunta de novo: a pessoa já tinha confirmado
@@ -299,6 +299,14 @@ class VoiceEngine {
           this.leave(false);
           return;
         }
+        res = await tryJoin(true);
+      }
+      // voltando para a call (o servidor reiniciou) e ele ainda não consegue conferir quem eu sou: a voz é direta entre os aparelhos e
+      // continua tocando, então tenta mais algumas vezes, com espera crescente, em vez de sair da call
+      for (let wait = 2000; rejoin && !res.ok && res.retry && wait <= 32_000; wait *= 2) {
+        await new Promise((r) => setTimeout(r, wait * (0.7 + Math.random() * 0.6)));
+        if (getV().channelId !== channelId || getSocket() !== socket) return;
+        if (!socket.connected) return; // caiu de novo: a próxima conexão chama o join outra vez
         res = await tryJoin(true);
       }
       if (!res.ok) {

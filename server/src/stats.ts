@@ -4,6 +4,7 @@ import type { Db } from './db.ts';
 import { HttpError, parse, wrap } from './http.ts';
 import { limit } from './security.ts';
 import { isPlatformAdmin } from './reports.ts';
+import { countStat, flushTelemetry, today } from './telemetry.ts';
 import type { requireAuth } from './auth.ts';
 
 /**
@@ -21,25 +22,29 @@ export function initStats(d: Db) {
   db = d;
 }
 
-/** +1 no contador de hoje (falha silenciosa: estatística nunca derruba o app). */
+/** +1 no contador de hoje (juntado na memória e gravado em lote; ver telemetry.ts). */
 export function bump(metric: Metric, key = '') {
-  if (!db) return;
-  void db
-    .query(
-      `insert into daily_stats (day, metric, key, count) values (${TODAY}, $1, $2, 1)
-       on conflict (day, metric, key) do update set count = daily_stats.count + 1`,
-      [metric, key.slice(0, 40)],
-    )
-    .catch(() => {});
+  if (db) countStat(metric, key);
 }
+
+/** contas que já marcaram presença hoje: a gravação é uma por dia, não uma a cada pedido */
+let activeDay = '';
+let activeToday = new Set<string>();
 
 /** Conta a pessoa como ativa hoje (uma vez por dia por conta). */
 export function markActive(userId: string) {
   if (!db) return;
+  const day = today();
+  if (day !== activeDay) {
+    activeDay = day;
+    activeToday = new Set();
+  }
+  if (activeToday.has(userId)) return;
+  activeToday.add(userId);
   void db
     .query(`update users set last_active_on = ${TODAY} where id = $1 and (last_active_on is null or last_active_on < ${TODAY}) returning 1`, [userId])
     .then((rows) => rows.length && bump('active_user'))
-    .catch(() => {});
+    .catch(() => activeToday.delete(userId)); // não gravou: o próximo pedido tenta de novo
 }
 
 const SOURCE_ALIASES: [RegExp, string][] = [
@@ -103,6 +108,7 @@ export function registerStatsRoutes(r: Router, d: Db, auth: ReturnType<typeof re
     auth,
     wrap(async (req) => {
       if (!isPlatformAdmin(req.user!.username)) throw new HttpError(404, 'Rota não encontrada.');
+      await flushTelemetry(d); // o painel mostra também o que ainda estava na memória
       const days = Math.min(90, Math.max(7, Number(req.query.days) || 30));
       const rows = await d.query<{ day: string; metric: Metric; total: number }>(
         `select to_char(day, 'YYYY-MM-DD') as day, metric, sum(count)::int as total from daily_stats
@@ -110,13 +116,13 @@ export function registerStatsRoutes(r: Router, d: Db, auth: ReturnType<typeof re
         [days],
       );
       const series: Record<string, Record<Metric, number>> = {};
-      const [{ today }] = await d.query<{ today: string }>(`select to_char(${TODAY}, 'YYYY-MM-DD') as today`);
+      const [{ today: last }] = await d.query<{ today: string }>(`select to_char(${TODAY}, 'YYYY-MM-DD') as today`);
       for (let i = days - 1; i >= 0; i--) {
-        const dt = new Date(`${today}T12:00:00Z`);
+        const dt = new Date(`${last}T12:00:00Z`);
         dt.setUTCDate(dt.getUTCDate() - i);
         series[dt.toISOString().slice(0, 10)] = Object.fromEntries(METRICS.map((m) => [m, 0])) as Record<Metric, number>;
       }
-      for (const row of rows) if (series[row.day]) series[row.day][row.metric] = row.total;
+      for (const row of rows) if (series[row.day] && METRICS.includes(row.metric)) series[row.day][row.metric] = row.total;
       const sources = await d.query<{ metric: string; key: string; total: number }>(
         `select metric, key, sum(count)::int as total from daily_stats
          where day > ${TODAY} - $1::int and metric in ('landing_view', 'waitlist') group by metric, key order by total desc`,

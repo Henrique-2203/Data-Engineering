@@ -19,6 +19,8 @@ import { youtubeDuration, youtubeVideoDetails } from './ytDuration.ts';
 import { assertNotBlocked, blockedByMe, blockedEitherWay } from './blocks.ts';
 import { HttpError } from './http.ts';
 import { limit } from './security.ts';
+import { isDbUnavailable } from './dbGuard.ts';
+import { ingestHealth } from './telemetry.ts';
 import { isPresenceStatus, type PresenceShown, type PresenceStatus } from '../../shared/presence.ts';
 
 type Ack = (res: any) => void;
@@ -109,13 +111,16 @@ export class Realtime {
         socket.data.sessionHash = session.sessionHash;
         next();
       } catch (err) {
-        next(err as Error);
+        // o texto original do banco não sai do servidor; o app entende "unavailable" e tenta de novo com espera crescente
+        if (isDbUnavailable(err)) return next(new Error('unavailable'));
+        next(err instanceof HttpError ? err : new Error('error'));
+        if (!(err instanceof HttpError)) console.error('[realtime] erro ao autenticar a conexão', err);
       }
     });
 
     this.io.on('connection', (socket) => {
       this.onConnection(socket).catch((err) => {
-        console.error('[realtime] erro na conexão', err);
+        console.error('[realtime] erro na conexão', isDbUnavailable(err) ? (err as Error).message : err);
         socket.disconnect(true);
       });
     });
@@ -166,15 +171,38 @@ export class Realtime {
 
   /** manda o evento só para quem se relaciona com a pessoa (e para os outros aparelhos dela) */
   async emitRelated(userId: string, event: string, payload: unknown | (() => unknown)) {
+    // ninguém mais conectado: não há para quem mandar, então nem consulta o banco. (Quem estiver entrando agora recebe o estado
+    // atual no 'ready', que é montado depois de a pessoa ser contada como conectada.)
+    if (!this.othersOnline(userId)) {
+      const body = typeof payload === 'function' ? (payload as () => unknown)() : payload;
+      if (body !== undefined) this.emitUser(userId, event, body);
+      return;
+    }
     const { rooms } = await this.relatedTo(userId).catch(() => ({ rooms: [] as string[] }));
     // quem tem bloqueio com a pessoa não recebe presença/atividade/perfil dela (e ela não recebe os dele)
-    const hidden = (await blockedEitherWay(this.db, userId).catch((): string[] => [])).map((id) => `user:${id}`);
+    // (não deu para ler os bloqueios: não manda a ninguém além da própria pessoa, em vez de arriscar mostrar a quem não devia)
+    const blocked = await blockedEitherWay(this.db, userId).catch(() => null);
+    if (!blocked) rooms.length = 0;
+    const hidden = (blocked ?? []).map((id) => `user:${id}`);
     // Presença 2.0: o conteúdo é calculado AGORA, depois das consultas acima (que são assíncronas): se o status mudou
     // enquanto esperávamos, nunca sai um aviso velho (nem "online" de quem acabou de ficar invisível).
     const body = typeof payload === 'function' ? (payload as () => unknown)() : payload;
     if (body === undefined) return;
     const to = this.io.to([`user:${userId}`, ...rooms]);
     (hidden.length ? to.except(hidden) : to).emit(event, body);
+  }
+
+  /** há mais alguém conectado, além desta pessoa? */
+  private othersOnline(userId: string) {
+    return this.online.size > (this.online.has(userId) ? 1 : 0);
+  }
+
+  /** há mais alguém conectado neste servidor, além desta pessoa? */
+  private othersInGuild(guildId: string, userId: string) {
+    for (const sid of this.io.of('/').adapter.rooms.get(`guild:${guildId}`) ?? []) {
+      if ((this.io.sockets.sockets.get(sid)?.data.user as PublicUser | undefined)?.id !== userId) return true;
+    }
+    return false;
   }
 
   /** o que os outros devem saber da presença de alguém neste instante */
@@ -468,7 +496,7 @@ export class Realtime {
     const dmRows = await this.db.query<{ channel_id: string }>('select channel_id from dm_members where user_id = $1', [user.id]);
     const dmIds = new Set(dmRows.map((r) => r.channel_id));
     const related = await this.relatedTo(user.id);
-    const hiddenIds = new Set(await blockedEitherWay(this.db, user.id).catch((): string[] => []));
+    const hiddenIds = new Set(await blockedEitherWay(this.db, user.id)); // falhou: a entrada falha e o app tenta de novo
     const visible = (id: string) => id === user.id || (related.ids.has(id) && !hiddenIds.has(id));
     // quem aparece para MIM: relacionado, sem bloqueio e não invisível (o próprio eu sai pelo selfPresence)
     const seenOnline = [...this.online.keys()].filter((id) => visible(id) && (id === user.id ? true : !!this.shownPresence(id)));
@@ -511,6 +539,9 @@ export class Realtime {
       const { guildId, channelId } = p.data;
       if (guildId) {
         if (!socket.rooms.has(`guild:${guildId}`)) return;
+        // ninguém para avisar: nem consulta. Havendo alguém, a permissão é conferida no banco toda vez (sem cache: quem perdeu o
+        // acesso ou foi bloqueado para de receber na hora)
+        if (!this.othersInGuild(guildId, user.id)) return;
         const channel = await loadChannel(this.db, channelId).catch(() => null);
         if (!channel || channel.guildId !== guildId) return;
         const audience = await channelAudience(this.db, channel).catch((): string[] => []);
@@ -521,11 +552,14 @@ export class Realtime {
         return;
       }
       // conversa direta: avisa só o outro participante
+      if (!this.othersOnline(user.id)) return;
       const rows = await this.db
         .query<{ user_id: string }>('select user_id from dm_members where channel_id = $1', [channelId])
         .catch(() => []);
       if (!rows.some((r) => r.user_id === user.id)) return;
-      const hiddenTyping = new Set(await blockedEitherWay(this.db, user.id).catch((): string[] => []));
+      const blocked = await blockedEitherWay(this.db, user.id).catch(() => null);
+      if (!blocked) return; // sem conseguir ler os bloqueios, não avisa ninguém
+      const hiddenTyping = new Set(blocked);
       for (const r of rows) if (r.user_id !== user.id && !hiddenTyping.has(r.user_id)) this.emitUser(r.user_id, 'typing', { channelId, userId: user.id });
     });
 
@@ -534,8 +568,9 @@ export class Realtime {
       this.onVoiceJoin(socket, payload)
         .then((res) => ack?.(res))
         .catch((err) => {
-          console.error('[voice] join falhou', err);
-          ack?.({ ok: false, error: 'Não foi possível entrar no canal de voz.' });
+          console.error('[voice] join falhou', isDbUnavailable(err) ? (err as Error).message : err);
+          // retry: falha passageira do servidor (e não uma recusa): quem está voltando para a call tenta de novo sem cair dela
+          ack?.({ ok: false, error: 'Não foi possível entrar no canal de voz.', ...(isDbUnavailable(err) ? { retry: true } : {}) });
         });
     });
 
@@ -550,6 +585,16 @@ export class Realtime {
           console.error('[voice] moderação falhou', err);
           ack?.({ ok: false, error: 'Não foi possível fazer isso agora.' });
         });
+    });
+
+    // Números anônimos de qualidade da call (1 vez por minuto). Vêm por aqui, e não por um pedido comum, porque a conexão já está
+    // autenticada (e cai na hora se a sessão for encerrada): não custa uma consulta ao banco a cada envio.
+    socket.on('telemetry:call-health', (payload: unknown) => {
+      try {
+        ingestHealth(user.id, payload);
+      } catch {
+        /* número desconhecido ou envios demais: ignora, como na rota */
+      }
     });
 
     // "Jogando agora" / "Ouvindo agora": o app de desktop informa o jogo aberto ou a música do Spotify (ou null)
@@ -655,10 +700,12 @@ export class Realtime {
       if (payload.data?.type === 'watch' && payload.data.on && this.screenAudience.has(to)) {
         // conferir custa uma consulta (amigos): no máximo 20 pedidos a cada 10 s por pessoa
         if (!allow(`watch:${socket.id}`, 20, 10_000)) return;
-        void this.canWatchScreen(to, from.userId).then((ok) => {
-          if (ok) this.io.to(to).emit('rtc:signal', { from: socket.id, data: payload.data });
-          else this.io.to(socket.id).emit('screen:access', { socketId: to, allowed: false });
-        });
+        void this.canWatchScreen(to, from.userId)
+          .catch(() => false) // não deu para conferir: não libera
+          .then((ok) => {
+            if (ok) this.io.to(to).emit('rtc:signal', { from: socket.id, data: payload.data });
+            else this.io.to(socket.id).emit('screen:access', { socketId: to, allowed: false });
+          });
         return;
       }
       this.io.to(to).emit('rtc:signal', { from: socket.id, data: payload.data });

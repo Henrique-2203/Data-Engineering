@@ -3,6 +3,7 @@ import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { config } from './config.ts';
 import type { Db } from './db.ts';
+import { HOUR, maintenance } from './maintenance.ts';
 import type { Realtime } from './realtime.ts';
 import { HttpError, parse, wrap } from './http.ts';
 import { USER_COLUMNS, deviceLabel, hashPassword, issueSession, sha256, verifyPassword, type requireAuth } from './auth.ts';
@@ -400,14 +401,13 @@ export function registerAccountRoutes(r: Router, db: Db, rt: Realtime, auth: Ret
   );
 
   // limpeza: códigos vencidos e histórico com mais de 180 dias
-  const cleanup = () =>
+  const cleanup = (db: Db) =>
     Promise.all([
       db.query(`delete from email_codes where expires_at < now() - interval '1 day'`),
       db.query(`delete from pending_signups where expires_at < now() - interval '1 day'`),
       db.query(`delete from security_events where created_at < now() - interval '180 days'`),
-    ]).catch(() => {});
-  setTimeout(cleanup, 90_000).unref();
-  setInterval(cleanup, 6 * 3600_000).unref();
+    ]);
+  maintenance.add({ name: 'códigos vencidos', everyMs: 5 * HOUR, maxMs: 6 * HOUR, run: cleanup });
 }
 
 /** Responde o login de quem acabou de entrar, já conferindo se a senha usada vazou em outros sites. */

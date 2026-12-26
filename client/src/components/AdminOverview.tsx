@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../lib/api';
+import { usePolling } from '../lib/poll';
 import { useApp } from '../store/app';
 
 /**
@@ -61,29 +62,22 @@ export function AdminOverview({ go }: { go(t: AdminTab): void }) {
   const [d, setD] = useState<Data | null>(null);
   const openReports = useApp((s) => s.openReports);
   const openSupport = useApp((s) => s.openSupport);
-  useEffect(() => {
-    let alive = true;
+  const load = async () => {
     const get = <T,>(p: string) => api<T>(p).catch(() => null);
-    const load = async () => {
-      const [cap, stats, health, waitlist, auto, codes, system, apoio] = await Promise.all([
-        get<Data['cap']>('/admin/capacity'),
-        get<Data['stats']>('/admin/stats?days=7'),
-        get<Data['health']>('/admin/call-health?days=7'),
-        get<Data['waitlist']>('/admin/waitlist'),
-        get<Data['auto']>('/admin/waitlist/auto'),
-        get<Data['codes']>('/admin/signup-codes'),
-        get<Data['system']>('/admin/system'),
-        get<Data['apoio']>('/admin/apoio'),
-      ]);
-      if (alive) setD({ cap, stats, health, waitlist, auto, codes, system, apoio });
-    };
-    void load();
-    const t = setInterval(load, 30_000); // "agora" atualiza sozinho
-    return () => {
-      alive = false;
-      clearInterval(t);
-    };
-  }, []);
+    const [cap, stats, health, waitlist, auto, codes, system, apoio] = await Promise.all([
+      get<Data['cap']>('/admin/capacity'),
+      get<Data['stats']>('/admin/stats?days=7'),
+      get<Data['health']>('/admin/call-health?days=7'),
+      get<Data['waitlist']>('/admin/waitlist'),
+      get<Data['auto']>('/admin/waitlist/auto'),
+      get<Data['codes']>('/admin/signup-codes'),
+      get<Data['system']>('/admin/system'),
+      get<Data['apoio']>('/admin/apoio'),
+    ]);
+    setD({ cap, stats, health, waitlist, auto, codes, system, apoio });
+  };
+  useEffect(() => void load(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  usePolling(() => void load(), 30_000); // "agora" atualiza sozinho enquanto alguém olha
   if (!d) return <p className="muted">Carregando…</p>;
 
   const days = d.stats?.days ?? [];

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
+import { usePolling } from '../lib/poll';
 import { toast } from '../store/app';
 import { labOn, setLab } from '../lib/lab';
 import { askConfirm, askText } from '../lib/ask';
@@ -64,20 +65,15 @@ function DailyBars({ data, metric, label }: { data: HealthData; metric: (a: Agg)
 export function HealthPanel() {
   const [days, setDays] = useState(7);
   const [data, setData] = useState<HealthData | null>(null);
-  useEffect(() => {
-    let alive = true;
-    const load = () =>
-      api<HealthData>(`/admin/call-health?days=${days}`).then(
-        (r) => alive && setData(r),
-        (e) => toast(e.message),
-      );
-    void load();
-    const t = setInterval(load, 30_000);
-    return () => {
-      alive = false;
-      clearInterval(t);
-    };
-  }, [days]);
+  const wanted = useRef(days);
+  wanted.current = days;
+  const load = () =>
+    void api<HealthData>(`/admin/call-health?days=${days}`).then(
+      (r) => wanted.current === days && setData(r),
+      (e) => toast(e.message),
+    );
+  useEffect(load, [days]); // eslint-disable-line react-hooks/exhaustive-deps
+  usePolling(load, 30_000);
   if (!data) return <p className="muted">Carregando…</p>;
   const t = data.totals;
   const ok = t.conn_ok?.count ?? 0;

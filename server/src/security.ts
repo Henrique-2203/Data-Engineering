@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response, Router } from 'express';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import type { Db } from './db.ts';
+import { HOUR, maintenance } from './maintenance.ts';
 import { config } from './config.ts';
 import { r2Configured } from './storage.ts';
 import type { Realtime } from './realtime.ts';
@@ -556,10 +557,9 @@ export function registerSecurityRoutes(r: Router, db: Db, rt: Realtime, auth: Re
   );
 
   // limpeza de sessões vencidas
-  const cleanup = () =>
-    db.query(`delete from sessions where last_seen_at < now() - interval '${SESSION_IDLE_DAYS} days' or created_at < now() - interval '${SESSION_MAX_DAYS} days'`).catch(() => {});
-  setTimeout(cleanup, 60_000);
-  setInterval(cleanup, 6 * 3600_000).unref();
+  const cleanup = (db: Db) =>
+    db.query(`delete from sessions where last_seen_at < now() - interval '${SESSION_IDLE_DAYS} days' or created_at < now() - interval '${SESSION_MAX_DAYS} days'`);
+  maintenance.add({ name: 'sessões vencidas', everyMs: 5 * HOUR, maxMs: 6 * HOUR, run: cleanup });
 }
 
 export const _test = { base32 };
