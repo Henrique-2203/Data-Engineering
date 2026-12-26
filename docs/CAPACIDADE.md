@@ -112,3 +112,32 @@ limite). Variáveis (no Render, se o plano mudar): `CPU_LIMIT` (núcleos, padrã
 
 Hoje, com um grupo de amigos, **tudo cabe no grátis com bastante folga**. O primeiro limite que deve aparecer, se o
 Resenha crescer, é o processador do Render em horário de pico.
+
+## 8. Horas de processamento do Neon (o que derrubou o site)
+
+O Neon grátis dá **100 CU-horas por mês**. Ele dorme 5 minutos depois da última consulta, e **só gasta acordado** (no mínimo 0,25 CU: cada
+hora acordado custa 0,25 CU-h). Acordado o mês inteiro no mínimo daria ~186 CU-h, então dormir é obrigatório. A cota acabou com 110 CU-h
+usadas (erro `53000`), com só 43 MB guardados: o problema era tempo acordado, não tamanho.
+
+Medido com **relógio simulado** e banco local (`npm run test:economia`), antes e depois das mudanças:
+
+| Situação | Acordado antes | Acordado depois | Consultas |
+|---|---|---|---|
+| 24 h, aba esquecida aberta | 4,12 h | 0,36 h | 322 → 62 |
+| 8 h, uma pessoa sozinha e muda na call | 1,43 h | 0,18 h | 112 → 25 |
+| 8 h, duas pessoas mudas na call | 8 h | 0,71 h | 5014 → 84 |
+| 8 h, uma pessoa online ouvindo Spotify | 8 h | 0,09 h | 532 → 13 |
+| 24 h, uma visita ao site a cada 20 min | 9,72 h | 0,40 h | 442 → 67 |
+| 24 h misturadas (conversa + call esquecida + aba aberta) | 14,16 h | 5,11 h | 6588 → 1398 |
+
+São números de simulação. **A economia real só se conhece olhando o gráfico do Neon** alguns dias depois de publicar.
+
+O que mudou: as faxinas do servidor rodam juntas, "de carona" quando o banco já está acordado (com prazo máximo para cada uma); os números de
+saúde das calls juntam na memória e são gravados em lote; a página inicial e quem está online sozinho não consultam o banco à toa.
+Ainda acorda o banco (de propósito): mensagens, login, abrir o app e mudança de música/jogo com mais de uma pessoa online (as permissões são
+conferidas na hora, sem cache).
+
+**Vigiar de fora, sem gastar Neon** (plano, nada contratado): `/api/health` diz se o servidor está de pé e `/api/ready` diz se as últimas
+consultas estão funcionando (503 se não). Nenhum dos dois consulta o banco. Cuidado: um vigia que chama a cada poucos minutos impede o Render
+de dormir (~744 h por mês, das 750 h grátis da conta inteira). Um intervalo de 30 min ou mais, ou só em horário de uso, é mais seguro.
+`/api/ready` só sabe do que já foi tentado: sem ninguém usando, ele repete o último resultado conhecido.

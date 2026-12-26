@@ -86,3 +86,11 @@ export function playSound(name: SoundName, force = false) {
     /* navegador sem Web Audio ou bloqueado: ignora */
   }
 }
+
+/** Som de aviso importante. Diz se tocou mesmo (respeita "sons desligados"; navegador pode bloquear ou suspender o áudio). */
+export async function alertSound(): Promise<boolean> {
+  if (!useVoice.getState().settings.sounds) return false;
+  playSound('mention');
+  await new Promise((r) => setTimeout(r, 300));
+  return (ctx?.state as AudioContextState | undefined) === 'running';
+}

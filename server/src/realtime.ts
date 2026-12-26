@@ -20,7 +20,9 @@ import { assertNotBlocked, blockedByMe, blockedEitherWay } from './blocks.ts';
 import { HttpError } from './http.ts';
 import { limit } from './security.ts';
 import { isDbUnavailable } from './dbGuard.ts';
-import { ingestHealth } from './telemetry.ts';
+import { countStat, ingestHealth } from './telemetry.ts';
+import { IdleCallGuard } from './idleCall.ts';
+import type { IdleMode } from '../../shared/idleCall.ts';
 import { isPresenceStatus, type PresenceShown, type PresenceStatus } from '../../shared/presence.ts';
 
 type Ack = (res: any) => void;
@@ -75,6 +77,52 @@ export class Realtime {
   private phoneCam!: PhoneCamHub;
   /** chamadas tocando: canal da DM -> quem ligou, quem recebe e o tempo limite */
   private rings = new Map<string, { caller: PublicUser; callerSocket: string; callee: string; timer: ReturnType<typeof setTimeout> }>();
+
+  /** chamadas abandonadas (só memória; desligada até a equipe ligar no painel) */
+  private idle = new IdleCallGuard(
+    {
+      states: () => this.voice.values(),
+      busy: (s) =>
+        s.camera ||
+        s.screen ||
+        !!this.together.get(s.channelId)?.playing ||
+        this.rings.has(s.channelId) ||
+        (this.activities.has(s.userId) && this.activities.get(s.userId)!.kind !== 'music'),
+      visible: (userId) => this.isActive(userId),
+      warn: (sid, w) => this.io.to(sid).emit('voice:idle-warning', w),
+      cancel: (sid, id) => this.io.to(sid).emit('voice:idle-cancel', { id }),
+      remove: (sid) => this.kickFromVoice(sid, 'Você saiu da call por falta de atividade.', 'idle'),
+      count: (c) => countStat(`idle_${c}`, '', true),
+    },
+    config.idleCall,
+    () => performance.now(),
+  );
+  private idleTimer: ReturnType<typeof setInterval> | null = null;
+  get idleMode() {
+    return this.idle.mode;
+  }
+  /** Vale na hora para todo mundo; desligar cancela os avisos que estiverem na tela. */
+  setIdleMode(mode: IdleMode) {
+    this.idle.setMode(config.idleCall.locked ? 'off' : mode);
+    this.idleClock();
+    for (const sid of this.voice.keys()) this.io.to(sid).emit('voice:idle-mode', { on: this.idle.mode !== 'off' });
+  }
+  /** alguém entrou ou saiu de uma call; o relógio só existe com a proteção ligada e alguém em call */
+  private idleClock() {
+    this.idle.sync();
+    const need = this.idle.mode !== 'off' && this.voice.size > 0;
+    if (need && !this.idleTimer) {
+      this.idleTimer = setInterval(() => this.idle.tick(), 2000);
+      this.idleTimer.unref?.();
+    } else if (!need && this.idleTimer) {
+      clearInterval(this.idleTimer);
+      this.idleTimer = null;
+    }
+  }
+  /** a pessoa fez algo em outro lugar do app (mandou mensagem) */
+  noteActivity(userId: string) {
+    this.idle.activityOf(userId);
+  }
 
   constructor(
     http: HttpServer,
@@ -537,6 +585,7 @@ export class Realtime {
       const p = z.object({ guildId: z.string().optional(), channelId: z.string() }).safeParse(payload);
       if (!p.success) return;
       const { guildId, channelId } = p.data;
+      this.idle.activityOf(user.id);
       if (guildId) {
         if (!socket.rooms.has(`guild:${guildId}`)) return;
         // ninguém para avisar: nem consulta. Havendo alguém, a permissão é conferida no banco toda vez (sem cache: quem perdeu o
@@ -575,6 +624,22 @@ export class Realtime {
     });
 
     socket.on('voice:leave', () => this.leaveVoice(socket.id));
+
+    // Chamada abandonada: o app conta (no máximo 1 vez por minuto, e só com a proteção ligada) que a pessoa falou ou mexeu nele.
+    // Não vai nenhum áudio nem o que foi digitado, só "tem alguém aqui".
+    socket.on('voice:activity', () => {
+      if (allowed('voice:activity', 10, 60_000)) this.idle.activity(socket.id);
+    });
+    socket.on('voice:idle-seen', (payload: unknown, ack?: Ack) => {
+      const p = z.object({ id: z.number().int(), how: z.enum(['visible', 'alerted', 'none']) }).safeParse(payload);
+      const ms = p.success && allowed('voice:idle-seen', 20, 60_000) ? this.idle.seen(socket.id, p.data.id, p.data.how) : null;
+      if (typeof ack === 'function') ack({ ms });
+    });
+    socket.on('voice:idle-keep', (payload: unknown, ack?: Ack) => {
+      const p = z.object({ id: z.number().int() }).safeParse(payload);
+      const ok = p.success && allowed('voice:idle-keep', 10, 60_000) && this.idle.keep(socket.id, p.data.id);
+      if (typeof ack === 'function') ack({ ok });
+    });
 
     // moderação de voz: mover, desconectar, silenciar e ensurdecer (com permissão e hierarquia)
     socket.on('voice:mod', (payload: unknown, ack?: Ack) => {
@@ -639,6 +704,7 @@ export class Realtime {
       if (!state || !p.success) return;
       const screenStarts = !!p.data.screen && !state.screen;
       if (screenStarts) bump('screen_share');
+      if ((Object.keys(p.data) as (keyof typeof p.data)[]).some((k) => state[k] !== p.data[k])) this.idle.activity(socket.id);
       Object.assign(state, p.data);
       this.emitVoice(state, 'voice:state', state);
       // quem entra numa transmissão que começa agora recebe a confirmação POSITIVA de que pode assistir (o indicador só mostra tela com ela)
@@ -790,6 +856,7 @@ export class Realtime {
     const now = Date.now();
     if (now - (this.lastSound.get(user.id) ?? 0) < 1500) return { ok: false, error: 'Calma! Espere um pouquinho entre um som e outro.' };
     this.lastSound.set(user.id, now);
+    this.idle.activity(socket.id);
     this.io.to(`voice:${state.channelId}`).emit('soundboard:play', {
       socketId: socket.id,
       userId: user.id,
@@ -893,6 +960,7 @@ export class Realtime {
     if (mod?.deaf) state.serverDeafened = true;
     this.voice.set(socket.id, state);
     bump('voice_join');
+    this.idleClock();
     socket.join(`voice:${state.channelId}`);
     for (const peer of peers) {
       this.io.to(peer.socketId).emit('voice:peer-joined', { socketId: socket.id, userId: user.id });
@@ -919,7 +987,7 @@ export class Realtime {
         this.startRing(socket, user, state.channelId);
       }
     }
-    return { ok: true, peers: peers.map((s) => ({ socketId: s.socketId, userId: s.userId })) };
+    return { ok: true, peers: peers.map((s) => ({ socketId: s.socketId, userId: s.userId })), idle: this.idle.mode !== 'off' };
   }
 
   /** Entrega eventos de voz: ao servidor inteiro, ou só aos dois participantes da DM. */
@@ -973,6 +1041,7 @@ export class Realtime {
     const state = this.voice.get(socketId);
     if (!state) return;
     this.voice.delete(socketId);
+    this.idleClock();
     this.screenAudience.delete(socketId);
     // call vazia: o "Assistir juntos" e o chat privado acabam
     if (![...this.voice.values()].some((v) => v.channelId === state.channelId)) {
@@ -995,6 +1064,8 @@ export class Realtime {
   private onTogether(socket: Socket, payload: unknown) {
     const v = this.voice.get(socket.id);
     if (!v) return { ok: false, error: 'Entre na call primeiro.' };
+    // ('ended' é o player avisando sozinho que o vídeo acabou: não prova que há alguém ali)
+    if ((payload as { action?: unknown } | null)?.action !== 'ended') this.idle.activity(socket.id);
     return this.applyTogether(v.channelId, (socket.data.user as PublicUser).id, payload);
   }
 
@@ -1260,6 +1331,7 @@ export class Realtime {
     // saiu da call enquanto conferia
     if (this.voice.get(socket.id)?.channelId !== v.channelId) return { ok: false, error: 'Você saiu da call.' };
     this.lastCallChat.set(user.id, [...recent, now]);
+    this.idle.activity(socket.id);
     if (this.lastCallChat.size > 5000) for (const k of [...this.lastCallChat.keys()].slice(0, 1000)) this.lastCallChat.delete(k);
     const message = this.pushCallChat(v.channelId, { userId: user.id, content: p.data.content, kind: 'text' });
     bump('messages');
@@ -1345,8 +1417,8 @@ export class Realtime {
     return { ok: true };
   }
 
-  private kickFromVoice(socketId: string, reason: string) {
-    this.io.to(socketId).emit('voice:kicked', { reason });
+  private kickFromVoice(socketId: string, reason: string, code?: 'idle') {
+    this.io.to(socketId).emit('voice:kicked', { reason, ...(code ? { code } : {}) });
     this.leaveVoice(socketId);
   }
 }

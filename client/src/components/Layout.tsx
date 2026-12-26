@@ -12,6 +12,7 @@ import { MobileHeader } from './MobileHeader';
 import { Hotkeys } from './Hotkeys';
 import { FriendsView } from './FriendsView';
 import { CallOverlay } from './CallOverlay';
+import { IdleCallNotice } from './IdleCallNotice';
 import { DesktopBridge } from './DesktopBridge';
 import { UpdateNotice } from './UpdateNotice';
 import { SidePanel } from './Community';
@@ -94,6 +95,7 @@ export function Layout({ onLogout }: { onLogout(): void }) {
       <VoiceAudio />
       <Hotkeys />
       <CallOverlay />
+      <IdleCallNotice />
       <DesktopBridge />
       <UpdateNotice />
       <ChangelogWatcher />

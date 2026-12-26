@@ -21,6 +21,7 @@ import { healthPeerClosed, healthPeerCreated, healthPeerState, healthResume, sta
 import { TURBO_LABEL, TurboReceiver, TurboSender, type TurboSendStats, decodableCodecs, turboCanReceive, turboCanSend } from './turbo';
 import type { ScreenAudience, StreamQuality } from '../../../shared/types';
 import { askConfirm } from '../lib/ask';
+import { bindIdleCall, closeWarning, idleSpeech, setIdleGuard, useIdleCall } from './idleCall';
 
 const CAMERA_BITRATE = 1_200_000;
 
@@ -139,6 +140,7 @@ class VoiceEngine {
     this.boundSockets.add(socket);
 
     this.bindPhoneCam(socket);
+    bindIdleCall(socket);
     socket.on('voice:peer-joined', ({ socketId, userId }: { socketId: string; userId: string }) => {
       this.dbg(`peer-joined ${socketId} status=${getV().status}`);
       if (getV().status === 'idle') return;
@@ -205,9 +207,12 @@ class VoiceEngine {
       endOutgoing(channelId, `${findMember(null, userId)?.displayName ?? 'A pessoa'} está offline agora.`),
     );
 
-    socket.on('voice:kicked', ({ reason }: { reason: string }) => {
+    socket.on('voice:kicked', ({ reason, code }: { reason: string; code?: string }) => {
+      const from = getV().channelId;
       this.leave(false);
-      toast(reason);
+      // saiu por falta de atividade: a explicação fica na tela até a pessoa voltar (não entra de novo sozinho)
+      if (code === 'idle' && from) useIdleCall.setState({ left: from });
+      else toast(reason);
     });
     // um moderador moveu você para outro canal de voz
     socket.on('voice:move', ({ channelId, by }: { channelId: string; by: string }) => {
@@ -277,7 +282,7 @@ class VoiceEngine {
       if (!this.micTrack && !getV().noMic) await this.acquireMic();
 
       const { muted, deafened } = getV();
-      type JoinRes = { ok: boolean; error?: string; peers?: { socketId: string; userId: string }[]; needsConfirm?: boolean; retry?: boolean; blocked?: { id: string; username: string; displayName: string }[] };
+      type JoinRes = { ok: boolean; error?: string; peers?: { socketId: string; userId: string }[]; needsConfirm?: boolean; retry?: boolean; idle?: boolean; blocked?: { id: string; username: string; displayName: string }[] };
       const tryJoin = (confirmBlocked: boolean) =>
         new Promise<JoinRes>((resolve) =>
           socket.timeout(10000).emit('voice:join', { channelId, muted, deafened, confirmBlocked }, (err: unknown, r: any) =>
@@ -318,6 +323,8 @@ class VoiceEngine {
       if (getV().channelId !== channelId) return; // saiu enquanto conectava
 
       setV({ status: 'connected' });
+      setIdleGuard(!!res.idle);
+      useIdleCall.setState({ left: null });
       countCallJoined();
       startHealthSampler();
       together.sync();
@@ -341,6 +348,7 @@ class VoiceEngine {
 
   leave(notifyServer = true) {
     this.dbg(`leave notify=${notifyServer}`);
+    closeWarning();
     stopHealthSampler();
     together.clear();
     callChat.clear();
@@ -1732,6 +1740,7 @@ class VoiceEngine {
         let speaking: boolean;
         if (id === 'me') {
           speaking = this.meterSelf(rms, now);
+          idleSpeech(speaking, now, rms);
         } else {
           if (rms > SPEAKING_THRESHOLD) m.lastLoud = now;
           speaking = now - m.lastLoud < 300;

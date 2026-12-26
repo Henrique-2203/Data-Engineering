@@ -372,3 +372,9 @@ Todas têm teste que falha sem a correção.
 - Invisível = desconectado para terceiros: `shownPresence` devolve null; eventos `presence:*`, `ready`, `activity:*`, toque de chamada e listas nunca revelam a diferença. Status manual (`PUT /me/presence`) validado com zod e limitado por taxa; avisos de presença são montados na hora do envio (sem payload velho) e a leitura do status ao conectar falha fechado.
 - Selo de tela no avatar exige confirmação positiva de audiência (`screen:access`).
 - Ocupado só silencia avisos não essenciais; mensagens diretas, menções, chamadas e segurança continuam.
+
+## Economia do banco e chamadas abandonadas (E1/E2)
+- Nenhum cache de autorização foi criado: permissão, bloqueio e revogação continuam conferidos no banco na hora. Se o banco falhar ao conferir bloqueios ou permissão de transmissão, a resposta é **negar**.
+- `/api/ready` é pública e só devolve se as últimas consultas deram certo (sem texto de erro). O texto cru de erro do banco não vai mais para o cliente ao conectar.
+- `voice:activity`, `voice:idle-seen` e `voice:idle-keep`: validados com zod, limitados por conexão e só valem para a **própria** conexão em call e para o número do aviso atual. Um cliente adulterado consegue no máximo continuar na call. Nenhum áudio, tecla ou conteúdo é enviado: só "há alguém aqui".
+- `GET/PUT /admin/idle-call`: só a equipe (404 para os demais). Contadores somados por dia, sem nome, conta ou canal.

@@ -71,6 +71,7 @@ import { configureWelcome } from './welcome.ts';
 import { startSuspensionCleanup, suspendedNow, suspensionMessage } from './suspension.ts';
 import { registerUnreadRoutes, unreadCounts } from './unread.ts';
 import { registerKillRoutes } from './killswitch.ts';
+import { registerIdleCallRoutes } from './idleCallAdmin.ts';
 import { registerBlockRoutes, assertNotBlocked, dmOther } from './blocks.ts';
 import { registerHealthRoutes } from './health.ts';
 import { registerEmbedRoutes } from './embeds.ts';
@@ -695,6 +696,7 @@ export function createRoutes(db: Db, rt: Realtime) {
       }
       const [message] = await withFileLinks(db, await db.query<Message>(`${MESSAGE_SELECT} where msg.id = $1`, [id]));
       bump('messages');
+      rt.noteActivity(req.user!.id); // está em call em outra janela ou aparelho: há alguém por aqui
       await emitToChannel(c, 'message:new', { message });
       void notifyByPush(c, message).catch((err) => console.warn('[push]', err));
       return { message };
@@ -814,6 +816,7 @@ export function createRoutes(db: Db, rt: Realtime) {
   configureWelcome({ emitToChannel, messageSelect: MESSAGE_SELECT });
   registerUnreadRoutes(r, db, auth, channelForMember);
   registerKillRoutes(r, db, rt, auth);
+  registerIdleCallRoutes(r, db, rt, auth);
   registerBlockRoutes(r, db, rt, auth);
   startSuspensionCleanup();
   // quem estava com o app aberto (sem recarregar) quando o servidor oficial foi criado também entra:

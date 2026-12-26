@@ -36,7 +36,7 @@ const call = async (method, p, token, body, extra = {}) => {
 
 // rotas que PODEM responder sem login (cada uma é uma decisão consciente)
 const PUBLIC = new Set([
-  'GET /health', 'GET /version', 'GET /config', 'POST /auth/register', 'GET /auth/username-available', 'POST /auth/register/start', 'POST /auth/register/resend',
+  'GET /health', 'GET /ready', 'GET /version', 'GET /config', 'POST /auth/register', 'GET /auth/username-available', 'POST /auth/register/start', 'POST /auth/register/resend',
   'POST /auth/register/confirm', 'POST /auth/login', 'GET /invites/:code', 'POST /auth/recover', 'POST /auth/forgot', 'POST /auth/reset',
   'POST /waitlist', 'POST /waitlist/remove', 'GET /download/windows', 'GET /download/info', 'GET /download/android', 'GET /app/android', 'POST /stats/view',
   'GET /images/:id', 'GET /emojis/:id', 'GET /attachments/:id/:name', 

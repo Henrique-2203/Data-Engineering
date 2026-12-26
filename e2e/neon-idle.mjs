@@ -21,6 +21,7 @@ const SUSPEND = 5 * MIN;
 const SCENARIOS = {
   'aba-esquecida': { hours: 24, limit: 1, text: '24 h, uma aba esquecida aberta, ninguém usando' },
   'call-sozinho': { hours: 8, limit: 0.4, text: '8 h, uma pessoa sozinha e muda na call' },
+  'call-protegida': { hours: 8, limit: 0.4, text: '8 h, a mesma pessoa, com a proteção contra chamadas abandonadas ligada' },
   'call-dois': { hours: 8, limit: 1.2, text: '8 h, duas pessoas mudas na call' },
   musica: { hours: 8, limit: 0.4, text: '8 h, uma pessoa conectada ouvindo música no app (troca a cada 3,5 min)' },
   visitas: { hours: 24, limit: 1.2, text: '24 h, uma visita à página inicial a cada 20 min, ninguém no app' },
@@ -130,7 +131,7 @@ async function advanceTo(target) {
 
 const PORT = 3400 + Object.keys(SCENARIOS).indexOf(scenario) + (process.argv[3] ? 20 : 0);
 const dir = tempDir('resenha-neon-');
-Object.assign(process.env, { PORT: String(PORT), DATA_DIR: path.join(dir, 'db'), BACKUP_DIR: path.join(dir, 'bk'), BACKUP_KEY: 'chave-de-teste-so-local', PWNED_CHECK: 'off', REGISTRATION_CODE: '' });
+Object.assign(process.env, { PORT: String(PORT), DATA_DIR: path.join(dir, 'db'), BACKUP_DIR: path.join(dir, 'bk'), BACKUP_KEY: 'chave-de-teste-so-local', PWNED_CHECK: 'off', PLATFORM_ADMINS: 'equipe', REGISTRATION_CODE: '' });
 delete process.env.DATABASE_URL;
 const quiet = console.log;
 console.log = () => {};
@@ -140,8 +141,8 @@ const BASE = `http://localhost:${PORT}`;
 const { io } = await import(pathToFileURL(createRequire(path.join(root, 'client/package.json')).resolve('socket.io-client')).href);
 await new Promise((r) => real.setTimeout(r, 300));
 
-async function call(p, body, token) {
-  const res = await fetch(`${BASE}/api${p}`, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+async function call(p, body, token, method = body ? 'POST' : 'GET') {
+  const res = await fetch(`${BASE}/api${p}`, { method, headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`${p}: ${res.status} ${JSON.stringify(json)}`);
   return json;
@@ -183,10 +184,18 @@ const every = (from, to, step, fn) => {
 // a subida do servidor (faxinas iniciais, primeiro backup) não entra na conta
 ana.socket = await connect(ana.token);
 if (['call-dois', 'dia'].includes(scenario)) bia.socket = await connect(bia.token);
+let saiu = null; // a pessoa da 'call-protegida' tem de sair da call, e isso não pode custar nenhuma consulta
+if (scenario === 'call-protegida') {
+  await call('/admin/idle-call', { mode: 'on' }, (await reg('equipe')).token, 'PUT');
+  ana.socket.on('voice:idle-warning', ({ id }) => ana.socket.emit('voice:idle-seen', { id, how: 'visible' }));
+  ana.socket.on('voice:kicked', () => (saiu = vnow));
+}
 await advanceTo(vnow + 35 * MIN);
 const start0 = vnow;
 const { hours, limit, text } = SCENARIOS[scenario];
-if (scenario === 'call-sozinho') at(0, () => join(ana));
+if (['call-sozinho', 'call-protegida'].includes(scenario)) at(0, () => join(ana));
+// (dá tempo de o aviso ir e voltar pela conexão, que não obedece ao relógio simulado)
+if (scenario === 'call-protegida') every(25 * MIN, 40 * MIN, 10_000, () => new Promise((r) => real.setTimeout(r, 20)));
 if (scenario === 'call-dois') {
   at(0, () => join(ana));
   at(0, () => join(bia));
@@ -222,6 +231,10 @@ for (const [t, fn] of acts) {
 }
 await advanceTo(start0 + hours * H);
 measuring = false;
+if (scenario === 'call-protegida' && !saiu) {
+  console.error('FALHOU: a pessoa não saiu da call abandonada');
+  process.exit(1);
+}
 
 // regra do Neon: acordado da consulta até 5 min depois da última
 let awake = 0;
@@ -243,6 +256,7 @@ if (process.env.JSON_OUT) console.log(JSON.stringify(out));
 else {
   console.log(`${text}\n  consultas: ${out.queries} · acordou ${wakes}x · ${awakeH} h acordado de ${hours} h · ${out.cu} CU-h (a 0,25 CU)`);
   console.log('  quem acordou:', JSON.stringify(wokenBy));
+  if (process.env.VERBOSE) for (const l of log) console.log('  ', Math.round((l.t - start0) / MIN), 'min', l.who, l.sql.replace(/\s+/g, ' '));
 }
 // só cobra o limite da versão atual (medindo outra versão, é só informação)
 if (!process.argv[3] && awakeH > limit) {

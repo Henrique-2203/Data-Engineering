@@ -25,6 +25,16 @@ export const config = {
   ringTimeoutMs: Number(process.env.RING_TIMEOUT_MS ?? 30_000),
   /** sem nenhuma aba visível por este tempo, quem está "Online" passa a "Ausente" sozinho (status manual sempre prevalece) */
   autoAwayMs: Number(process.env.PRESENCE_AUTO_AWAY_MS ?? 10 * 60_000),
+  /** proteção contra chamadas abandonadas (server/src/idleCall.ts). Liga e desliga no Painel da equipe; IDLE_CALL=off trava desligada */
+  idleCall: {
+    locked: process.env.IDLE_CALL === 'off',
+    aloneMs: Number(process.env.IDLE_CALL_ALONE_MS ?? 30 * 60_000),
+    inactiveMs: Number(process.env.IDLE_CALL_INACTIVE_MS ?? 20 * 60_000),
+    warnMs: Number(process.env.IDLE_CALL_WARN_MS ?? 2 * 60_000),
+    hiddenWarnMs: Number(process.env.IDLE_CALL_HIDDEN_WARN_MS ?? 10 * 60_000),
+    ackMs: 15_000,
+    retryMs: Number(process.env.IDLE_CALL_RETRY_MS ?? 10 * 60_000),
+  },
   /** tamanho máximo de cada imagem enviada (o navegador já reduz fotos grandes antes) */
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB ?? 8),
   /** tamanho máximo do banco: acima disso novos arquivos guardados NO BANCO são recusados (Neon grátis = 512 MB) */

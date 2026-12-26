@@ -1256,6 +1256,16 @@ input[type='radio'] {
   margin: 0 0 6px;
   font-size: 18px;
 }
+.idle-count {
+  margin: 14px 0;
+  text-align: center;
+  font-size: 40px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.idle-call .modal-actions {
+  flex-wrap: wrap;
+}
 .ask-message {
   white-space: pre-line;
   margin-bottom: 4px;

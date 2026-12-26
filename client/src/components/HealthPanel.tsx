@@ -1,3 +1,4 @@
+import { IDLE_MODES, type IdleMode } from '../../../shared/idleCall';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { usePolling } from '../lib/poll';
@@ -160,6 +161,7 @@ export function HealthPanel() {
       <LabToggles />
       <BetaAccounts />
       <EmergencySwitches />
+      <IdleCallControl />
       <AiUsage />
       <DailyBars data={data} label="Minutos de transmissão com 40+ FPS, por dia" metric={(a) => (a.stream_samples?.count ? (a.stream_ok40?.count ?? 0) / a.stream_samples.count : null)} />
 
@@ -417,6 +419,59 @@ function EmergencySwitches() {
           Sair de TODOS os aparelhos
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Chamadas abandonadas: desligada, só contando (sem mexer com ninguém) ou ligada. Vale na hora, sem publicar nada. */
+type IdleCallState = { mode: IdleMode; locked: boolean; totals: Record<string, number> };
+const IDLE_LABELS: Record<IdleMode, string> = {
+  off: 'Desligada',
+  observe: 'Só observar (conta, não avisa e não tira ninguém)',
+  on: 'Ligada (avisa e, sem resposta, tira da call)',
+};
+function IdleCallControl() {
+  const [data, setData] = useState<IdleCallState | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void api<IdleCallState>('/admin/idle-call').then(setData, () => setData(null));
+  }, []);
+  if (!data) return null;
+  async function change(mode: IdleMode) {
+    if (mode === 'on' && !(await askConfirm('Ligar para TODO MUNDO? Quem ficar sozinho e parado numa call verá o aviso e, sem resposta, sai da call.'))) return;
+    setBusy(true);
+    try {
+      setData(await api<IdleCallState>('/admin/idle-call', { method: 'PUT', body: { mode } }));
+      toast(`Chamadas abandonadas: ${mode === 'off' ? 'desligada' : mode === 'observe' ? 'só observando' : 'ligada'}.`);
+    } catch (err) {
+      toast((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const t = data.totals;
+  return (
+    <div className="health-lab">
+      <strong>⏳ Chamadas abandonadas</strong>
+      <span className="muted small">
+        Quem fica sozinho numa call por 30 min, sem atividade por 20 min, vê "Ainda está por aí?" e tem 2 min para responder.
+      </span>
+      <select value={data.mode} disabled={busy || data.locked} onChange={(e) => void change(e.target.value as IdleMode)} aria-label="Chamadas abandonadas">
+        {IDLE_MODES.map((m) => (
+          <option key={m} value={m}>
+            {IDLE_LABELS[m]}
+          </option>
+        ))}
+      </select>
+      {data.locked && <span className="muted small">Travada como desligada no Render (IDLE_CALL=off).</span>}
+      <span className="muted small">
+        Últimos 30 dias, observando: {t.would_warn} avisos seriam mostrados e {t.would_remove} saídas aconteceriam ({t.would_remove_hidden} com o
+        Resenha em segundo plano; {t.would_remove_back} deram sinal de vida depois).
+      </span>
+      <span className="muted small">
+        Últimos 30 dias, ligada: {t.warned} avisos, {t.continued} clicaram em continuar, {t.active} voltaram a mexer ou falar, {t.joined} receberam
+        companhia, {t.left} saíram, {t.removed} retirados, {t.unseen} sem como avisar (ficaram na call).
+      </span>
     </div>
   );
 }

@@ -25,8 +25,11 @@ Formato: **sintoma → o que se sabe → o que foi tentado → o que falta**. At
 - **Mídia no mesmo domínio do app** (UPL-09 parcial); sem antivírus/CSAM (UPL-13/15).
 - **DJ:** player do YouTube escondido (opacity 0) foge da recomendação do YouTube; risco de o YouTube limitar o embed. Plano B: voltar a mostrar o vídeo. Se ninguém ouve, o servidor avança a fila pela duração (precisa de `YOUTUBE_API_KEY`).
 - **Formato do `user.id` enviado a bots mudou** (agora derivado por bot): bots antigos que guardavam o id interno precisam se adaptar.
+- **Números de saúde das calls e estatísticas** ficam na memória até 1 h (saúde) ou 6 h (contadores) para não acordar o banco. Desligamento normal e deploy gravam antes; numa queda brusca do processo esse trecho se perde. Nada de mensagens, contas ou arquivos passa por aí.
+- **Chamadas abandonadas:** o servidor só tira alguém se o aparelho confirmar que mostrou o aviso (na tela, ou som/notificação em segundo plano, com prazo de 10 min). Celular congelado, app antigo ou sons e notificações desligados com a janela atrás de outra: a pessoa **fica** na call. Conexão que cai e volta zera a contagem. O microfone aberto captando TV ou música conta como atividade. O registro é por conexão, numa instância só. Quem está sozinho não manda áudio a ninguém: o ganho é arrumação da lista, **não** economia do Neon.
 
 ## Testes: instabilidades conhecidas
+- **Testes antigos que já falhavam antes de E1/E2:** `chat`, `social`, `dm-call`, `voice-features` e `desktop` cadastram contas sem aceitar os termos e com senha fraca; com o cadastro corrigido na hora de rodar, passam. `smoke` e `presence-ui` procuram botões que mudaram. `youtube` falha às vezes ("usa a posição local ao trocar"). Falta atualizar os arquivos.
 - `smoke.mjs` e outros com vídeo falham sob **CPU ocupada** (rodar em paralelo). Rodar sequencial resolve.
 - `security.mjs` já falhou uma vez em "mesmo código 2FA funcionou duas vezes" na virada da janela de 30 s do TOTP; passa na repetição.
 - Limites reais atrapalham testes: recuperação de senha 6/15 min por conta; criar bot com limite por hora; mensagens 5 por 5 s por canal (use `sleep`).
