@@ -1,0 +1,21 @@
+ROTEIRO FINAL — "Tem pra celular?" (~40 s)
+O meio é uma ANIMAÇÃO (motion.html) com as telas reais do app: Tel no Android, Ana no iPhone, Bia no PC, e Tel + Bia na mesma call.
+(roteiro completo para ler; o editor usa roteiro-narracao.txt para a voz da ElevenLabs)
+
+[VOCÊ, rosto e voz — rosto-inicio.mp4]
+Você acha que o Resenha não tem pra celular? Ele tem, e eu vou te mostrar do zero até entrar numa call.
+(já gravado: take 2)
+
+[NARRADOR, ElevenLabs — Android]
+No Android é pelo site: baixa o app, cria a conta e já cai no servidor do Resenha.
+
+[NARRADOR, ElevenLabs — iPhone]
+No iPhone ainda não tem na App Store, é pelo Safari. E tem um porém: se sair do app ou bloquear a tela, o microfone pausa. E pelo iPhone você assiste a tela dos amigos, mas não transmite.
+
+[NARRADOR, ElevenLabs — PC]
+[confident] No PC é a mesma coisa: baixa direto do site, instala, cria conta... [excited] e entra na mesma call que o Tel.
+(já gerado: narracao-pc.mp3)
+
+[VOCÊ, rosto e voz — rosto-fim.mp4]
+Sem convite, sem lista de espera e de graça. Comenta CELULAR que eu te mando o link.
+(já gravado: take 2)
