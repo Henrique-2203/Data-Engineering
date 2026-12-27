@@ -33,7 +33,7 @@ v.vadOpen = true;
 v.restartMic = async () => {
   state.noMic = false;
   await new Promise((r) => { release = r; });
-  v.micTrack = { enabled: true };
+  v.micTrack = { enabled: true, readyState: 'live' };
   v.updateGate();
 };
 v.setMuted(false);
@@ -54,6 +54,35 @@ assert.equal(state.deafened, true);
 assert.equal(state.muted, true);
 assert.equal(v.micTrack.enabled, false);
 console.log('✓ Última ação de mute/fone vence recuperação assíncrona');
+// O Windows pode encerrar a faixa sem alterar noMic. O botão deve tentar capturar novamente.
+state.noMic = false;
+v.micTrack = { enabled: false, readyState: 'ended' };
+let retries = 0;
+v.restartMic = async () => {
+  retries++;
+  await new Promise((r) => { release = r; });
+  v.micTrack = { enabled: true, readyState: 'live' };
+  v.updateGate();
+};
+v.setMuted(false);
+assert.equal(retries, 1, 'a faixa encerrada exige uma nova aquisição');
+v.setMuted(true);
+v.setMuted(false);
+assert.equal(retries, 1, 'não repetir aquisição em andamento pelo botão');
+v.setMuted(true);
+release();
+await new Promise((r) => setImmediate(r));
+assert.equal(v.micTrack.enabled, false);
+console.log('✓ Botão recupera faixa encerrada sem duplicar aquisição nem reabrir mute');
+
+// Relatório antigo ou novo não pode confundir conexão boa com captura disponível.
+const diag = read('client/src/voice/diagnostics.ts');
+const explain = new Function(stripTypeScriptTypes(diag.slice(diag.indexOf('export function explain('))).replace('export function explain', 'function explain') + '\nreturn explain;')();
+const sample = { app: { gpu: null }, call: { muted: true, noise: null, people: 2 }, peers: [{name:'teste',state:'connected',relayed:false,rttMs:43,voiceIn:null}], stream:null, watching:[] };
+assert.ok(explain(sample).some((f) => f.level === 'warn'));
+assert.ok(explain({ ...sample, call: {...sample.call, micCapture:'missing',micCaptureError:'NotAllowedError'} }).some((f) => f.level === 'bad' && f.text.includes('permissão')));
+assert.ok(explain({ ...sample, call: {...sample.call, micCapture:'live',noise:'browser'} }).every((f) => f.level === 'ok'));
+console.log('✓ Diagnóstico separa captura ausente de conexão saudável');
 
 const start = desktop.indexOf('function setupGlobalHook()');
 const end = desktop.indexOf('// ---------- bandeja', start);
