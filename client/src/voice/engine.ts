@@ -90,6 +90,14 @@ class VoiceEngine {
   private peers = new Map<string, Peer>();
   private iceServers: RTCIceServer[] | null = null;
   private micTrack: MediaStreamTrack | null = null;
+  private micButtonRecovery = false;
+  /** Apenas categoria conhecida de erro; não guarda nome, ID ou mensagem do dispositivo. */
+  micCaptureError: string | null = null;
+  get micCaptureStatus(): 'missing' | 'ended' | 'live' | 'opening' {
+    if (this.micButtonRecovery) return 'opening';
+    if (getV().noMic || !this.micTrack) return 'missing';
+    return this.micTrack.readyState === 'ended' || this.rawMic?.readyState === 'ended' ? 'ended' : 'live';
+  }
   /** cópia do microfone só para medir o volume (o original é ligado/desligado pelo portão) */
   private micMonitor: MediaStreamTrack | null = null;
   private pttDown = false;
@@ -364,6 +372,7 @@ class VoiceEngine {
     this.pttDown = this.vadOpen = false;
     this.bgAndroid = null;
     setV({ noiseActive: null });
+    this.micCaptureError = null;
     this.camTrack?.stop();
     this.closePhoneLink(false);
     if (this.screenStream) desktop?.setStreaming?.(false);
@@ -645,11 +654,14 @@ class VoiceEngine {
       this.micMonitor = this.micTrack.clone();
       this.micMonitor.enabled = true;
       this.monitor('me', new MediaStream([this.micMonitor]));
+      this.micCaptureError = null;
       setV({ noMic: false });
       this.updateGate();
     } catch (err) {
       console.warn('microfone indisponível', err);
-      setV({ noMic: true, muted: true });
+      const name = err && typeof err === 'object' && 'name' in err ? err.name : null;
+      this.micCaptureError = typeof name === 'string' && ['NotAllowedError', 'NotFoundError', 'NotReadableError', 'AbortError', 'OverconstrainedError', 'SecurityError'].includes(name) ? name : 'OtherError';
+      setV({ noMic: true, muted: true, noiseActive: null });
       toast('Sem acesso ao microfone. Você entrou só para ouvir.');
     }
   }
@@ -771,7 +783,7 @@ class VoiceEngine {
   // ---------------- microfone / fone ----------------
 
   setMuted(muted: boolean) {
-    const recoverMic = getV().noMic && !muted;
+    const recoverMic = !muted && (getV().noMic || (getV().status === 'connected' && (!this.micTrack || this.micTrack.readyState === 'ended' || this.rawMic?.readyState === 'ended')));
     const channelId = getV().channelId;
     if (recoverMic && getV().status === 'idle') return;
     if (!muted && this.serverModerated().muted) toast('Um moderador silenciou você nesta call: ninguém ouve seu microfone até ele tirar.');
@@ -782,11 +794,18 @@ class VoiceEngine {
     playSound(muted ? 'mute' : 'unmute');
     // O clique é a intenção atual, não uma autorização para desmutar no futuro.
     // A aquisição é assíncrona: nunca repetir setMuted(false) ao terminar.
-    if (recoverMic) void this.restartMic().then(() => {
-      if (getV().channelId === channelId && getV().noMic) {
-        getSocket()?.emit('voice:update', { muted: getV().muted });
-      }
-    });
+    if (recoverMic && !this.micButtonRecovery) {
+      this.micButtonRecovery = true;
+      void this.restartMic().then(() => {
+        if (getV().channelId === channelId && getV().noMic) {
+          getSocket()?.emit('voice:update', { muted: getV().muted });
+        }
+      }).catch(() => {
+        this.dbg('microfone: recuperação não concluída');
+      }).finally(() => {
+        this.micButtonRecovery = false;
+      });
+    }
   }
 
   setDeafened(deafened: boolean) {
