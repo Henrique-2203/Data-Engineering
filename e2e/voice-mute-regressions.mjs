@@ -84,6 +84,55 @@ assert.ok(explain({ ...sample, call: {...sample.call, micCapture:'missing',micCa
 assert.ok(explain({ ...sample, call: {...sample.call, micCapture:'live',noise:'browser'} }).every((f) => f.level === 'ok'));
 console.log('✓ Diagnóstico separa captura ausente de conexão saudável');
 
+// Reproduz a assinatura do chamado: entrada na call sem captura local, embora
+// a conexão possa estar saudável. Usa o acquireMic e restartMic reais com mídia falsa.
+const captureMethods = engine.slice(engine.indexOf('  private async acquireMic()'), engine.indexOf('  // ---------------- pares ----------------'));
+const captureClass = stripTypeScriptTypes('class CaptureTest {' + captureMethods + methods + '}')
+  .replace(/^class CaptureTest\s*\{/, '').replace(/\}\s*$/, '');
+let captureState = { muted: false, deafened: false, noMic: false, noiseActive: null, status: 'connected', channelId: 'lab', settings: {inputMode:'voice', noiseMode:'browser'} };
+let fail = true;
+function testTrack() {
+  return { enabled:true, readyState:'live', label:'microfone sintético', stop(){this.readyState='ended'}, clone:testTrack, getSettings(){return {sampleRate:48000}} };
+}
+const notices = [];
+const Capture = new Function('getV','setV','getSocket','playSound','toast','navigator','aiNoiseSupported','MediaStream','isAndroid','console',
+  'return class {' + captureClass + '}')(
+    () => captureState, p => Object.assign(captureState,p), () => ({emit(){}}), () => {}, msg => notices.push(msg),
+    {mediaDevices:{getUserMedia: async () => {
+      if(fail) throw Object.assign(new Error('simulação'), {name:'NotReadableError'});
+      return {getAudioTracks:()=>[testTrack()]};
+    }}}, ()=>false, class {}, ()=>false, {warn(){}}
+);
+const mic = new Capture();
+mic.effectiveNoise=()=> 'browser';
+mic.monitor=()=>{};
+mic.serverModerated=()=>({muted:false});
+mic.vadOpen=true;
+mic.peers=new Map();
+mic.micInfo=null;
+await mic.acquireMic();
+assert.equal(captureState.noMic,true);
+assert.equal(captureState.muted,true);
+assert.equal(captureState.noiseActive,null);
+assert.equal(mic.micInfo,null);
+assert.equal(mic.micCaptureError,'NotReadableError');
+assert.ok(notices.at(-1).includes('outro aplicativo'));
+fail=false;
+mic.setMuted(false);
+await new Promise(r=>setImmediate(r));
+assert.equal(captureState.noMic,false);
+assert.equal(captureState.muted,false);
+assert.equal(captureState.noiseActive,'browser');
+assert.equal(mic.micInfo.sampleRate,48000);
+assert.equal(mic.micCaptureError,null);
+assert.equal(mic.micTrack.enabled,true);
+fail=true;
+await mic.restartMic();
+assert.equal(captureState.muted,true);
+assert.equal(captureState.noiseActive,null);
+assert.equal(mic.micInfo,null,'metadados anteriores não devem aparecer depois da perda do microfone');
+console.log('✓ Aquisição falha com assinatura do chamado, botão recupera quando o dispositivo volta, falha posterior limpa diagnóstico');
+
 const start = desktop.indexOf('function setupGlobalHook()');
 const end = desktop.indexOf('// ---------- bandeja', start);
 const handlers = {};
