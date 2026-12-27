@@ -32,6 +32,9 @@ export interface CallDiagnostics {
     deafened: boolean;
     inputMode: string;
     noise: string | null;
+    /** Estado da captura local, distinto do mute e das métricas de rede. */
+    micCapture?: 'missing' | 'ended' | 'live' | 'opening';
+    micCaptureError?: string | null;
     vadThresholdDb: number;
     /** taxa do microfone (Hz) e se o nome parece de fone Bluetooth (o nome em si não vai) */
     micRate?: number | null;
@@ -253,6 +256,8 @@ export async function collectDiagnostics(ms = 5000): Promise<CallDiagnostics> {
       deafened: v.deafened,
       inputMode: v.settings.inputMode === 'ptt' ? 'aperte para falar' : 'ativação por voz',
       noise: v.noiseActive,
+      micCapture: voice.micCaptureStatus,
+      micCaptureError: voice.micCaptureError,
       vadThresholdDb: v.settings.vadThresholdDb,
       micRate: voice.micInfo?.sampleRate ?? null,
       bluetoothMic: voice.micInfo?.bluetooth ?? false,
@@ -321,6 +326,21 @@ export function explain(d: CallDiagnostics): Finding[] {
         level: 'warn',
         text: `A transmissão de ${w.name} manda o som do PC inteiro, com a voz da call junto (por isso o eco). Se ${w.name} usa o app de Windows 0.3.9, o Windows dele é antigo demais para separar: precisa do Windows 10 versão 2004 ou mais novo. No navegador, transmita uma aba em vez da tela inteira, ou use o app.`,
       });
+  }
+  if (d.call.micCapture === 'missing' || d.call.micCapture === 'ended') {
+    const cause = d.call.micCaptureError;
+    const advice = cause === 'NotAllowedError' || cause === 'SecurityError'
+      ? 'Confira a permissão do microfone nas configurações de privacidade do sistema.'
+      : cause === 'NotFoundError'
+        ? 'Confira se o microfone está conectado e selecionado.'
+        : cause === 'NotReadableError' || cause === 'AbortError'
+          ? 'Confira se outro aplicativo está usando o microfone e tente novamente.'
+          : 'Confira o dispositivo selecionado em Configurações → Voz e vídeo.';
+    out.push({ level: 'bad', text: 'O microfone local não está disponível para transmissão. ' + advice });
+  } else if (d.call.micCapture === 'opening') {
+    out.push({ level: 'warn', text: 'O microfone estava sendo recuperado durante a medição. Confira se voltou a funcionar.' });
+  } else if (d.call.micCapture === undefined && d.call.noise === null && d.call.muted) {
+    out.push({ level: 'warn', text: 'O diagnóstico antigo não confirmou a inicialização do microfone. A conexão pode estar normal mesmo sem captura de voz; confira o dispositivo e as permissões.' });
   }
   if ((d.call.denoiseSlowPct ?? 0) >= 3)
     out.push({

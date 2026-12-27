@@ -90,6 +90,14 @@ class VoiceEngine {
   private peers = new Map<string, Peer>();
   private iceServers: RTCIceServer[] | null = null;
   private micTrack: MediaStreamTrack | null = null;
+  private micButtonRecovery = false;
+  /** Apenas categoria conhecida de erro; não guarda nome, ID ou mensagem do dispositivo. */
+  micCaptureError: string | null = null;
+  get micCaptureStatus(): 'missing' | 'ended' | 'live' | 'opening' {
+    if (this.micButtonRecovery) return 'opening';
+    if (getV().noMic || !this.micTrack) return 'missing';
+    return this.micTrack.readyState === 'ended' || this.rawMic?.readyState === 'ended' ? 'ended' : 'live';
+  }
   /** cópia do microfone só para medir o volume (o original é ligado/desligado pelo portão) */
   private micMonitor: MediaStreamTrack | null = null;
   private pttDown = false;
@@ -364,6 +372,8 @@ class VoiceEngine {
     this.pttDown = this.vadOpen = false;
     this.bgAndroid = null;
     setV({ noiseActive: null });
+    this.micCaptureError = null;
+    this.micInfo = null;
     this.camTrack?.stop();
     this.closePhoneLink(false);
     if (this.screenStream) desktop?.setStreaming?.(false);
@@ -645,12 +655,23 @@ class VoiceEngine {
       this.micMonitor = this.micTrack.clone();
       this.micMonitor.enabled = true;
       this.monitor('me', new MediaStream([this.micMonitor]));
+      this.micCaptureError = null;
       setV({ noMic: false });
       this.updateGate();
     } catch (err) {
       console.warn('microfone indisponível', err);
-      setV({ noMic: true, muted: true });
-      toast('Sem acesso ao microfone. Você entrou só para ouvir.');
+      const name = err && typeof err === 'object' && 'name' in err ? err.name : null;
+      this.micCaptureError = typeof name === 'string' && ['NotAllowedError', 'NotFoundError', 'NotReadableError', 'AbortError', 'OverconstrainedError', 'SecurityError'].includes(name) ? name : 'OtherError';
+      this.micInfo = null;
+      setV({ noMic: true, muted: true, noiseActive: null });
+      const advice = this.micCaptureError === 'NotAllowedError' || this.micCaptureError === 'SecurityError'
+        ? 'Confira a permissão do microfone nas configurações de privacidade.'
+        : this.micCaptureError === 'NotFoundError'
+          ? 'Confira se o microfone está conectado.'
+          : this.micCaptureError === 'NotReadableError' || this.micCaptureError === 'AbortError'
+            ? 'Confira se o dispositivo está disponível e se outro aplicativo o está usando.'
+            : 'Confira o dispositivo selecionado em Configurações → Voz e vídeo.';
+      toast('Não foi possível acessar o microfone. ' + advice + ' Toque no microfone para tentar novamente.');
     }
   }
 
@@ -771,18 +792,29 @@ class VoiceEngine {
   // ---------------- microfone / fone ----------------
 
   setMuted(muted: boolean) {
-    if (getV().noMic && !muted) {
-      void this.restartMic().then(() => {
-        if (!getV().noMic) this.setMuted(false);
-      });
-      return;
-    }
+    const recoverMic = !muted && (getV().noMic || (getV().status === 'connected' && (!this.micTrack || this.micTrack.readyState === 'ended' || this.rawMic?.readyState === 'ended')));
+    const channelId = getV().channelId;
+    if (recoverMic && getV().status === 'idle') return;
     if (!muted && this.serverModerated().muted) toast('Um moderador silenciou você nesta call: ninguém ouve seu microfone até ele tirar.');
     const patch = { muted, ...(muted ? {} : { deafened: false }) };
     setV(patch);
     this.updateGate();
     getSocket()?.emit('voice:update', patch);
     playSound(muted ? 'mute' : 'unmute');
+    // O clique é a intenção atual, não uma autorização para desmutar no futuro.
+    // A aquisição é assíncrona: nunca repetir setMuted(false) ao terminar.
+    if (recoverMic && !this.micButtonRecovery) {
+      this.micButtonRecovery = true;
+      void this.restartMic().then(() => {
+        if (getV().channelId === channelId && getV().noMic) {
+          getSocket()?.emit('voice:update', { muted: getV().muted });
+        }
+      }).catch(() => {
+        this.dbg('microfone: recuperação não concluída');
+      }).finally(() => {
+        this.micButtonRecovery = false;
+      });
+    }
   }
 
   setDeafened(deafened: boolean) {
@@ -815,10 +847,10 @@ class VoiceEngine {
   }
 
   updateGate() {
-    const { muted, settings } = getV();
+    const { muted, deafened, settings } = getV();
     // Android em segundo plano: a medição de volume fica lenta demais para a ativação por voz
     const vad = this.vadOpen || !!this.bgAndroid;
-    const open = !muted && !this.serverModerated().muted && (settings.inputMode === 'ptt' ? this.pttDown : vad);
+    const open = !muted && !deafened && !this.serverModerated().muted && (settings.inputMode === 'ptt' ? this.pttDown : vad);
     if (this.micTrack && this.micTrack.enabled !== open) this.micTrack.enabled = open;
   }
 

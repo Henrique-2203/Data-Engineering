@@ -294,16 +294,22 @@ function setupGlobalHook() {
     send('resenha:global-key', { type: down ? 'ptt-down' : 'ptt-up' });
   };
 
+  // Uma tecla física deve alternar o estado uma vez, mesmo se ficar pressionada.
+  const heldToggles = new Set();
   uIOhook.on('keydown', (e) => {
     const code = keymap.get(e.keycode);
     if (!code) return;
     // só repassa as teclas configuradas (nada de "keylogger")
     if (code === watchedPtt) return pressPtt(true);
-    if (e.ctrlKey && e.shiftKey && !e.altKey && code === 'KeyM') send('resenha:global-key', { type: 'toggle-mute' });
-    if (e.ctrlKey && e.shiftKey && !e.altKey && code === 'KeyD') send('resenha:global-key', { type: 'toggle-deafen' });
+    if (e.ctrlKey && e.shiftKey && !e.altKey && (code === 'KeyM' || code === 'KeyD') && !heldToggles.has(code)) {
+      heldToggles.add(code);
+      send('resenha:global-key', { type: code === 'KeyM' ? 'toggle-mute' : 'toggle-deafen' });
+    }
   });
   uIOhook.on('keyup', (e) => {
-    if (keymap.get(e.keycode) === watchedPtt) pressPtt(false);
+    const code = keymap.get(e.keycode);
+    heldToggles.delete(code);
+    if (code === watchedPtt) pressPtt(false);
   });
   uIOhook.on('mousedown', (e) => {
     if (MOUSE[e.button] && MOUSE[e.button] === watchedPtt) pressPtt(true);

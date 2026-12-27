@@ -40,7 +40,9 @@ function RemoteAudio({ stream, userId, version, kind = 'mic', socketId }: { stre
   // e se fui eu o ensurdecido, não ouço ninguém
   const modMuted = useApp((s) => kind === 'mic' && !!(s.voiceStates[socketId]?.serverMuted || s.voiceStates[socketId]?.serverDeafened));
   const meDeaf = useApp((s) => !!(s.socketId && s.voiceStates[s.socketId]?.serverDeafened));
-  const deafened = selfDeaf || modMuted || meDeaf;
+  // Fone pessoal silencia apenas as vozes; a transmissão tem controle próprio.
+  // Ensurdecimento de moderação continua valendo para ambos os tipos.
+  const deafened = (kind === 'mic' && selfDeaf) || modMuted || meDeaf;
   // a transmissão tem o próprio volume (som do jogo/vídeo), independente da voz da pessoa
   const volume = useVoice((s) => (kind === 'screen' ? (s.settings.streamVolumes?.[userId] ?? 1) : (s.settings.volumes[userId] ?? 1)));
 
