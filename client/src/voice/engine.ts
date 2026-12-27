@@ -373,6 +373,7 @@ class VoiceEngine {
     this.bgAndroid = null;
     setV({ noiseActive: null });
     this.micCaptureError = null;
+    this.micInfo = null;
     this.camTrack?.stop();
     this.closePhoneLink(false);
     if (this.screenStream) desktop?.setStreaming?.(false);
@@ -661,8 +662,16 @@ class VoiceEngine {
       console.warn('microfone indisponível', err);
       const name = err && typeof err === 'object' && 'name' in err ? err.name : null;
       this.micCaptureError = typeof name === 'string' && ['NotAllowedError', 'NotFoundError', 'NotReadableError', 'AbortError', 'OverconstrainedError', 'SecurityError'].includes(name) ? name : 'OtherError';
+      this.micInfo = null;
       setV({ noMic: true, muted: true, noiseActive: null });
-      toast('Sem acesso ao microfone. Você entrou só para ouvir.');
+      const advice = this.micCaptureError === 'NotAllowedError' || this.micCaptureError === 'SecurityError'
+        ? 'Confira a permissão do microfone nas configurações de privacidade.'
+        : this.micCaptureError === 'NotFoundError'
+          ? 'Confira se o microfone está conectado.'
+          : this.micCaptureError === 'NotReadableError' || this.micCaptureError === 'AbortError'
+            ? 'Confira se o dispositivo está disponível e se outro aplicativo o está usando.'
+            : 'Confira o dispositivo selecionado em Configurações → Voz e vídeo.';
+      toast('Não foi possível acessar o microfone. ' + advice + ' Toque no microfone para tentar novamente.');
     }
   }
 
