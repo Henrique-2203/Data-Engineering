@@ -55,3 +55,9 @@ Ver `docs/ROADMAP.md` (P0 e P1) e `docs/HANDOFF.md` ("Aguardando o dono").
 - `e2e/smoke.mjs`, `e2e/layout-novo.mjs`, `e2e/profile.mjs` e `e2e/mobile-audit.mjs` já falham na base `33405a5` (iguais com e sem esta branch).
 - Selo de tela no avatar só aparece para quem está na mesma call e recebeu `screen:access` positivo; quem vê de fora (sidebar, lista) vê câmera/voz.
 - Falha ao ler o status no banco ao conectar deixa a pessoa invisível (fail-closed) até ela escolher o status de novo.
+
+## Correção de microfone/fone (branch `fix/audio-mute-2026-12-27`, preparada para produção)
+- Corrige: fone pessoal não silencia mais o som da transmissão; o botão recupera microfone encerrado sem sair da call; atalho global segurado não alterna duas vezes; o diagnóstico passa a dizer se a captura local falhou (e por qual categoria de erro) em vez de "nada fora do normal".
+- **Testado:** `e2e/voice-mute-regressions.mjs` (lógica real com peças simuladas), typecheck, build, `npm run test:security` e `security:scan`.
+- **Não validado:** Windows real com dois computadores (mutar/desmutar em Turbo, desconectar o microfone, jogo aberto). A causa exata do chamado original **não está confirmada** (hipótese: captura do microfone não abriu).
+- `e2e/voice-features.mjs` e `e2e/profile.mjs` falham antes do teste em si (registram sem `acceptTerms`/senha forte): defasados, não são regressão.
