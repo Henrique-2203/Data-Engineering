@@ -771,18 +771,22 @@ class VoiceEngine {
   // ---------------- microfone / fone ----------------
 
   setMuted(muted: boolean) {
-    if (getV().noMic && !muted) {
-      void this.restartMic().then(() => {
-        if (!getV().noMic) this.setMuted(false);
-      });
-      return;
-    }
+    const recoverMic = getV().noMic && !muted;
+    const channelId = getV().channelId;
+    if (recoverMic && getV().status === 'idle') return;
     if (!muted && this.serverModerated().muted) toast('Um moderador silenciou você nesta call: ninguém ouve seu microfone até ele tirar.');
     const patch = { muted, ...(muted ? {} : { deafened: false }) };
     setV(patch);
     this.updateGate();
     getSocket()?.emit('voice:update', patch);
     playSound(muted ? 'mute' : 'unmute');
+    // O clique é a intenção atual, não uma autorização para desmutar no futuro.
+    // A aquisição é assíncrona: nunca repetir setMuted(false) ao terminar.
+    if (recoverMic) void this.restartMic().then(() => {
+      if (getV().channelId === channelId && getV().noMic) {
+        getSocket()?.emit('voice:update', { muted: getV().muted });
+      }
+    });
   }
 
   setDeafened(deafened: boolean) {
@@ -815,10 +819,10 @@ class VoiceEngine {
   }
 
   updateGate() {
-    const { muted, settings } = getV();
+    const { muted, deafened, settings } = getV();
     // Android em segundo plano: a medição de volume fica lenta demais para a ativação por voz
     const vad = this.vadOpen || !!this.bgAndroid;
-    const open = !muted && !this.serverModerated().muted && (settings.inputMode === 'ptt' ? this.pttDown : vad);
+    const open = !muted && !deafened && !this.serverModerated().muted && (settings.inputMode === 'ptt' ? this.pttDown : vad);
     if (this.micTrack && this.micTrack.enabled !== open) this.micTrack.enabled = open;
   }
 
